@@ -1,0 +1,511 @@
+{
+	"optionalABs": [
+		/*
+		 **本段注释别删**
+		notes:
+			可选包是顺序相关的, 资源的包决定于靠后的可选包名(不要随意调整顺序)
+			includeNameIds里可以填
+				1 itemID(目前支持clothes和collectionXXX)
+				2 Resconf中的name
+				3 Assets/开头带后缀的path, 特殊用法, Build时不删
+			//目前假定藏品里同一个prefab不会对应两个itemID(潜在不同包)
+			要启用UMA材质包取消注释以下, 保持skipBuild为false, 同时需测试每次做出来的相同没影响
+			//做apk时skipBuild要和做可选包时保持一致(版更前尽量保持一致)
+			skipBuild可改为true后就要保持不变了(如果资源变了, 要么改false重做, 要么注释掉再加进新包)
+			skipBuild后面可以加 "version" : 1, 
+				不加默认为0, 
+				加了之后要保持不减(每次新的都保持和上一个一致, 直到有原因需要递增1)
+		{
+			"abName" : "Materials",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"Assets/Arts/Avatar/Materials/DTSAvatarCloth.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommon.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonAlphaBlend.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonCutOff.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonNormal.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarGlass.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHair.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHelmet.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarSkin.asset"
+			]	
+		},
+		
+		{
+			"abName" : "OptionalAB_DJ_PT-BR",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_DJ_LVUP_PT-BR",
+				"SOUND_DJ_TAP_PT-BR",
+				"SOUND_DJ_CHOOSE_PT-BR",
+				"SOUND_DJ_PICK_PT-BR"
+			]
+		}
+		*/
+		{
+			"abName" : "OptionalAB_BOUNTY_AR",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_AR",
+				"SOUND_BOUNTY_LVUP_AR",
+				"SOUND_BOUNTY_CHARSELECT_AR",
+				"SOUND_BOUNTY_STORESELECT_AR"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_ES",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_ES",
+				"SOUND_BOUNTY_LVUP_ES",
+				"SOUND_BOUNTY_CHARSELECT_ES",
+				"SOUND_BOUNTY_STORESELECT_ES"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_HI",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_HI",
+				"SOUND_BOUNTY_LVUP_HI",
+				"SOUND_BOUNTY_CHARSELECT_HI",
+				"SOUND_BOUNTY_STORESELECT_HI"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_IND",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_IND",
+				"SOUND_BOUNTY_LVUP_IND",
+				"SOUND_BOUNTY_CHARSELECT_IND",
+				"SOUND_BOUNTY_STORESELECT_IND"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_JA",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_JA",
+				"SOUND_BOUNTY_LVUP_JA",
+				"SOUND_BOUNTY_CHARSELECT_JA",
+				"SOUND_BOUNTY_STORESELECT_JA"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_KO",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_KO",
+				"SOUND_BOUNTY_LVUP_KO",
+				"SOUND_BOUNTY_CHARSELECT_KO",
+				"SOUND_BOUNTY_STORESELECT_KO"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_MY",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_MY",
+				"SOUND_BOUNTY_LVUP_MY",
+				"SOUND_BOUNTY_CHARSELECT_MY",
+				"SOUND_BOUNTY_STORESELECT_MY"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_PT-BR",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_PT-BR",
+				"SOUND_BOUNTY_LVUP_PT-BR",
+				"SOUND_BOUNTY_CHARSELECT_PT-BR",
+				"SOUND_BOUNTY_STORESELECT_PT-BR"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_RU",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_RU",
+				"SOUND_BOUNTY_LVUP_RU",
+				"SOUND_BOUNTY_CHARSELECT_RU",
+				"SOUND_BOUNTY_STORESELECT_RU"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_TH",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_TH",
+				"SOUND_BOUNTY_LVUP_TH",
+				"SOUND_BOUNTY_CHARSELECT_TH",
+				"SOUND_BOUNTY_STORESELECT_TH"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_TR",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_TR",
+				"SOUND_BOUNTY_LVUP_TR",
+				"SOUND_BOUNTY_CHARSELECT_TR",
+				"SOUND_BOUNTY_STORESELECT_TR"
+			]
+		},
+		{
+			"abName" : "OptionalAB_BOUNTY_VN",
+			"skipBuild" : true,
+			"includeNameIds": [
+				"SOUND_BOUNTY_TAP_VN",
+				"SOUND_BOUNTY_LVUP_VN",
+				"SOUND_BOUNTY_CHARSELECT_VN",
+				"SOUND_BOUNTY_STORESELECT_VN"
+			]
+		},
+		{
+			"abName" : "ing_chat_RU",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_RU",
+                "SOUND_ING_CHAT_BOTH_02_RU",
+                "SOUND_ING_CHAT_BOTH_03_RU",
+                "SOUND_ING_CHAT_BOTH_04_RU",
+                "SOUND_ING_CHAT_BOTH_05_RU",
+                "SOUND_ING_CHAT_BR_01_RU",
+                "SOUND_ING_CHAT_BR_02_RU",
+                "SOUND_ING_CHAT_BR_03_RU",
+                "SOUND_ING_CHAT_BR_04_RU",
+                "SOUND_ING_CHAT_BR_05_RU",
+                "SOUND_ING_CHAT_BR_06_RU",
+                "SOUND_ING_CHAT_BR_07_RU",
+                "SOUND_ING_CHAT_CS_05_RU",
+                "SOUND_ING_CHAT_CS_06_RU",
+                "SOUND_ING_CHAT_CS_07_RU",
+                "SOUND_ING_CHAT_CS_08_RU",
+                "SOUND_ING_CHAT_CS_09_RU"
+			]
+		},
+		{
+			"abName" : "ing_chat_PT-BR",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_PT-BR",
+                "SOUND_ING_CHAT_BOTH_02_PT-BR",
+                "SOUND_ING_CHAT_BOTH_03_PT-BR",
+                "SOUND_ING_CHAT_BOTH_04_PT-BR",
+                "SOUND_ING_CHAT_BOTH_05_PT-BR",
+                "SOUND_ING_CHAT_BR_01_PT-BR",
+                "SOUND_ING_CHAT_BR_02_PT-BR",
+                "SOUND_ING_CHAT_BR_03_PT-BR",
+                "SOUND_ING_CHAT_BR_04_PT-BR",
+                "SOUND_ING_CHAT_BR_05_PT-BR",
+                "SOUND_ING_CHAT_BR_06_PT-BR",
+                "SOUND_ING_CHAT_BR_07_PT-BR",
+                "SOUND_ING_CHAT_CS_05_PT-BR",
+                "SOUND_ING_CHAT_CS_06_PT-BR",
+                "SOUND_ING_CHAT_CS_07_PT-BR",
+                "SOUND_ING_CHAT_CS_08_PT-BR",
+                "SOUND_ING_CHAT_CS_09_PT-BR"
+			]
+		},
+		{
+			"abName" : "ing_chat_ES",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_ES",
+                "SOUND_ING_CHAT_BOTH_02_ES",
+                "SOUND_ING_CHAT_BOTH_03_ES",
+                "SOUND_ING_CHAT_BOTH_04_ES",
+                "SOUND_ING_CHAT_BOTH_05_ES",
+                "SOUND_ING_CHAT_BR_01_ES",
+                "SOUND_ING_CHAT_BR_02_ES",
+                "SOUND_ING_CHAT_BR_03_ES",
+                "SOUND_ING_CHAT_BR_04_ES",
+                "SOUND_ING_CHAT_BR_05_ES",
+                "SOUND_ING_CHAT_BR_06_ES",
+                "SOUND_ING_CHAT_BR_07_ES",
+                "SOUND_ING_CHAT_CS_05_ES",
+                "SOUND_ING_CHAT_CS_06_ES",
+                "SOUND_ING_CHAT_CS_07_ES",
+                "SOUND_ING_CHAT_CS_08_ES",
+                "SOUND_ING_CHAT_CS_09_ES"
+			]
+		},	
+		{
+			"abName" : "ing_chat_AR",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_AR",
+                "SOUND_ING_CHAT_BOTH_02_AR",
+                "SOUND_ING_CHAT_BOTH_03_AR",
+                "SOUND_ING_CHAT_BOTH_04_AR",
+                "SOUND_ING_CHAT_BOTH_05_AR",
+                "SOUND_ING_CHAT_BR_01_AR",
+                "SOUND_ING_CHAT_BR_02_AR",
+                "SOUND_ING_CHAT_BR_03_AR",
+                "SOUND_ING_CHAT_BR_04_AR",
+                "SOUND_ING_CHAT_BR_05_AR",
+                "SOUND_ING_CHAT_BR_06_AR",
+                "SOUND_ING_CHAT_BR_07_AR",
+                "SOUND_ING_CHAT_CS_05_AR",
+                "SOUND_ING_CHAT_CS_06_AR",
+                "SOUND_ING_CHAT_CS_07_AR",
+                "SOUND_ING_CHAT_CS_08_AR",
+                "SOUND_ING_CHAT_CS_09_AR"
+			]
+		},	
+		{
+			"abName" : "ing_chat_DE",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_DE",
+                "SOUND_ING_CHAT_BOTH_02_DE",
+                "SOUND_ING_CHAT_BOTH_03_DE",
+                "SOUND_ING_CHAT_BOTH_04_DE",
+                "SOUND_ING_CHAT_BOTH_05_DE",
+                "SOUND_ING_CHAT_BR_01_DE",
+                "SOUND_ING_CHAT_BR_02_DE",
+                "SOUND_ING_CHAT_BR_03_DE",
+                "SOUND_ING_CHAT_BR_04_DE",
+                "SOUND_ING_CHAT_BR_05_DE",
+                "SOUND_ING_CHAT_BR_06_DE",
+                "SOUND_ING_CHAT_BR_07_DE",
+                "SOUND_ING_CHAT_CS_05_DE",
+                "SOUND_ING_CHAT_CS_06_DE",
+                "SOUND_ING_CHAT_CS_07_DE",
+                "SOUND_ING_CHAT_CS_08_DE",
+                "SOUND_ING_CHAT_CS_09_DE"
+			]
+		},	
+		{
+			"abName" : "ing_chat_FR",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_FR",
+                "SOUND_ING_CHAT_BOTH_02_FR",
+                "SOUND_ING_CHAT_BOTH_03_FR",
+                "SOUND_ING_CHAT_BOTH_04_FR",
+                "SOUND_ING_CHAT_BOTH_05_FR",
+                "SOUND_ING_CHAT_BR_01_FR",
+                "SOUND_ING_CHAT_BR_02_FR",
+                "SOUND_ING_CHAT_BR_03_FR",
+                "SOUND_ING_CHAT_BR_04_FR",
+                "SOUND_ING_CHAT_BR_05_FR",
+                "SOUND_ING_CHAT_BR_06_FR",
+                "SOUND_ING_CHAT_BR_07_FR",
+                "SOUND_ING_CHAT_CS_05_FR",
+                "SOUND_ING_CHAT_CS_06_FR",
+                "SOUND_ING_CHAT_CS_07_FR",
+                "SOUND_ING_CHAT_CS_08_FR",
+                "SOUND_ING_CHAT_CS_09_FR"
+			]
+		},	
+		{
+			"abName" : "ing_chat_HI",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_HI",
+                "SOUND_ING_CHAT_BOTH_02_HI",
+                "SOUND_ING_CHAT_BOTH_03_HI",
+                "SOUND_ING_CHAT_BOTH_04_HI",
+                "SOUND_ING_CHAT_BOTH_05_HI",
+                "SOUND_ING_CHAT_BR_01_HI",
+                "SOUND_ING_CHAT_BR_02_HI",
+                "SOUND_ING_CHAT_BR_03_HI",
+                "SOUND_ING_CHAT_BR_04_HI",
+                "SOUND_ING_CHAT_BR_05_HI",
+                "SOUND_ING_CHAT_BR_06_HI",
+                "SOUND_ING_CHAT_BR_07_HI",
+                "SOUND_ING_CHAT_CS_05_HI",
+                "SOUND_ING_CHAT_CS_06_HI",
+                "SOUND_ING_CHAT_CS_07_HI",
+                "SOUND_ING_CHAT_CS_08_HI",
+                "SOUND_ING_CHAT_CS_09_HI"
+			]
+		},
+		{
+			"abName" : "ing_chat_IND",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_IND",
+                "SOUND_ING_CHAT_BOTH_02_IND",
+                "SOUND_ING_CHAT_BOTH_03_IND",
+                "SOUND_ING_CHAT_BOTH_04_IND",
+                "SOUND_ING_CHAT_BOTH_05_IND",
+                "SOUND_ING_CHAT_BR_01_IND",
+                "SOUND_ING_CHAT_BR_02_IND",
+                "SOUND_ING_CHAT_BR_03_IND",
+                "SOUND_ING_CHAT_BR_04_IND",
+                "SOUND_ING_CHAT_BR_05_IND",
+                "SOUND_ING_CHAT_BR_06_IND",
+                "SOUND_ING_CHAT_BR_07_IND",
+                "SOUND_ING_CHAT_CS_05_IND",
+                "SOUND_ING_CHAT_CS_06_IND",
+                "SOUND_ING_CHAT_CS_07_IND",
+                "SOUND_ING_CHAT_CS_08_IND",
+                "SOUND_ING_CHAT_CS_09_IND"
+			]
+		},	
+		{
+			"abName" : "ing_chat_JA",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_JA",
+                "SOUND_ING_CHAT_BOTH_02_JA",
+                "SOUND_ING_CHAT_BOTH_03_JA",
+                "SOUND_ING_CHAT_BOTH_04_JA",
+                "SOUND_ING_CHAT_BOTH_05_JA",
+                "SOUND_ING_CHAT_BR_01_JA",
+                "SOUND_ING_CHAT_BR_02_JA",
+                "SOUND_ING_CHAT_BR_03_JA",
+                "SOUND_ING_CHAT_BR_04_JA",
+                "SOUND_ING_CHAT_BR_05_JA",
+                "SOUND_ING_CHAT_BR_06_JA",
+                "SOUND_ING_CHAT_BR_07_JA",
+                "SOUND_ING_CHAT_CS_05_JA",
+                "SOUND_ING_CHAT_CS_06_JA",
+                "SOUND_ING_CHAT_CS_07_JA",
+                "SOUND_ING_CHAT_CS_08_JA",
+                "SOUND_ING_CHAT_CS_09_JA"
+			]
+		},	
+		{
+			"abName" : "ing_chat_KO",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_KO",
+                "SOUND_ING_CHAT_BOTH_02_KO",
+                "SOUND_ING_CHAT_BOTH_03_KO",
+                "SOUND_ING_CHAT_BOTH_04_KO",
+                "SOUND_ING_CHAT_BOTH_05_KO",
+                "SOUND_ING_CHAT_BR_01_KO",
+                "SOUND_ING_CHAT_BR_02_KO",
+                "SOUND_ING_CHAT_BR_03_KO",
+                "SOUND_ING_CHAT_BR_04_KO",
+                "SOUND_ING_CHAT_BR_05_KO",
+                "SOUND_ING_CHAT_BR_06_KO",
+                "SOUND_ING_CHAT_BR_07_KO",
+                "SOUND_ING_CHAT_CS_05_KO",
+                "SOUND_ING_CHAT_CS_06_KO",
+                "SOUND_ING_CHAT_CS_07_KO",
+                "SOUND_ING_CHAT_CS_08_KO",
+                "SOUND_ING_CHAT_CS_09_KO"
+			]
+		},	
+		{
+			"abName" : "ing_chat_MY",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_MY",
+                "SOUND_ING_CHAT_BOTH_02_MY",
+                "SOUND_ING_CHAT_BOTH_03_MY",
+                "SOUND_ING_CHAT_BOTH_04_MY",
+                "SOUND_ING_CHAT_BOTH_05_MY",
+                "SOUND_ING_CHAT_BR_01_MY",
+                "SOUND_ING_CHAT_BR_02_MY",
+                "SOUND_ING_CHAT_BR_03_MY",
+                "SOUND_ING_CHAT_BR_04_MY",
+                "SOUND_ING_CHAT_BR_05_MY",
+                "SOUND_ING_CHAT_BR_06_MY",
+                "SOUND_ING_CHAT_BR_07_MY",
+                "SOUND_ING_CHAT_CS_05_MY",
+                "SOUND_ING_CHAT_CS_06_MY",
+                "SOUND_ING_CHAT_CS_07_MY",
+                "SOUND_ING_CHAT_CS_08_MY",
+                "SOUND_ING_CHAT_CS_09_MY"
+			]
+		},	
+		{
+			"abName" : "ing_chat_TH",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_TH",
+                "SOUND_ING_CHAT_BOTH_02_TH",
+                "SOUND_ING_CHAT_BOTH_03_TH",
+                "SOUND_ING_CHAT_BOTH_04_TH",
+                "SOUND_ING_CHAT_BOTH_05_TH",
+                "SOUND_ING_CHAT_BR_01_TH",
+                "SOUND_ING_CHAT_BR_02_TH",
+                "SOUND_ING_CHAT_BR_03_TH",
+                "SOUND_ING_CHAT_BR_04_TH",
+                "SOUND_ING_CHAT_BR_05_TH",
+                "SOUND_ING_CHAT_BR_06_TH",
+                "SOUND_ING_CHAT_BR_07_TH",
+                "SOUND_ING_CHAT_CS_05_TH",
+                "SOUND_ING_CHAT_CS_06_TH",
+                "SOUND_ING_CHAT_CS_07_TH",
+                "SOUND_ING_CHAT_CS_08_TH",
+                "SOUND_ING_CHAT_CS_09_TH"
+			]
+		},	
+		{
+			"abName" : "ing_chat_TR",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_TR",
+                "SOUND_ING_CHAT_BOTH_02_TR",
+                "SOUND_ING_CHAT_BOTH_03_TR",
+                "SOUND_ING_CHAT_BOTH_04_TR",
+                "SOUND_ING_CHAT_BOTH_05_TR",
+                "SOUND_ING_CHAT_BR_01_TR",
+                "SOUND_ING_CHAT_BR_02_TR",
+                "SOUND_ING_CHAT_BR_03_TR",
+                "SOUND_ING_CHAT_BR_04_TR",
+                "SOUND_ING_CHAT_BR_05_TR",
+                "SOUND_ING_CHAT_BR_06_TR",
+                "SOUND_ING_CHAT_BR_07_TR",
+                "SOUND_ING_CHAT_CS_05_TR",
+                "SOUND_ING_CHAT_CS_06_TR",
+                "SOUND_ING_CHAT_CS_07_TR",
+                "SOUND_ING_CHAT_CS_08_TR",
+                "SOUND_ING_CHAT_CS_09_TR"
+			]
+		},	
+		{
+			"abName" : "ing_chat_VN",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_VN",
+                "SOUND_ING_CHAT_BOTH_02_VN",
+                "SOUND_ING_CHAT_BOTH_03_VN",
+                "SOUND_ING_CHAT_BOTH_04_VN",
+                "SOUND_ING_CHAT_BOTH_05_VN",
+                "SOUND_ING_CHAT_BR_01_VN",
+                "SOUND_ING_CHAT_BR_02_VN",
+                "SOUND_ING_CHAT_BR_03_VN",
+                "SOUND_ING_CHAT_BR_04_VN",
+                "SOUND_ING_CHAT_BR_05_VN",
+                "SOUND_ING_CHAT_BR_06_VN",
+                "SOUND_ING_CHAT_BR_07_VN",
+                "SOUND_ING_CHAT_CS_05_VN",
+                "SOUND_ING_CHAT_CS_06_VN",
+                "SOUND_ING_CHAT_CS_07_VN",
+                "SOUND_ING_CHAT_CS_08_VN",
+                "SOUND_ING_CHAT_CS_09_VN"
+			]
+		},	
+		{
+			"abName" : "ing_chat_ZH-TW",
+			"skipBuild" : false,
+			"includeNameIds": [
+                "SOUND_ING_CHAT_BOTH_01_ZH-TW",
+                "SOUND_ING_CHAT_BOTH_02_ZH-TW",
+                "SOUND_ING_CHAT_BOTH_03_ZH-TW",
+                "SOUND_ING_CHAT_BOTH_04_ZH-TW",
+                "SOUND_ING_CHAT_BOTH_05_ZH-TW",
+                "SOUND_ING_CHAT_BR_01_ZH-TW",
+                "SOUND_ING_CHAT_BR_02_ZH-TW",
+                "SOUND_ING_CHAT_BR_03_ZH-TW",
+                "SOUND_ING_CHAT_BR_04_ZH-TW",
+                "SOUND_ING_CHAT_BR_05_ZH-TW",
+                "SOUND_ING_CHAT_BR_06_ZH-TW",
+                "SOUND_ING_CHAT_BR_07_ZH-TW",
+                "SOUND_ING_CHAT_CS_05_ZH-TW",
+                "SOUND_ING_CHAT_CS_06_ZH-TW",
+                "SOUND_ING_CHAT_CS_07_ZH-TW",
+                "SOUND_ING_CHAT_CS_08_ZH-TW",
+                "SOUND_ING_CHAT_CS_09_ZH-TW"
+			]
+		}
+	]
+}

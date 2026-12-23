@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b4ad3fab8656d402003abdd800ede64, type: 3}
+  m_Name: PVECopywriting
+  m_EditorClassIdentifier:
+  RoundTargetContent:
+  - roundID: 1
+    content: T_19_X_PVE_SAMURAI_TARGET1
+  - roundID: 3
+    content: T_19_X_PVE_SAMURAI_TARGET2
+  BossRandomSubtitle:
+  - content: T_19_X_PVE_CV_BOSS2
+    voiceResIDName: SOUND_SAMURAI_SAMU2
+    duration: 6
+  - content: T_19_X_PVE_CV_BOSS3
+    voiceResIDName: SOUND_SAMURAI_SAMU3
+    duration: 5
+  - content: T_19_X_PVE_CV_BOSS4
+    voiceResIDName: SOUND_SAMURAI_MIKO1
+    duration: 3
+  - content: T_19_X_PVE_CV_BOSS5
+    voiceResIDName: SOUND_SAMURAI_SAMU4
+    duration: 4
+  - content: T_19_X_PVE_CV_BOSS6
+    voiceResIDName: SOUND_SAMURAI_SAMU5
+    duration: 3
+  PlayerDeadSubtitle:
+  - content: T_19_X_PVE_CV_REVIVE
+    voiceResIDName: SOUND_SAMURAI_MIKO3
+    duration: 3
+  - content: T_19_X_PVE_CV_DIED2
+    voiceResIDName: SOUND_SAMURAI_MIKO6
+    duration: 3
+  TeamDeadSubtitle:
+  - content: T_19_X_PVE_CV_DIED1
+    voiceResIDName: SOUND_SAMURAI_MIKO5
+    duration: 3
+  - content: T_19_X_PVE_CV_ALLDIED
+    voiceResIDName: SOUND_SAMURAI_MIKO4
+    duration: 4
+  BossSkillTalkContent:
+  - skillType: 31
+    subtitleInfo:
+      content: T_19_X_PVE_CV_SKILL1
+      voiceResIDName: SOUND_SAMURAI_SAMU6
+      duration: 2
+  - skillType: 32
+    subtitleInfo:
+      content: T_19_X_PVE_CV_SKILL2
+      voiceResIDName: SOUND_SAMURAI_SAMU7
+      duration: 2
+  - skillType: 33
+    subtitleInfo:
+      content: T_19_X_PVE_CV_SKILL3
+      voiceResIDName: SOUND_SAMURAI_SAMU8
+      duration: 7
+  GameRuleInfo:
+  - RuleType: 0
+    SkillType: 0
+    content: T_19_X_RESIDENT_TIPS1
+  - RuleType: 1
+    SkillType: 31
+    content: T_19_X_RESIDENT_TIPS2
+  - RuleType: 1
+    SkillType: 33
+    content: T_19_X_RESIDENT_TIP3

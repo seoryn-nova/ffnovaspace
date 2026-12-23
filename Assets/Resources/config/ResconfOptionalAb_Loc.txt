@@ -1,0 +1,331 @@
+{
+	"optionalABs": [
+		/*
+		 **本段注释别删**
+		notes:
+			可选包是顺序相关的, 资源的包决定于靠后的可选包名(不要随意调整顺序)
+			includeNameIds里可以填
+				1 itemID(目前支持clothes和collectionXXX)
+				2 Resconf中的name
+				3 Assets/开头带后缀的path, 特殊用法, Build时不删
+			//目前假定藏品里同一个prefab不会对应两个itemID(潜在不同包)
+			要启用UMA材质包取消注释以下, 保持skipBuild为false, 同时需测试每次做出来的相同没影响
+			//做apk时skipBuild要和做可选包时保持一致(版更前尽量保持一致)
+			skipBuild可改为true后就要保持不变了(如果资源变了, 要么改false重做, 要么注释掉再加进新包)
+			skipBuild后面可以加 "version" : 1, 
+				不加默认为0, 
+				加了之后要保持不减(每次新的都保持和上一个一致, 直到有原因需要递增1)
+		{
+			"abName" : "Materials",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"Assets/Arts/Avatar/Materials/DTSAvatarCloth.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommon.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonAlphaBlend.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonCutOff.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonNormal.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHair.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarGlass.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHelmet.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarSkin.asset"
+			]	
+		},
+		*/
+		{
+			"abName" : "loc_zh_tw",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_ZH_TW"
+			]
+		},
+		{
+			"abName" : "loc_th",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_TH"
+			]
+		},
+		{
+			"abName" : "map_th",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"minimap_TH",
+				"minimap_Azores_TH",
+				"minimap_Sonoran_TH",
+				"minimap_NeoParadise_TH"
+			]
+		},
+		{
+			"abName" : "loc_vn",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_VN"
+			]
+		},
+		{
+			"abName" : "map_vn",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"minimap_VN",
+				"minimap_Azores_VN",
+				"minimap_Sonoran_VN",
+				"minimap_NeoParadise_VN"
+			]
+		},
+		{
+			"abName" : "loc_ind",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_IND"
+			]
+		},
+		{
+			"abName" : "loc_pt-br",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_PT_BR"
+			]
+		},
+		{
+			"abName" : "map_pt-br",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"minimap_Sonoran_PTBR"
+			]
+		},
+		{
+			"abName" : "loc_es",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_ES"
+			]
+		},
+		{
+			"abName" : "map_es",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"minimap_Sonoran_ES"
+			]
+		},		
+		{
+			"abName" : "loc_ru",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_RU"
+			]
+		},
+		{
+			"abName" : "map_ru",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"minimap_Sonoran_RU",
+				"minimap_NeoParadise_RU"
+			]
+		},
+		{
+			"abName" : "loc_ko",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_KO"
+			]
+		},
+		{
+			"abName" : "loc_de",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_DE"
+			]
+		},
+		{
+			"abName" : "loc_fr",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_FR"
+			]
+		},
+		{
+			"abName" : "map_fr",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"minimap_Sonoran_FR"
+			]
+		},
+		{
+			"abName" : "loc_tr",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_TR"
+			]
+		},
+		{
+			"abName" : "loc_ja",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_JA"
+			]
+		},
+		{
+			"abName" : "loc_zh_hk",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_ZH_HK"
+			]
+		},
+		{
+			"abName" : "loc_ar",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_AR"
+			]
+		},
+		{
+			"abName" : "map_ar",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"minimap_Sonoran_AR",
+				"minimap_NeoParadise_AR"
+			]
+		},
+		{
+			"abName" : "loc_my",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_MY"
+			]
+		},
+		{
+			"abName" : "loc_hi",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"LOCALIZATION_LOC_HI"
+			]
+		},
+		{
+			"abName" : "ff_cn_t",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"FONT_FF_CN_T"
+			]
+		},
+		{
+			"abName" : "korean",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"FONT_KOREAN"
+			]
+		},
+		{
+			"abName" : "ff_shs_r",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"FONT_SHS_R"
+			]
+		},
+		{
+			"abName" : "open_sound_zh-tw",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_zh-tw"				
+			]
+		},
+		{
+			"abName" : "open_sound_th",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_th"
+			]
+		},
+		{
+			"abName" : "open_sound_vn",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_vn"
+			]
+		},
+		{
+			"abName" : "open_sound_ind",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_ind"
+			]
+		},
+		{
+			"abName" : "open_sound_pt-br",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_pt-br"
+			]
+		},
+		{
+			"abName" : "open_sound_es",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_es"
+			]
+		},
+		{
+			"abName" : "open_sound_ru",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_ru"
+			]
+		},
+		{
+			"abName" : "open_sound_ko",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_ko"
+			]
+		},
+		{
+			"abName" : "open_sound_fr",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_fr"
+			]
+		},
+		{
+			"abName" : "open_sound_tr",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_tr"
+			]
+		},
+		{
+			"abName" : "open_sound_hi",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_hi"
+			]
+		},
+		{
+			"abName" : "open_sound_ja",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_ja"
+			]
+		},
+		{
+			"abName" : "open_sound_ar",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_ar"
+			]
+		},
+		{
+			"abName" : "open_sound_ur",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_ur"
+			]
+		},
+		{
+			"abName" : "open_sound_my",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"SOUND_OPENING_BR_my"
+			]
+		}
+		
+	]
+}

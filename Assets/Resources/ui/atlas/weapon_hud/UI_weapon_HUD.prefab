@@ -1,0 +1,686 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1825860734793761
+GameObject:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Component:
+  - component: {fileID: 4814386774415339}
+  - component: {fileID: 114036342715370558}
+  m_Layer: 5
+  m_Name: UI_weapon_HUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4814386774415339
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825860734793761}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+--- !u!114 &114036342715370558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825860734793761}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea9f040b2b6bd4bf069e31e0ace12f73, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: {fileID: 2100000, guid: 0840aabc4be4e2c4ba71a7a61c91f947, type: 2}
+  mSprites:
+  - name: Icon_HUD_AK
+    x: 1
+    y: 442
+    width: 135
+    height: 44
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 13
+    paddingRight: 9
+    paddingTop: 7
+    paddingBottom: 5
+  - name: Icon_HUD_AN94
+    x: 1
+    y: 215
+    width: 143
+    height: 43
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 7
+    paddingRight: 7
+    paddingTop: 10
+    paddingBottom: 3
+  - name: Icon_HUD_AUG
+    x: 282
+    y: 284
+    width: 126
+    height: 44
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 5
+    paddingRight: 2
+    paddingTop: 3
+    paddingBottom: 3
+  - name: Icon_HUD_AWM
+    x: 146
+    y: 378
+    width: 131
+    height: 28
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 1
+    paddingTop: 11
+    paddingBottom: 11
+  - name: Icon_HUD_BASEBALLPOLE
+    x: 143
+    y: 485
+    width: 130
+    height: 17
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 3
+    paddingRight: 3
+    paddingTop: 17
+    paddingBottom: 16
+  - name: Icon_HUD_BM94
+    x: 154
+    y: 51
+    width: 152
+    height: 31
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 3
+    paddingTop: 14
+    paddingBottom: 11
+  - name: Icon_HUD_BrickBlock
+    x: 470
+    y: 1
+    width: 37
+    height: 54
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 12
+    paddingRight: 3
+    paddingTop: 1
+    paddingBottom: 1
+  - name: Icon_HUD_CG15
+    x: 1
+    y: 305
+    width: 144
+    height: 42
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 7
+    paddingRight: 6
+    paddingTop: 7
+    paddingBottom: 7
+  - name: Icon_HUD_Crossbow
+    x: 311
+    y: 1
+    width: 157
+    height: 43
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 6
+    paddingBottom: 7
+  - name: Icon_HUD_DE
+    x: 350
+    y: 449
+    width: 76
+    height: 43
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 4
+    paddingTop: 4
+    paddingBottom: 3
+  - name: Icon_HUD_EW_Flash
+    x: 466
+    y: 428
+    width: 22
+    height: 52
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 15
+    paddingRight: 15
+    paddingTop: 2
+    paddingBottom: 2
+  - name: Icon_HUD_Famas
+    x: 1
+    y: 161
+    width: 140
+    height: 52
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 9
+    paddingRight: 8
+    paddingTop: 2
+    paddingBottom: 2
+  - name: Icon_HUD_FIST_FIRE
+    x: 419
+    y: 160
+    width: 52
+    height: 31
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 13
+    paddingBottom: 12
+  - name: Icon_HUD_G18
+    x: 422
+    y: 110
+    width: 70
+    height: 48
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 1
+    paddingTop: 1
+    paddingBottom: 1
+  - name: Icon_HUD_Gatling
+    x: 1
+    y: 1
+    width: 151
+    height: 52
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 3
+    paddingRight: 3
+    paddingTop: 0
+    paddingBottom: 4
+  - name: Icon_HUD_GrapplingHookGun
+    x: 264
+    y: 449
+    width: 84
+    height: 34
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 12
+    paddingBottom: 4
+  - name: Icon_HUD_Grenade
+    x: 428
+    y: 428
+    width: 36
+    height: 55
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 8
+    paddingTop: 0
+    paddingBottom: 1
+  - name: Icon_HUD_GROZA
+    x: 410
+    y: 279
+    width: 97
+    height: 52
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 5
+    paddingRight: 4
+    paddingTop: 2
+    paddingBottom: 2
+  - name: Icon_HUD_ICE_GUN
+    x: 420
+    y: 193
+    width: 76
+    height: 41
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 5
+    paddingRight: 3
+    paddingTop: 4
+    paddingBottom: 5
+  - name: Icon_HUD_Kar98k
+    x: 308
+    y: 79
+    width: 149
+    height: 29
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 4
+    paddingTop: 16
+    paddingBottom: 11
+  - name: Icon_HUD_Katana
+    x: 154
+    y: 1
+    width: 155
+    height: 48
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 0
+    paddingTop: 5
+    paddingBottom: 3
+  - name: Icon_HUD_Landmine
+    x: 407
+    y: 382
+    width: 76
+    height: 44
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 2
+    paddingTop: 2
+    paddingBottom: 2
+  - name: Icon_HUD_M1014
+    x: 284
+    y: 196
+    width: 134
+    height: 28
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 0
+    paddingTop: 11
+    paddingBottom: 11
+  - name: Icon_HUD_M14
+    x: 150
+    y: 84
+    width: 131
+    height: 26
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 1
+    paddingTop: 12
+    paddingBottom: 12
+  - name: Icon_HUD_M1873
+    x: 284
+    y: 152
+    width: 133
+    height: 42
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 15
+    paddingRight: 9
+    paddingTop: 9
+    paddingBottom: 5
+  - name: Icon_HUD_M1887
+    x: 1
+    y: 349
+    width: 143
+    height: 42
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 6
+    paddingTop: 14
+    paddingBottom: 0
+  - name: Icon_HUD_M249
+    x: 1
+    y: 112
+    width: 150
+    height: 47
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 5
+    paddingRight: 2
+    paddingTop: 6
+    paddingBottom: 3
+  - name: Icon_HUD_M4A1
+    x: 1
+    y: 393
+    width: 134
+    height: 47
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 0
+    paddingTop: 2
+    paddingBottom: 1
+  - name: Icon_HUD_M500
+    x: 402
+    y: 236
+    width: 82
+    height: 41
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 1
+    paddingTop: 6
+    paddingBottom: 3
+  - name: Icon_HUD_M60
+    x: 279
+    y: 378
+    width: 126
+    height: 30
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 5
+    paddingRight: 5
+    paddingTop: 10
+    paddingBottom: 10
+  - name: Icon_HUD_M79
+    x: 143
+    y: 164
+    width: 139
+    height: 41
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 10
+    paddingRight: 8
+    paddingTop: 4
+    paddingBottom: 11
+  - name: Icon_HUD_Machete
+    x: 1
+    y: 488
+    width: 140
+    height: 22
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 9
+    paddingRight: 8
+    paddingTop: 18
+    paddingBottom: 16
+  - name: Icon_HUD_MGL140
+    x: 1
+    y: 260
+    width: 147
+    height: 43
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 6
+    paddingRight: 4
+    paddingTop: 7
+    paddingBottom: 6
+  - name: Icon_HUD_MP40
+    x: 150
+    y: 253
+    width: 130
+    height: 46
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 13
+    paddingRight: 14
+    paddingTop: 8
+    paddingBottom: 2
+  - name: Icon_HUD_P90
+    x: 153
+    y: 112
+    width: 128
+    height: 50
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 16
+    paddingRight: 13
+    paddingTop: 3
+    paddingBottom: 3
+  - name: Icon_HUD_RGS50
+    x: 1
+    y: 55
+    width: 147
+    height: 55
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 6
+    paddingRight: 4
+    paddingTop: 1
+    paddingBottom: 0
+  - name: Icon_HUD_SCAR
+    x: 146
+    y: 207
+    width: 134
+    height: 44
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 1
+    paddingTop: 3
+    paddingBottom: 3
+  - name: Icon_HUD_SKS
+    x: 150
+    y: 301
+    width: 130
+    height: 34
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 2
+    paddingTop: 8
+    paddingBottom: 8
+  - name: Icon_HUD_SPAS12
+    x: 283
+    y: 110
+    width: 137
+    height: 40
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 12
+    paddingRight: 8
+    paddingTop: 10
+    paddingBottom: 6
+  - name: Icon_HUD_Superheat
+    x: 138
+    y: 442
+    width: 124
+    height: 41
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 7
+    paddingRight: 5
+    paddingTop: 6
+    paddingBottom: 3
+  - name: Icon_HUD_SVD
+    x: 311
+    y: 46
+    width: 156
+    height: 31
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 1
+    paddingRight: 0
+    paddingTop: 12
+    paddingBottom: 13
+  - name: Icon_HUD_Thompson
+    x: 275
+    y: 410
+    width: 125
+    height: 37
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 16
+    paddingRight: 16
+    paddingTop: 12
+    paddingBottom: 7
+  - name: Icon_HUD_ThrowingKnife
+    x: 137
+    y: 408
+    width: 116
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 3
+    paddingRight: 3
+    paddingTop: 13
+    paddingBottom: 11
+  - name: Icon_HUD_TREATMENTGUN
+    x: 407
+    y: 333
+    width: 96
+    height: 47
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 23
+    paddingRight: 17
+    paddingTop: 2
+    paddingBottom: 1
+  - name: Icon_HUD_UMP
+    x: 282
+    y: 226
+    width: 118
+    height: 56
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 7
+    paddingTop: 1
+    paddingBottom: 2
+  - name: Icon_HUD_VSS
+    x: 147
+    y: 337
+    width: 134
+    height: 39
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 12
+    paddingRight: 11
+    paddingTop: 8
+    paddingBottom: 9
+  - name: Icon_HUD_Xm8
+    x: 283
+    y: 330
+    width: 122
+    height: 46
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 7
+    paddingRight: 7
+    paddingTop: 2
+    paddingBottom: 2
+  - name: UI_Weapon_skill_bg
+    x: 469
+    y: 57
+    width: 20
+    height: 20
+    borderLeft: 4
+    borderRight: 4
+    borderTop: 4
+    borderBottom: 4
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Weapon_skill_Damage_Increase
+    x: 459
+    y: 79
+    width: 30
+    height: 29
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 1
+  mPixelSize: 1
+  mReplacement: {fileID: 0}

@@ -1,0 +1,304 @@
+{
+  "optionalABs": [
+    /*
+		 **本段注释别删**
+		notes:
+			可选包是顺序相关的, 资源的包决定于靠后的可选包名(不要随意调整顺序)
+			includeNameIds里可以填
+				1 itemID(目前支持clothes和collectionXXX)
+				2 Resconf中的name
+				3 Assets/开头带后缀的path, 特殊用法, Build时不删
+			//目前假定藏品里同一个prefab不会对应两个itemID(潜在不同包)
+			要启用UMA材质包取消注释以下, 保持skipBuild为false, 同时需测试每次做出来的相同没影响
+			//做apk时skipBuild要和做可选包时保持一致(版更前尽量保持一致)
+			skipBuild可改为true后就要保持不变了(如果资源变了, 要么改false重做, 要么注释掉再加进新包)
+			skipBuild后面可以加 "version" : 1, 
+				不加默认为0, 
+				加了之后要保持不减(每次新的都保持和上一个一致, 直到有原因需要递增1)
+		{
+			"abName" : "Materials",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"Assets/Arts/Avatar/Materials/DTSAvatarCloth.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommon.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonAlphaBlend.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonCutOff.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonNormal.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarGlass.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHair.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHelmet.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarSkin.asset"
+			]	
+		},
+		*/
+		{
+			"abName": "OptionalAB_PetAction_011",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1309000011",
+				"1309000012",
+				"1309000013",
+				"1309000014",
+				"1309000015",
+				"1309000016"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_021",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1309000021",
+				"1309000022",
+				"1309000023",
+				"1309000024"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_031",
+			"skipBuild": false,
+			"includeNameIds": [
+				"1309000031",
+				"1309000032",
+				"1309000033",
+				"1309000034"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_041",
+			"skipBuild": true,
+			"skipBuildHD": true,
+			"includeNameIds": [
+				"1300000041",
+				"1309000041",
+				"1309000042",
+				"1309000043",
+				"1309000044"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_051",
+			"skipBuild": true,
+			"skipBuildHD": true,
+			"includeNameIds": [
+				"1300000051",
+				"1309000051",
+				"1309000052",
+				"1309000053",
+				"1309000054"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_061",
+			"skipBuild": true,
+			"skipBuildHD": true,
+			"includeNameIds": [
+				"1300000061",
+				"1309000061",
+				"1309000062",
+				"1309000063",
+				"1309000064",
+				"1309000065"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_071",
+			"skipBuild": true,
+			"skipBuildHD": true,
+			"includeNameIds": [
+				"1300000071",
+				"1309000071",
+				"1309000072",
+				"1309000073",
+				"1309000074"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_081",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1309000081",
+				"1309000082",
+				"1309000083",
+				"1309000084",
+				"1309000085"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_101",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1309000101",
+				"1309000102",
+				"1309000103",
+				"1309000104",
+				"1309000105"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_111",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1309000111",
+				"1309000112",
+				"1309000113",
+				"1309000114",
+				"1309000115"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetAction_121",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1309000121",
+				"1309000122",
+				"1309000123",
+				"1309000124",
+				"1309000125"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_001",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000002",
+				"1310000003",
+				"1310000004",
+				"1310000005",
+				"1310000006"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_011",
+			"skipBuild": true,
+			"skipBuildHD": true,
+			"includeNameIds": [
+				"1310000012",
+				"1310000013",
+				"1310000014"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_021",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000022",
+				"1310000023",
+				"1310000024",
+				"1310000025",
+				"1310000026",
+				"1310000027"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_031",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000033",
+				"1310000034",
+				"1310000035",
+				"1310000036",
+				"1310000038"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_041",
+			"skipBuild": true,
+			"skipBuildHD": true,
+			"includeNameIds": [
+				"1310000042",
+				"1310000043",
+				"1310000044",
+				"1310000045",
+				"1310000046",
+				"1310000047"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_051",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000052",
+				"1310000053",
+				"1310000054",
+				"1310000055",
+				"1310000056"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_061",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000062",
+				"1310000063",
+				"1310000064",
+				"1310000065"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_071",
+			"skipBuild": true,
+			"skipBuildHD": true,
+			"includeNameIds": [
+				"1310000072",
+				"1310000073",
+				"1310000074"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_081",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000082",
+				"1310000083",
+				"1310000084",
+				"1310000085"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_091",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000092",
+				"1310000093",
+				"1310000094"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_101",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000102",
+				"1310000103",
+				"1310000104",
+				"1310000105"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_111",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000112",
+				"1310000113",
+				"1310000114"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_121",
+			"skipBuild": true,
+			"includeNameIds": [
+				"1310000122",
+				"1310000123",
+				"1310000124"
+			]
+		},
+		{
+			"abName": "OptionalAB_PetSkin_131",
+			"skipBuild": false,
+			"includeNameIds": [
+				"1310000132",
+				"1310000133",
+				"1310000134"
+			]
+		}
+	]
+}

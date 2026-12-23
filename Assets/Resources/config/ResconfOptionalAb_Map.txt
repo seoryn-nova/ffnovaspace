@@ -1,0 +1,43 @@
+{
+  "optionalABs": [
+    /*
+		 **本段注释别删**
+		notes:
+			可选包是顺序相关的, 资源的包决定于靠后的可选包名(不要随意调整顺序)
+			includeNameIds里可以填
+				1 itemID(目前支持clothes和collectionXXX)
+				2 Resconf中的name
+				3 Assets/开头带后缀的path, 特殊用法, Build时不删
+			//目前假定藏品里同一个prefab不会对应两个itemID(潜在不同包)
+			要启用UMA材质包取消注释以下, 保持skipBuild为false, 同时需测试每次做出来的相同没影响
+			//做apk时skipBuild要和做可选包时保持一致(版更前尽量保持一致)
+			skipBuild可改为true后就要保持不变了(如果资源变了, 要么改false重做, 要么注释掉再加进新包)
+			skipBuild后面可以加 "version" : 1, 
+				不加默认为0, 
+				加了之后要保持不减(每次新的都保持和上一个一致, 直到有原因需要递增1)
+		{
+			"abName" : "Materials",
+			"skipBuild" : false,
+			"includeNameIds": [
+				"Assets/Arts/Avatar/Materials/DTSAvatarCloth.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommon.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonAlphaBlend.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonCutOff.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarCommonNormal.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarGlass.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHair.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarHelmet.asset",
+				"Assets/Arts/Avatar/Materials/DTSAvatarSkin.asset"
+			]	
+		},
+		*/
+    {
+      "abName": "OptionalMap_1",
+      "skipBuild": true,
+      "skipBuildHD": true,
+      "includeNameIds": [
+        "SCENE_PVP_AZORES"
+      ]
+    }
+  ]
+}

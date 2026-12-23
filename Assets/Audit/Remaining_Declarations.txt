@@ -1,0 +1,196 @@
+Remaining method declarations after transformation.
+Static scan found these signatures are extern declarations; they were intentionally not given C# bodies.
+
+FreeTypeAPI.cs:168: public static extern int FT_Init_FreeType(out IntPtr library); // 0x024A7760-0x024A7868
+FreeTypeAPI.cs:169: public static extern int FT_New_Face(IntPtr library, string filepathname, int face_index, out IntPtr face); // 0x024A7868-0x024A79A0
+FreeTypeAPI.cs:170: public static extern int FT_New_Memory_Face(IntPtr library, IntPtr file_base, int file_size, int face_index, out IntPtr aface); // 0x024A7518-0x024A7644
+FreeTypeAPI.cs:171: public static extern int FT_Set_Pixel_Sizes(IntPtr face, int pixel_width, int pixel_height); // 0x024A79A0-0x024A7AC0
+FreeTypeAPI.cs:172: public static extern int FT_Get_Char_Index(IntPtr face, int charcode); // 0x024A7AC0-0x024A7BD0
+FreeTypeAPI.cs:173: public static extern int FT_Load_Glyph(IntPtr face, int glyph_index, int load_flags); // 0x024A7BD0-0x024A7CE0
+FreeTypeAPI.cs:174: public static extern int FT_Render_Glyph(ref FT_GlyphSlotRec slot, FT_Render_Mode render_mode); // 0x024A7CE0-0x024A7DF0
+FreeTypeAPI.cs:175: public static extern int FT_Get_Kerning(IntPtr face, uint left, uint right, uint kern_mode, out FT_Vector kerning); // 0x024A7DF0-0x024A7F18
+FreeTypeAPI.cs:176: public static extern int FT_Get_Glyph_Name(IntPtr face, int glyph_index, out StringBuilder buffer, int buffer_max); // 0x024A7F18-0x024A8050
+HarfBuzzAPI.cs:65: public static extern IntPtr hb_ft_font_create_referenced(IntPtr ft_face); // 0x024B1370-0x024B1450
+HarfBuzzAPI.cs:66: public static extern IntPtr hb_buffer_create(); // 0x024B1190-0x024B1288
+HarfBuzzAPI.cs:67: public static extern void hb_buffer_reset(IntPtr buffer); // 0x024B1930-0x024B1A38
+HarfBuzzAPI.cs:68: public static extern void hb_buffer_add_utf16(IntPtr buffer, IntPtr text, int text_length, int item_offset, int item_length); // 0x024B1D88-0x024B1EB8
+HarfBuzzAPI.cs:69: public static extern void hb_buffer_set_direction(IntPtr buffer, hb_direction_t direction); // 0x024B1A38-0x024B1B58
+HarfBuzzAPI.cs:70: public static extern void hb_buffer_set_script(IntPtr buffer, hb_script_t script); // 0x024B1B58-0x024B1C70
+HarfBuzzAPI.cs:71: public static extern void hb_buffer_set_flags(IntPtr buffer, hb_buffer_flags_t flags); // 0x024B1C70-0x024B1D88
+HarfBuzzAPI.cs:72: public static extern void hb_shape(IntPtr font, IntPtr buffer, IntPtr features, int num_features); // 0x024B1EB8-0x024B1FC8
+HarfBuzzAPI.cs:73: public static extern IntPtr hb_buffer_get_glyph_infos(IntPtr buffer, out int length); // 0x024B1FC8-0x024B20E8
+HarfBuzzAPI.cs:74: public static extern IntPtr hb_buffer_get_glyph_positions(IntPtr buffer, out int length); // 0x024B20F0-0x024B21D8
+Firebase/AppUtilPINVOKE.cs:81: public static extern void SWIGRegisterExceptionCallbacks_AppUtil(ExceptionDelegate applicationDelegate, ExceptionDelegate arithmeticDelegate, ExceptionDelegate divideByZeroDelegate, ExceptionDelegate indexOutOfRangeDelegate, ExceptionDelegate invalidCastDelegate, ExceptionDelegate invalidOperationDelegate, ExceptionDelegate ioDelegate, ExceptionDelegate nullReferenceDelegate, ExceptionDelegate outOfMemoryDelegate, ExceptionDelegate overflowDelegate, ExceptionDelegate systemExceptionDelegate); // 0x03591B50-0x03591D00
+Firebase/AppUtilPINVOKE.cs:82: public static extern void SWIGRegisterExceptionCallbacksArgument_AppUtil(ExceptionArgumentDelegate argumentDelegate, ExceptionArgumentDelegate argumentNullDelegate, ExceptionArgumentDelegate argumentOutOfRangeDelegate); // 0x03591D00-0x03591E2C
+Firebase/AppUtilPINVOKE.cs:144: public static extern void SWIGRegisterStringCallback_AppUtil(SWIGStringDelegate stringDelegate); // 0x035929E8-0x03592AD8
+Firebase/AppUtilPINVOKE.cs:153: public static extern void delete_FutureBase(HandleRef jarg1); // 0x0358FB78-0x0358FC98
+Firebase/AppUtilPINVOKE.cs:154: public static extern int FutureBase_status(HandleRef jarg1); // 0x0358FC98-0x0358FDB8
+Firebase/AppUtilPINVOKE.cs:155: public static extern int FutureBase_error(HandleRef jarg1); // 0x0358FDB8-0x0358FED8
+Firebase/AppUtilPINVOKE.cs:156: public static extern string FutureBase_error_message(HandleRef jarg1); // 0x0358FED8-0x03590020
+Firebase/AppUtilPINVOKE.cs:157: public static extern IntPtr FutureVoid_SWIG_OnCompletion(HandleRef jarg1, FutureVoid.SWIG_CompletionDelegate jarg2, int jarg3); // 0x03590020-0x03590138
+Firebase/AppUtilPINVOKE.cs:158: public static extern void FutureVoid_SWIG_FreeCompletionData(HandleRef jarg1, IntPtr jarg2); // 0x03590138-0x03590238
+Firebase/AppUtilPINVOKE.cs:159: public static extern void delete_FutureVoid(HandleRef jarg1); // 0x03590238-0x03590358
+Firebase/AppUtilPINVOKE.cs:160: public static extern string FirebaseApp_NameInternal_get(HandleRef jarg1); // 0x03590358-0x03590468
+Firebase/AppUtilPINVOKE.cs:161: public static extern IntPtr FirebaseApp_CreateInternal__SWIG_0(); // 0x03590468-0x03590558
+Firebase/AppUtilPINVOKE.cs:162: internal static extern void FirebaseApp_ReleaseReferenceInternal(HandleRef jarg1); // 0x03590558-0x03590658
+Firebase/AppUtilPINVOKE.cs:163: internal static extern void FirebaseApp_SetLogLevelInternal(int jarg1); // 0x03590658-0x03590750
+Firebase/AppUtilPINVOKE.cs:164: internal static extern int FirebaseApp_GetLogLevelInternal(); // 0x03590750-0x03590840
+Firebase/AppUtilPINVOKE.cs:165: internal static extern void FirebaseApp_RegisterLibraryInternal(string jarg1, string jarg2); // 0x03590840-0x03590978
+Firebase/AppUtilPINVOKE.cs:166: public static extern void FirebaseApp_AppSetDefaultConfigPath(string jarg1); // 0x03590978-0x03590A90
+Firebase/AppUtilPINVOKE.cs:167: public static extern string FirebaseApp_DefaultName_get(); // 0x03590A90-0x03590B90
+Firebase/AppUtilPINVOKE.cs:168: public static extern void PollCallbacks(); // 0x0358E140-0x0358E244
+Firebase/AppUtilPINVOKE.cs:169: public static extern void AppEnableLogCallback(bool jarg1); // 0x0358E658-0x0358E77C
+Firebase/AppUtilPINVOKE.cs:170: public static extern void SetEnabledAllAppCallbacks(bool jarg1); // 0x0358E880-0x0358E9AC
+Firebase/AppUtilPINVOKE.cs:171: public static extern void SetEnabledAppCallbackByName(string jarg1, bool jarg2); // 0x0358EAB8-0x0358EBCC
+Firebase/AppUtilPINVOKE.cs:172: public static extern bool GetEnabledAppCallbackByName(string jarg1); // 0x0358ECD8-0x0358EDF4
+Firebase/AppUtilPINVOKE.cs:173: public static extern void SetLogFunction(LogUtil.LogMessageDelegate jarg1); // 0x0358EEF8-0x0358F01C
+Firebase/AppUtilPINVOKE.cs:174: public static extern int CheckAndroidDependencies(); // 0x0358F120-0x0358F23C
+Firebase/AppUtilPINVOKE.cs:175: public static extern IntPtr FixAndroidDependencies(); // 0x0358F308-0x0358F420
+Firebase/AppUtilPINVOKE.cs:176: internal static extern void InitializePlayServicesInternal(); // 0x0358F7E8-0x0358F8D4
+Firebase/AppUtilPINVOKE.cs:177: internal static extern void TerminatePlayServicesInternal(); // 0x0358F9D0-0x0358FABC
+Firebase/AppUtilPINVOKE.cs:178: public static extern IntPtr FutureVoid_SWIGUpcast(IntPtr jarg1); // 0x03590B90-0x03590CB4
+YouMe/YouMeVoiceAPI.cs:95: private static extern int youme_init(string strAPPKey, string strAPPSecret, int serverRegionId, string strExtServerRegionName); // 0x021FF7A8-0x021FF908
+YouMe/YouMeVoiceAPI.cs:96: private static extern int youme_unInit(); // 0x021FF908-0x021FF9F8
+YouMe/YouMeVoiceAPI.cs:97: private static extern IntPtr youme_getCbMessage(); // 0x021FF9F8-0x021FFAF8
+YouMe/YouMeVoiceAPI.cs:98: private static extern void youme_freeCbMessage(IntPtr pMsg); // 0x021FFAF8-0x021FFC08
+YouMe/YouMeVoiceAPI.cs:99: private static extern int youme_setOutputToSpeaker(bool bOutputToSpeaker); // 0x021FFC08-0x021FFD20
+YouMe/YouMeVoiceAPI.cs:100: private static extern void youme_setSpeakerMute(bool bOn); // 0x021FFD20-0x021FFE30
+YouMe/YouMeVoiceAPI.cs:101: private static extern bool youme_getSpeakerMute(); // 0x021FFE30-0x021FFF38
+YouMe/YouMeVoiceAPI.cs:102: private static extern bool youme_getMicrophoneMute(); // 0x021FFF38-0x02200048
+YouMe/YouMeVoiceAPI.cs:103: private static extern void youme_setMicrophoneMute(bool mute); // 0x02200048-0x02200160
+YouMe/YouMeVoiceAPI.cs:104: private static extern void youme_setAutoSendStatus(bool bAutoSend); // 0x02200160-0x02200278
+YouMe/YouMeVoiceAPI.cs:105: private static extern int youme_getVolume(); // 0x02200278-0x02200370
+YouMe/YouMeVoiceAPI.cs:106: private static extern void youme_setVolume(uint uiVolume); // 0x02200370-0x02200478
+YouMe/YouMeVoiceAPI.cs:107: private static extern int youme_getMicVolume(); // 0x02200478-0x02200578
+YouMe/YouMeVoiceAPI.cs:108: private static extern void youme_setMicVolume(uint uiVolume); // 0x02200578-0x02200688
+YouMe/YouMeVoiceAPI.cs:109: private static extern bool youme_getUseMobileNetworkEnabled(); // 0x02200688-0x02200770
+YouMe/YouMeVoiceAPI.cs:110: private static extern void youme_setUseMobileNetworkEnabled(bool bEnabled); // 0x02200770-0x02200858
+YouMe/YouMeVoiceAPI.cs:111: private static extern int youme_joinChannelSingleMode(string strUserID, string strChannelID, int userRole, bool bCheckRoomExist); // 0x02200858-0x02200988
+YouMe/YouMeVoiceAPI.cs:112: private static extern int youme_joinChannelMultiMode(string strUserID, string strChannelID, int userRole, bool bCheckRoomExist); // 0x02200988-0x02200AB8
+YouMe/YouMeVoiceAPI.cs:113: private static extern int youme_speakToChannel(string strChannelID); // 0x02200AB8-0x02200BF0
+YouMe/YouMeVoiceAPI.cs:114: private static extern int youme_leaveChannelMultiMode(string strChannelID); // 0x02200BF0-0x02200CF0
+YouMe/YouMeVoiceAPI.cs:115: private static extern int youme_leaveChannelAll(); // 0x02200CF0-0x02200DF0
+YouMe/YouMeVoiceAPI.cs:116: private static extern int youme_setPcmCallbackEnable(UnityPcmCallbackDelegate unityPcmCallback, int flag); // 0x02200DF0-0x02200EE0
+YouMe/YouMeVoiceAPI.cs:117: private static extern int youme_setOtherMicMute(string userID, bool mute); // 0x02200EE0-0x02201020
+YouMe/YouMeVoiceAPI.cs:118: private static extern int youme_setOtherSpeakerMute(string userID, bool mute); // 0x02201020-0x02201168
+YouMe/YouMeVoiceAPI.cs:119: private static extern int youme_setListenOtherVoice(string userID, bool isOn); // 0x02201168-0x022012B0
+YouMe/YouMeVoiceAPI.cs:120: private static extern void youme_setServerRegion(int regionId, string strExtRegionId, bool bAppend); // 0x022012B0-0x022013F0
+YouMe/YouMeVoiceAPI.cs:121: private static extern int youme_playBackgroundMusic(string pFilePath, bool bRepeat); // 0x022013F0-0x02201538
+YouMe/YouMeVoiceAPI.cs:122: private static extern int youme_pauseBackgroundMusic(); // 0x02201538-0x02201610
+YouMe/YouMeVoiceAPI.cs:123: private static extern int youme_resumeBackgroundMusic(); // 0x02201610-0x022016E8
+YouMe/YouMeVoiceAPI.cs:124: private static extern int youme_stopBackgroundMusic(); // 0x022016E8-0x022017F0
+YouMe/YouMeVoiceAPI.cs:125: private static extern int youme_setBackgroundMusicVolume(int volume); // 0x022017F0-0x022018D0
+YouMe/YouMeVoiceAPI.cs:126: private static extern int youme_getBackgroundMusicVolume(); // 0x022018D0-0x022019A8
+YouMe/YouMeVoiceAPI.cs:127: private static extern int youme_setHeadsetMonitorOn(bool micEnabled, bool bgmEnabled); // 0x022019A8-0x02201AC8
+YouMe/YouMeVoiceAPI.cs:128: private static extern int youme_setReverbEnabled(bool enabled); // 0x02201AC8-0x02201BE0
+YouMe/YouMeVoiceAPI.cs:129: private static extern int youme_setVadCallbackEnabled(bool enabled); // 0x02201BE0-0x02201CC0
+YouMe/YouMeVoiceAPI.cs:130: private static extern int youme_setSpeakerRecordOn(bool enabled); // 0x02201CC0-0x02201DD8
+YouMe/YouMeVoiceAPI.cs:131: private static extern bool youme_isSpeakerRecording(); // 0x02201DD8-0x02201EE8
+YouMe/YouMeVoiceAPI.cs:132: private static extern int youme_cleanSpeakerRecordCache(); // 0x02201EE8-0x02201FC0
+YouMe/YouMeVoiceAPI.cs:133: private static extern int youme_setMicLevelCallback(int maxLevel); // 0x02201FC0-0x022020D8
+YouMe/YouMeVoiceAPI.cs:134: private static extern int youme_pauseChannel(); // 0x022020D8-0x022021D8
+YouMe/YouMeVoiceAPI.cs:135: private static extern int youme_resumeChannel(); // 0x022021D8-0x022022D8
+YouMe/YouMeVoiceAPI.cs:136: private static extern float youme_getSoundtouchPitchSemiTones(); // 0x022022D8-0x022023B8
+YouMe/YouMeVoiceAPI.cs:137: private static extern int youme_setSoundtouchPitchSemiTones(float fPitchSemiTones); // 0x022023B8-0x022024A0
+YouMe/YouMeVoiceAPI.cs:138: private static extern void youme_setRecordingTimeMs(uint timeMs); // 0x022024A0-0x022025B8
+YouMe/YouMeVoiceAPI.cs:139: private static extern void youme_setPlayingTimeMs(uint timeMs); // 0x022025B8-0x022026D0
+YouMe/YouMeVoiceAPI.cs:140: private static extern int youme_getSDKVersion(); // 0x022026D0-0x022027D0
+YouMe/YouMeVoiceAPI.cs:141: private static extern int youme_requestRestApi(string strCommand, string strQueryBody, ref int requestID); // 0x022027D0-0x02202928
+YouMe/YouMeVoiceAPI.cs:142: private static extern int youme_getChannelUserList(string strChannelID, int maxCount, bool notifyMemChange); // 0x02202928-0x02202A78
+YouMe/YouMeVoiceAPI.cs:143: private static extern int youme_setToken(string strToken); // 0x02202A78-0x02202BA0
+YouMe/YouMeVoiceAPI.cs:144: private static extern int youme_setReleaseMicWhenMute(bool enabled); // 0x02202BA0-0x02202C80
+YouMe/YouMeVoiceAPI.cs:145: private static extern int youme_setExitCommModeWhenHeadsetPlugin(bool enabled); // 0x02202C80-0x02202D68
+YouMe/YouMeVoiceAPI.cs:146: private static extern int youme_setGrabMicOption(string pChannelID, int mode, int maxAllowCount, int maxTalkTime, uint voteTime); // 0x02202D68-0x02202EC0
+YouMe/YouMeVoiceAPI.cs:147: private static extern int youme_startGrabMicAction(string pChannelID, string pContent); // 0x02202EC0-0x02203018
+YouMe/YouMeVoiceAPI.cs:148: private static extern int youme_stopGrabMicAction(string pChannelID, string pContent); // 0x02203018-0x02203168
+YouMe/YouMeVoiceAPI.cs:149: private static extern int youme_requestGrabMic(string pChannelID, int score, bool isAutoOpenMic, string pContent); // 0x02203168-0x022032C8
+YouMe/YouMeVoiceAPI.cs:150: private static extern int youme_releaseGrabMic(string pChannelID); // 0x022032C8-0x02203400
+YouMe/YouMeVoiceAPI.cs:151: private static extern int youme_setInviteMicOption(string pChannelID, int waitTimeout, int maxTalkTime); // 0x02203400-0x02203550
+YouMe/YouMeVoiceAPI.cs:152: private static extern int youme_requestInviteMic(string pChannelID, string pUserID, string pContent); // 0x02203550-0x022036C0
+YouMe/YouMeVoiceAPI.cs:153: private static extern int youme_responseInviteMic(string pUserID, bool isAccept, string pContent); // 0x022036C0-0x02203818
+YouMe/YouMeVoiceAPI.cs:154: private static extern int youme_stopInviteMic(); // 0x02203818-0x02203918
+YouMe/YouMeVoiceAPI.cs:155: private static extern int youme_sendMessage(string pChannelID, string pContent, ref int requestID); // 0x02203918-0x02203A68
+YouMe/YouMeVoiceAPI.cs:156: private static extern int youme_setWhiteUserList(string pChannelID, string pWhiteUserList); // 0x02203A68-0x02203BB8
+YouMe/YouMeVoiceAPI.cs:157: private static extern int youme_setUserRole(int userRole); // 0x02203BB8-0x02203CC0
+YouMe/YouMeVoiceAPI.cs:158: private static extern int youme_getUserRole(); // 0x02203CC0-0x02203DB8
+YouMe/YouMeVoiceAPI.cs:159: private static extern int youme_kickOtherFromChannel(string pUserID, string pChannelID, int lastTime); // 0x02203DB8-0x02203EE0
+YouMe/YouMeVoiceAPI.cs:160: private static extern bool youme_releaseMicSync(); // 0x02203EE0-0x02203FE8
+YouMe/YouMeVoiceAPI.cs:161: private static extern bool youme_resumeMicSync(); // 0x02203FE8-0x022040F0
+YouMe/YouMeVoiceAPI.cs:162: private static extern int youme_setMagicVoiceEnable(bool enabled); // 0x022040F0-0x02204208
+GCloud/AnoSDK/AnoSDK.cs:46: private static extern void AnoSDKInit(int gameID); // 0x01725290-0x0172538C
+GCloud/AnoSDK/AnoSDK.cs:47: private static extern void AnoSDKSetUserInfo(int entryId, string openId); // 0x01725390-0x017254BC
+GCloud/AnoSDK/AnoSDK.cs:48: private static extern void AnoSDKOnPause(); // 0x017254C0-0x017255B0
+GCloud/AnoSDK/AnoSDK.cs:49: private static extern void AnoSDKOnResume(); // 0x017255B8-0x017256AC
+GCloud/AnoSDK/AnoSDK.cs:50: private static extern IntPtr AnoSDKGetReportData(); // 0x017257F8-0x017258F4
+GCloud/AnoSDK/AnoSDK.cs:51: private static extern IntPtr AnoSDKGetReportData2(); // 0x01725DC0-0x01725EC0
+GCloud/AnoSDK/AnoSDK.cs:52: private static extern IntPtr AnoSDKGetReportData3(); // 0x01726018-0x01726118
+GCloud/AnoSDK/AnoSDK.cs:53: private static extern void AnoSDKDelReportData(IntPtr info); // 0x01725A20-0x01725B2C
+GCloud/AnoSDK/AnoSDK.cs:54: private static extern void AnoSDKDelReportData3(IntPtr info); // 0x01726118-0x01726228
+GCloud/AnoSDK/AnoSDK.cs:55: private static extern void AnoSDKOnRecvData(byte[] data, int data_len); // 0x01725B58-0x01725C70
+GCloud/AnoSDK/AnoSDK.cs:56: private static extern IntPtr AnoSDKIoctl(int request, string cmd); // 0x017265A0-0x017266C8
+GCloud/AnoSDK/AnoSDK.cs:57: private static extern void AnoSDKFree(IntPtr info); // 0x017266D0-0x017267CC
+GCloud/AnoSDK/AnoSDK.cs:58: private static extern int AnoSDKOnRecvSignature(string name, byte[] data, uint data_len, uint crc); // 0x01726240-0x01726394
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:51: public static extern void SWIGRegisterExceptionCallbacks_FirebaseMessaging(ExceptionDelegate applicationDelegate, ExceptionDelegate arithmeticDelegate, ExceptionDelegate divideByZeroDelegate, ExceptionDelegate indexOutOfRangeDelegate, ExceptionDelegate invalidCastDelegate, ExceptionDelegate invalidOperationDelegate, ExceptionDelegate ioDelegate, ExceptionDelegate nullReferenceDelegate, ExceptionDelegate outOfMemoryDelegate, ExceptionDelegate overflowDelegate, ExceptionDelegate systemExceptionDelegate); // 0x035E4FC0-0x035E5178
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:52: public static extern void SWIGRegisterExceptionCallbacksArgument_FirebaseMessaging(ExceptionArgumentDelegate argumentDelegate, ExceptionArgumentDelegate argumentNullDelegate, ExceptionArgumentDelegate argumentOutOfRangeDelegate); // 0x035E5178-0x035E52B0
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:111: public static extern void SWIGRegisterStringCallback_FirebaseMessaging(SWIGStringDelegate stringDelegate); // 0x035E60A0-0x035E619C
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:120: public static extern void delete_FirebaseMessage(HandleRef jarg1); // 0x035E1310-0x035E1440
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:121: internal static extern void SetTokenRegistrationOnInitEnabledInternal(bool jarg1); // 0x035E27C0-0x035E288C
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:122: public static extern IntPtr Subscribe(string jarg1); // 0x035E2968-0x035E2A9C
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:123: public static extern IntPtr Unsubscribe(string jarg1); // 0x035E2B78-0x035E2CB4
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:124: public static extern void SetListenerCallbacks(FirebaseMessaging.Listener.MessageReceivedDelegate jarg1, FirebaseMessaging.Listener.TokenReceivedDelegate jarg2); // 0x035E2DC8-0x035E2F18
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:125: public static extern void SetListenerCallbacksEnabled(bool jarg1, bool jarg2); // 0x035E2F18-0x035E3018
+Firebase/Messaging/FirebaseMessagingPINVOKE.cs:126: public static extern void SendPendingEvents(); // 0x035E3018-0x035E3128
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:51: public static extern void SWIGRegisterExceptionCallbacks_FirebaseAnalytics(ExceptionDelegate applicationDelegate, ExceptionDelegate arithmeticDelegate, ExceptionDelegate divideByZeroDelegate, ExceptionDelegate indexOutOfRangeDelegate, ExceptionDelegate invalidCastDelegate, ExceptionDelegate invalidOperationDelegate, ExceptionDelegate ioDelegate, ExceptionDelegate nullReferenceDelegate, ExceptionDelegate outOfMemoryDelegate, ExceptionDelegate overflowDelegate, ExceptionDelegate systemExceptionDelegate); // 0x035F66A0-0x035F6858
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:52: public static extern void SWIGRegisterExceptionCallbacksArgument_FirebaseAnalytics(ExceptionArgumentDelegate argumentDelegate, ExceptionArgumentDelegate argumentNullDelegate, ExceptionArgumentDelegate argumentOutOfRangeDelegate); // 0x035F6858-0x035F6990
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:111: public static extern void SWIGRegisterStringCallback_FirebaseAnalytics(SWIGStringDelegate stringDelegate); // 0x035F7780-0x035F787C
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:120: public static extern IntPtr new_Parameter__SWIG_0(string jarg1, string jarg2); // 0x035F5578-0x035F56E0
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:121: public static extern void delete_Parameter(HandleRef jarg1); // 0x035F56E0-0x035F5800
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:122: public static extern void SetAnalyticsCollectionEnabled(bool jarg1); // 0x035F48D8-0x035F49D0
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:123: public static extern void LogEvent__SWIG_4(string jarg1); // 0x035F4AE0-0x035F4C1C
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:124: public static extern void LogEvent__SWIG_5(string jarg1, IntPtr arg, int jarg2); // 0x035F4ED0-0x035F501C
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:125: public static extern void SetUserProperty(string jarg1, string jarg2); // 0x035F5130-0x035F5284
+Firebase/Analytics/FirebaseAnalyticsPINVOKE.cs:126: public static extern void SetUserId(string jarg1); // 0x035F5390-0x035F54BC
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:51: internal static extern void SWIGRegisterExceptionCallbacks_CrashlyticsInternal(ExceptionDelegate applicationDelegate, ExceptionDelegate arithmeticDelegate, ExceptionDelegate divideByZeroDelegate, ExceptionDelegate indexOutOfRangeDelegate, ExceptionDelegate invalidCastDelegate, ExceptionDelegate invalidOperationDelegate, ExceptionDelegate ioDelegate, ExceptionDelegate nullReferenceDelegate, ExceptionDelegate outOfMemoryDelegate, ExceptionDelegate overflowDelegate, ExceptionDelegate systemExceptionDelegate); // 0x035A12A0-0x035A1458
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:52: internal static extern void SWIGRegisterExceptionCallbacksArgument_CrashlyticsInternal(ExceptionArgumentDelegate argumentDelegate, ExceptionArgumentDelegate argumentNullDelegate, ExceptionArgumentDelegate argumentOutOfRangeDelegate); // 0x035A1458-0x035A1590
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:115: internal static extern void SWIGRegisterStringCallback_CrashlyticsInternal(SWIGStringDelegate stringDelegate); // 0x035A2460-0x035A255C
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:125: public static extern void StackFrames_Clear(HandleRef jarg1); // 0x0359D7F0-0x0359D918
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:126: public static extern void StackFrames_Add(HandleRef jarg1, HandleRef jarg2); // 0x0359D918-0x0359DA40
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:127: public static extern uint StackFrames_size(HandleRef jarg1); // 0x0359DA40-0x0359DB68
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:128: public static extern uint StackFrames_capacity(HandleRef jarg1); // 0x0359DB68-0x0359DC98
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:129: public static extern void StackFrames_reserve(HandleRef jarg1, uint jarg2); // 0x0359DC98-0x0359DDC8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:130: public static extern IntPtr new_StackFrames__SWIG_0(); // 0x0359DDC8-0x0359DEE8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:131: public static extern IntPtr new_StackFrames__SWIG_1(HandleRef jarg1); // 0x0359DEE8-0x0359E018
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:132: public static extern IntPtr new_StackFrames__SWIG_2(int jarg1); // 0x0359E018-0x0359E148
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:133: public static extern IntPtr StackFrames_getitemcopy(HandleRef jarg1, int jarg2); // 0x0359E148-0x0359E280
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:134: public static extern IntPtr StackFrames_getitem(HandleRef jarg1, int jarg2); // 0x0359E280-0x0359E3B0
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:135: public static extern void StackFrames_setitem(HandleRef jarg1, int jarg2, HandleRef jarg3); // 0x0359E3B0-0x0359E4E0
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:136: public static extern void StackFrames_AddRange(HandleRef jarg1, HandleRef jarg2); // 0x0359E4E0-0x0359E618
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:137: public static extern IntPtr StackFrames_GetRange(HandleRef jarg1, int jarg2, int jarg3); // 0x0359E618-0x0359E758
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:138: public static extern void StackFrames_Insert(HandleRef jarg1, int jarg2, HandleRef jarg3); // 0x0359E758-0x0359E888
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:139: public static extern void StackFrames_InsertRange(HandleRef jarg1, int jarg2, HandleRef jarg3); // 0x0359E888-0x0359E9C0
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:140: public static extern void StackFrames_RemoveAt(HandleRef jarg1, int jarg2); // 0x0359E9C0-0x0359EAF8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:141: public static extern void StackFrames_RemoveRange(HandleRef jarg1, int jarg2, int jarg3); // 0x0359EAF8-0x0359EC38
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:142: public static extern IntPtr StackFrames_Repeat(HandleRef jarg1, int jarg2); // 0x0359EC38-0x0359ED68
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:143: public static extern void StackFrames_Reverse__SWIG_0(HandleRef jarg1); // 0x0359ED68-0x0359EE60
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:144: public static extern void StackFrames_Reverse__SWIG_1(HandleRef jarg1, int jarg2, int jarg3); // 0x0359EE60-0x0359EF68
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:145: public static extern void StackFrames_SetRange(HandleRef jarg1, int jarg2, HandleRef jarg3); // 0x0359EF68-0x0359F0A0
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:146: public static extern void delete_StackFrames(HandleRef jarg1); // 0x0359F0A0-0x0359F1C8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:147: public static extern void FirebaseCrashlyticsFrame_library_set(HandleRef jarg1, string jarg2); // 0x0359F1C8-0x0359F2B8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:148: public static extern string FirebaseCrashlyticsFrame_library_get(HandleRef jarg1); // 0x0359F2B8-0x0359F3A0
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:149: public static extern void FirebaseCrashlyticsFrame_symbol_set(HandleRef jarg1, string jarg2); // 0x0359F3A0-0x0359F4C8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:150: public static extern string FirebaseCrashlyticsFrame_symbol_get(HandleRef jarg1); // 0x0359F4C8-0x0359F5E0
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:151: public static extern void FirebaseCrashlyticsFrame_fileName_set(HandleRef jarg1, string jarg2); // 0x0359F5E0-0x0359F6D0
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:152: public static extern string FirebaseCrashlyticsFrame_fileName_get(HandleRef jarg1); // 0x0359F6D0-0x0359F7B8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:153: public static extern void FirebaseCrashlyticsFrame_lineNumber_set(HandleRef jarg1, string jarg2); // 0x0359F7B8-0x0359F8A8
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:154: public static extern string FirebaseCrashlyticsFrame_lineNumber_get(HandleRef jarg1); // 0x0359F8A8-0x0359F990
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:155: public static extern IntPtr new_FirebaseCrashlyticsFrame(); // 0x0359F990-0x0359FA88
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:156: public static extern void delete_FirebaseCrashlyticsFrame(HandleRef jarg1); // 0x0359FA88-0x0359FB88
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:157: internal static extern void delete_FirebaseCrashlyticsInternal(HandleRef jarg1); // 0x0359FB88-0x0359FC88
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:158: public static extern IntPtr FirebaseCrashlyticsInternal_GetInstance__SWIG_0(HandleRef jarg1, out int jarg2); // 0x0359FC88-0x0359FD60
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:159: public static extern IntPtr FirebaseCrashlyticsInternal_GetInstance__SWIG_1(HandleRef jarg1); // 0x0359FD60-0x0359FE30
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:160: public static extern void FirebaseCrashlyticsInternal_Log(HandleRef jarg1, string jarg2); // 0x0359FE30-0x0359FF50
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:161: public static extern void FirebaseCrashlyticsInternal_SetCustomKey(HandleRef jarg1, string jarg2, string jarg3); // 0x0359FF50-0x035A0058
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:162: public static extern void FirebaseCrashlyticsInternal_SetUserId(HandleRef jarg1, string jarg2); // 0x035A0058-0x035A0148
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:163: public static extern void FirebaseCrashlyticsInternal_LogException(HandleRef jarg1, string jarg2, string jarg3, HandleRef jarg4); // 0x035A0148-0x035A0258
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:164: public static extern bool FirebaseCrashlyticsInternal_IsCrashlyticsCollectionEnabled(HandleRef jarg1); // 0x035A0258-0x035A0330
+Firebase/Crashlytics/CrashlyticsInternalPINVOKE.cs:165: public static extern void FirebaseCrashlyticsInternal_SetCrashlyticsCollectionEnabled(HandleRef jarg1, bool jarg2); // 0x035A0330-0x035A0404

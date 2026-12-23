@@ -1,0 +1,393 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea919b27d3b7fd6c069b20ebebb8f06f, type: 3}
+  m_Name: Reaper_MeleeAttackConfig
+  m_EditorClassIdentifier:
+  m_SkillType: 0
+  m_IsComboInputSkill: 1
+  m_IsForceCastSkill: 0
+  m_CoolDown: 0
+  m_IsLockPlayerMove: 0
+  m_IsLockPlayerJump: 0
+  IsLockAimRotationUpdate: 0
+  IsForwardFollowAimRot: 0
+  IsFowardFollowMoveDirection: 1
+  m_PhaseConfig:
+  - PhaseType: 2
+    m_IsFinishingPhase: 0
+    m_MoveSpeedScale: 0.4
+    m_PhaseDuration: 0.83
+    m_AnimName: Reaper_LightHit
+    m_CustomParams: "DamageTime:0.5\nDamage:40\nDamageRangeX:4\nDamageRangeZ:4\nAutoChaseRangeScale:1.5"
+    m_IsSetAutoNextPhaseManually: 0
+    m_AutoNextPhaseIndex: 0
+    m_IsSupportCombo: 1
+    m_ComboNextPhaseIndex: 2
+    m_ComboTriggerStartTime: 0.2
+    m_comboTriggerEndTime: 0.8
+    IsUseSkillAutoMove: 0
+    AutoMoveMAXSpeed: 5
+    AutoMoveSpeedCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.74405515
+        value: 0.67596054
+        inSlope: 0.87200737
+        outSlope: 0.87200737
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 0
+    AutoMoveMAXSpeedY: 5
+    AutoMoveSpeedYCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 0
+  - PhaseType: 0
+    m_IsFinishingPhase: 1
+    m_MoveSpeedScale: 0.6
+    m_PhaseDuration: 1
+    m_AnimName: Reaper_LightHitEnd
+    m_CustomParams:
+    m_IsSetAutoNextPhaseManually: 0
+    m_AutoNextPhaseIndex: 0
+    m_IsSupportCombo: 0
+    m_ComboNextPhaseIndex: 0
+    m_ComboTriggerStartTime: 0
+    m_comboTriggerEndTime: 0
+    IsUseSkillAutoMove: 0
+    AutoMoveMAXSpeed: 0
+    AutoMoveSpeedCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    AutoMoveMAXSpeedY: 0
+    AutoMoveSpeedYCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - PhaseType: 2
+    m_IsFinishingPhase: 0
+    m_MoveSpeedScale: 0.4
+    m_PhaseDuration: 0.66
+    m_AnimName: Reaper_HeavyHit
+    m_CustomParams: "DamageTime:0.5\nDamage:40\nDamageRangeX:4\nDamageRangeZ:4\nAutoChaseRangeScale:1.5"
+    m_IsSetAutoNextPhaseManually: 0
+    m_AutoNextPhaseIndex: 0
+    m_IsSupportCombo: 1
+    m_ComboNextPhaseIndex: 4
+    m_ComboTriggerStartTime: 0.1
+    m_comboTriggerEndTime: 0.6
+    IsUseSkillAutoMove: 0
+    AutoMoveMAXSpeed: 6
+    AutoMoveSpeedCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.679661
+        value: 1
+        inSlope: 0.7036408
+        outSlope: 0.7036408
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 0
+    AutoMoveMAXSpeedY: 5
+    AutoMoveSpeedYCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 0
+  - PhaseType: 0
+    m_IsFinishingPhase: 1
+    m_MoveSpeedScale: 0.6
+    m_PhaseDuration: 1.5
+    m_AnimName: Reaper_HeavyHitEnd
+    m_CustomParams:
+    m_IsSetAutoNextPhaseManually: 0
+    m_AutoNextPhaseIndex: 0
+    m_IsSupportCombo: 0
+    m_ComboNextPhaseIndex: 0
+    m_ComboTriggerStartTime: 0
+    m_comboTriggerEndTime: 0
+    IsUseSkillAutoMove: 0
+    AutoMoveMAXSpeed: 0
+    AutoMoveSpeedCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    AutoMoveMAXSpeedY: 0
+    AutoMoveSpeedYCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - PhaseType: 2
+    m_IsFinishingPhase: 0
+    m_MoveSpeedScale: 0.5
+    m_PhaseDuration: 1
+    m_AnimName: Reaper_FinalHit
+    m_CustomParams: "DamageTime:0.5\nDamage:80\nDamageRangeX:6\nDamageRangeZ:6\nAutoChaseRangeScale:1.5"
+    m_IsSetAutoNextPhaseManually: 0
+    m_AutoNextPhaseIndex: 0
+    m_IsSupportCombo: 0
+    m_ComboNextPhaseIndex: 0
+    m_ComboTriggerStartTime: 0
+    m_comboTriggerEndTime: 0
+    IsUseSkillAutoMove: 0
+    AutoMoveMAXSpeed: 8
+    AutoMoveSpeedCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.72034264
+        value: 0.9860153
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 0
+    AutoMoveMAXSpeedY: 0
+    AutoMoveSpeedYCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - PhaseType: 0
+    m_IsFinishingPhase: 1
+    m_MoveSpeedScale: 0.7
+    m_PhaseDuration: 1.46
+    m_AnimName:
+    m_CustomParams:
+    m_IsSetAutoNextPhaseManually: 0
+    m_AutoNextPhaseIndex: 0
+    m_IsSupportCombo: 0
+    m_ComboNextPhaseIndex: 0
+    m_ComboTriggerStartTime: 0
+    m_comboTriggerEndTime: 0
+    IsUseSkillAutoMove: 0
+    AutoMoveMAXSpeed: 1
+    AutoMoveSpeedCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 0
+    AutoMoveMAXSpeedY: 0
+    AutoMoveSpeedYCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4

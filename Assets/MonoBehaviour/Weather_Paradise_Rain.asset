@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aeb3040fb8a0e7a507be5b647224f633, type: 3}
+  m_Name: Weather_Paradise_Rain
+  m_EditorClassIdentifier:
+  skybox:
+    tint: {r: 0.8745098, g: 0.9529412, b: 1, a: 0.5019608}
+    frontTex: {fileID: 2800000, guid: 7f8c15581e86a7549808b8c47c4d6226, type: 3}
+    backTex: {fileID: 2800000, guid: 4f33628f93f61e74989cc42c5bfb6e04, type: 3}
+    leftTex: {fileID: 2800000, guid: da4de45197ebb6c438e78b3f71c71b51, type: 3}
+    rightTex: {fileID: 2800000, guid: 4be27b9605dc3a3448617f08782193c2, type: 3}
+    upTex: {fileID: 2800000, guid: 6121e05f05a5a864d902cbd557c145a7, type: 3}
+    downTex: {fileID: 2800000, guid: 345d9530f55b9be45924000da7ac5487, type: 3}
+    nightMode: 0
+  setting:
+    lightColor: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 1}
+    lightIntensity: 0.73
+    darkness: 0.5
+    shadowStrength: 0.26
+    terrainWetness: 0.3
+    lensFlare: 0
+    fogColor: {r: 0.2861159, g: 0.29771128, b: 0.30882353, a: 0.49803922}
+    ambientColor: {r: 0.3897059, g: 0.3897059, b: 0.3897059, a: 1}
+    nightMode: 0
+  effect:
+    effectResourceID: EFFECT_WEATHER_RAIN
+    effectUp: 0.6
+    effectDistance: 0.8
+    stopWhenUnderShelter: 1
+  sound:
+    hasSound: 1
+    volume: 1
+    loopOutside: SOUND_RAINY_OUTSIDE
+    loopInRoom: SOUND_RAINY_INSIDE
+    footsteps:
+    - SOUND_RAINY_FOOTSTEP1
+    - SOUND_RAINY_FOOTSTEP2
+    - SOUND_RAINY_FOOTSTEP3

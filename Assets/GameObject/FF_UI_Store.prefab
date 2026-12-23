@@ -1,0 +1,881 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1037642171698599
+GameObject:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Component:
+  - component: {fileID: 4405300349321552}
+  - component: {fileID: 114895185126447890}
+  m_Layer: 0
+  m_Name: FF_UI_Store
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4405300349321552
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1037642171698599}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 10195, y: 10000.1, z: 10000}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+--- !u!114 &114895185126447890
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1037642171698599}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea9f040b2b6bd4bf069e31e0ace12f73, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: {fileID: 2100000, guid: c0cd38f7f70243a4ab9559a4ea397056, type: 2}
+  mSprites:
+  - name: UI_Character_upgrade_icon
+    x: 965
+    y: 86
+    width: 50
+    height: 34
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_DiscountTagBg
+    x: 785
+    y: 201
+    width: 106
+    height: 64
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_DiscountTagBg02
+    x: 564
+    y: 154
+    width: 18
+    height: 22
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_DiscountTagBg03
+    x: 894
+    y: 201
+    width: 20
+    height: 14
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Icon_Character
+    x: 750
+    y: 96
+    width: 32
+    height: 48
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 12
+    paddingRight: 11
+    paddingTop: 4
+    paddingBottom: 3
+  - name: UI_Icon_CharacterBoundle
+    x: 409
+    y: 165
+    width: 40
+    height: 38
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 6
+    paddingRight: 9
+    paddingTop: 8
+    paddingBottom: 9
+  - name: UI_Icon_CharacterFace
+    x: 409
+    y: 122
+    width: 40
+    height: 40
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 7
+    paddingTop: 8
+    paddingBottom: 7
+  - name: UI_Icon_cloth
+    x: 926
+    y: 67
+    width: 36
+    height: 40
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 3
+    paddingTop: 0
+    paddingBottom: 2
+  - name: UI_Icon_Emote
+    x: 742
+    y: 225
+    width: 30
+    height: 56
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 12
+    paddingRight: 13
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Icon_hat
+    x: 965
+    y: 305
+    width: 42
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Icon_headadditive
+    x: 562
+    y: 256
+    width: 28
+    height: 40
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 7
+    paddingTop: 0
+    paddingBottom: 2
+  - name: UI_Icon_mask
+    x: 409
+    y: 95
+    width: 42
+    height: 24
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Icon_Pants
+    x: 701
+    y: 263
+    width: 28
+    height: 44
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 7
+    paddingTop: 2
+    paddingBottom: 0
+  - name: UI_Icon_shoes
+    x: 918
+    y: 159
+    width: 44
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Icon_Suit
+    x: 403
+    y: 206
+    width: 38
+    height: 54
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_preview_icon_box
+    x: 965
+    y: 123
+    width: 48
+    height: 36
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 0
+    paddingTop: 2
+    paddingBottom: 2
+  - name: UI_Preview_Pet
+    x: 520
+    y: 267
+    width: 28
+    height: 30
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 10
+    paddingTop: 8
+    paddingBottom: 8
+  - name: UI_Preview_PetAction
+    x: 483
+    y: 235
+    width: 34
+    height: 46
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 6
+    paddingRight: 6
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Preview_PetBundle
+    x: 586
+    y: 81
+    width: 46
+    height: 36
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 6
+    paddingBottom: 4
+  - name: UI_Preview_PetSkin
+    x: 965
+    y: 260
+    width: 42
+    height: 42
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 4
+    paddingTop: 2
+    paddingBottom: 2
+  - name: UI_Priview_icon_bag
+    x: 551
+    y: 299
+    width: 26
+    height: 34
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 10
+    paddingRight: 10
+    paddingTop: 6
+    paddingBottom: 6
+  - name: UI_Priview_icon_callsign
+    x: 633
+    y: 193
+    width: 34
+    height: 30
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 6
+    paddingRight: 6
+    paddingTop: 10
+    paddingBottom: 6
+  - name: UI_Priview_icon_car
+    x: 918
+    y: 194
+    width: 44
+    height: 28
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 2
+    paddingTop: 10
+    paddingBottom: 8
+  - name: UI_Priview_icon_deadbox
+    x: 523
+    y: 154
+    width: 38
+    height: 34
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 4
+    paddingTop: 6
+    paddingBottom: 6
+  - name: UI_Priview_icon_face
+    x: 668
+    y: 249
+    width: 30
+    height: 30
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 8
+    paddingTop: 8
+    paddingBottom: 8
+  - name: UI_Priview_icon_Mounts
+    x: 586
+    y: 120
+    width: 46
+    height: 26
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 12
+    paddingBottom: 8
+  - name: UI_Priview_icon_parachute
+    x: 750
+    y: 147
+    width: 32
+    height: 38
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 6
+    paddingRight: 8
+    paddingTop: 4
+    paddingBottom: 4
+  - name: UI_Priview_icon_skateboard
+    x: 586
+    y: 149
+    width: 46
+    height: 26
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 8
+    paddingBottom: 12
+  - name: UI_Store_Activity
+    x: 593
+    y: 256
+    width: 28
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 5
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Store_BG01
+    x: 965
+    y: 162
+    width: 46
+    height: 46
+    borderLeft: 5
+    borderRight: 5
+    borderTop: 5
+    borderBottom: 5
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_BG02
+    x: 965
+    y: 211
+    width: 46
+    height: 46
+    borderLeft: 5
+    borderRight: 5
+    borderTop: 5
+    borderBottom: 5
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_BG03
+    x: 918
+    y: 110
+    width: 44
+    height: 46
+    borderLeft: 5
+    borderRight: 5
+    borderTop: 5
+    borderBottom: 5
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_BgEmpty
+    x: 894
+    y: 225
+    width: 68
+    height: 78
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 14
+    paddingRight: 13
+    paddingTop: 10
+    paddingBottom: 7
+  - name: UI_Store_BgEmpty02
+    x: 176
+    y: 95
+    width: 76
+    height: 88
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 10
+    paddingRight: 9
+    paddingTop: 4
+    paddingBottom: 3
+  - name: UI_Store_BgEquipped
+    x: 452
+    y: 154
+    width: 68
+    height: 78
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 14
+    paddingRight: 13
+    paddingTop: 10
+    paddingBottom: 7
+  - name: UI_Store_BgEquipped02
+    x: 255
+    y: 95
+    width: 76
+    height: 88
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 10
+    paddingRight: 9
+    paddingTop: 4
+    paddingBottom: 3
+  - name: UI_Store_BgHighlight
+    x: 93
+    y: 95
+    width: 80
+    height: 90
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 7
+    paddingTop: 4
+    paddingBottom: 1
+  - name: UI_Store_BgHighlight02
+    x: 2
+    y: 95
+    width: 88
+    height: 96
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 3
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Btn
+    x: 461
+    y: 2
+    width: 180
+    height: 76
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 4
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_Btn_Buy
+    x: 705
+    y: 228
+    width: 30
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 3
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Store_Btn_Exchange
+    x: 707
+    y: 193
+    width: 32
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Store_Btn_Gift
+    x: 624
+    y: 261
+    width: 28
+    height: 30
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 5
+    paddingTop: 2
+    paddingBottom: 1
+  - name: UI_Store_Btn_Mystery
+    x: 523
+    y: 191
+    width: 36
+    height: 36
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Btn_Web
+    x: 593
+    y: 291
+    width: 28
+    height: 30
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 4
+    paddingRight: 5
+    paddingTop: 2
+    paddingBottom: 1
+  - name: UI_Store_Btn02
+    x: 2
+    y: 2
+    width: 456
+    height: 90
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 2
+    paddingBottom: 3
+  - name: UI_Store_Closed
+    x: 655
+    y: 282
+    width: 26
+    height: 26
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Diamond
+    x: 444
+    y: 235
+    width: 36
+    height: 28
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 2
+    paddingBottom: 3
+  - name: UI_Store_Discount_Tab
+    x: 805
+    y: 2
+    width: 158
+    height: 62
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_Discount_Tab02
+    x: 644
+    y: 67
+    width: 138
+    height: 26
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_DiscountBG
+    x: 670
+    y: 193
+    width: 34
+    height: 18
+    borderLeft: 14
+    borderRight: 14
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_DiscountTab_HL
+    x: 644
+    y: 2
+    width: 158
+    height: 62
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_DiscountTag
+    x: 966
+    y: 2
+    width: 56
+    height: 26
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_EP
+    x: 750
+    y: 188
+    width: 32
+    height: 34
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 3
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Equip01
+    x: 334
+    y: 178
+    width: 66
+    height: 74
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Equip02
+    x: 564
+    y: 179
+    width: 66
+    height: 74
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Equip03
+    x: 334
+    y: 95
+    width: 72
+    height: 80
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: -1
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_ItemBG
+    x: 785
+    y: 67
+    width: 138
+    height: 24
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 13
+    borderBottom: 12
+    paddingLeft: 0
+    paddingRight: 20
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_ItemBG_HL
+    x: 785
+    y: 94
+    width: 130
+    height: 104
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 53
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Lottery
+    x: 523
+    y: 230
+    width: 36
+    height: 34
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 0
+    paddingRight: 1
+    paddingTop: 0
+    paddingBottom: -1
+  - name: UI_Store_Mysterious
+    x: 670
+    y: 214
+    width: 32
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 3
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Store_Shop
+    x: 633
+    y: 226
+    width: 32
+    height: 32
+    borderLeft: 0
+    borderRight: 0
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 2
+    paddingRight: 3
+    paddingTop: 0
+    paddingBottom: 1
+  - name: UI_Store_TabBG
+    x: 966
+    y: 31
+    width: 52
+    height: 52
+    borderLeft: 10
+    borderRight: 10
+    borderTop: 10
+    borderBottom: 10
+    paddingLeft: 0
+    paddingRight: 0
+    paddingTop: 0
+    paddingBottom: 0
+  - name: UI_Store_TabBG_HL
+    x: 635
+    y: 96
+    width: 112
+    height: 94
+    borderLeft: 26
+    borderRight: 74
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 8
+    paddingRight: 8
+    paddingTop: 4
+    paddingBottom: 5
+  - name: UI_Store_TitleBG
+    x: 461
+    y: 81
+    width: 122
+    height: 70
+    borderLeft: 59
+    borderRight: 57
+    borderTop: 0
+    borderBottom: 0
+    paddingLeft: 14
+    paddingRight: 13
+    paddingTop: 6
+    paddingBottom: 2
+  mPixelSize: 1
+  mReplacement: {fileID: 0}

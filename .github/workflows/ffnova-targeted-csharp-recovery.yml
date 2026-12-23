@@ -1,0 +1,89 @@
+name: FFNOVA Targeted IL2CPP CSharp Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-targeted-csharp-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-targeted-csharp-recovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  recover-config-loader-types:
+    name: Recover config loader and gameplay data types
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout FFNOVA APK input only
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: main
+          path: ffnova
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout MC2IL recovery branch
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: ffnova-recovery-1.62.2
+          path: mc2il
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        shell: bash
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover targeted Assembly-CSharp types to C#
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --game-path ffnova/free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "GCommon.ResDecryption,GCommon.ConfigDataManager,GCommon.CsvDataIndexedReading,COW.GameVarDef,COW.ActiveSkillData,COW.WeaponData,COW.PetConfigDataManager,COW.MapConfigData,COW.GameConfig,proto.WeaponTableDesc" \
+            --output-to recovery-out
+
+      - name: Summarize recovered CSharp files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path('recovery-out')
+          files = sorted(root.rglob('*.cs')) if root.exists() else []
+          summary = {
+              'recovered_csharp_file_count': len(files),
+              'recovered_types': [str(p.relative_to(root)) for p in files],
+              'total_source_bytes': sum(p.stat().st_size for p in files),
+          }
+          Path('recovery-out/recovery-summary.json').parent.mkdir(parents=True, exist_ok=True)
+          Path('recovery-out/recovery-summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
+          print(json.dumps(summary, indent=2))
+          if not files:
+              raise SystemExit('No C# files were produced; check type names and the MC2IL recovery log.')
+          PY
+
+      - name: Upload targeted CSharp recovery
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-config-loader-csharp-recovery
+          path: recovery-out/**
+          if-no-files-found: error
+          retention-days: 14

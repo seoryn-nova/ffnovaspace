@@ -1,0 +1,41 @@
+TypeName,Category,CSharpMessageId,GoMessageId,SerializerRegistered,DeserializerCase,DispatchHandler,Direction,SourceEvidence,TestResult
+ClientHello,TopLevelNetworkMessage,1,1,Yes,Yes,Gateway.handleClientHello,Client->Server,"Messages.cs:109, ProtocolSerializer.cs:18, gateway.go:54",PENDING
+ServerHello,TopLevelNetworkMessage,2,2,Yes,Yes,GameFacade.OnServerHello,Server->Client,"Messages.cs:119, ProtocolSerializer.cs:19, GameFacade.cs:102",PENDING
+TestSessionRequest,TopLevelNetworkMessage,3,3,Yes,Yes,Gateway.handleTestSession,Client->Server,"Messages.cs:129, ProtocolSerializer.cs:20, gateway.go:56",PENDING
+TestSessionResponse,TopLevelNetworkMessage,4,4,Yes,Yes,None (fire-and-forget),Server->Client,"Messages.cs:136, ProtocolSerializer.cs:21, gateway.go:162",PENDING
+JoinLobbyRequest,TopLevelNetworkMessage,5,5,Yes,Yes,Gateway.handleJoinLobby,Client->Server,"Messages.cs:145, ProtocolSerializer.cs:22, gateway.go:58",PENDING
+JoinLobbyResponse,TopLevelNetworkMessage,6,6,Yes,Yes,GameFacade.OnJoinLobbyResponse,Server->Client,"Messages.cs:155, ProtocolSerializer.cs:23, GameFacade.cs:107",PENDING
+LeaveLobbyRequest,TopLevelNetworkMessage,7,7,Yes,Yes,Gateway.handleLeaveLobby,Client->Server,"Messages.cs:164, ProtocolSerializer.cs:24, gateway.go:60",PENDING
+LobbyStateUpdate,TopLevelNetworkMessage,8,8,Yes,Yes,GameFacade.OnLobbyStateUpdate,Server->Client,"Messages.cs:170, ProtocolSerializer.cs:25, GameFacade.cs:108, lobby.go:208",PENDING
+LobbyState,NestedDTO,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:178, ProtocolSerializer.cs:26",N/A
+LobbyPlayer,NestedDTO,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:192, ProtocolSerializer.cs:27",N/A
+MatchmakingRequest,TopLevelNetworkMessage,9,9,Yes,Yes,Gateway.handleMatchmaking,Client->Server,"Messages.cs:203, ProtocolSerializer.cs:28, gateway.go:62",PENDING
+MatchmakingResponse,TopLevelNetworkMessage,10,10,Yes,Yes,None (fire-and-forget),Server->Client,"Messages.cs:212, ProtocolSerializer.cs:29, gateway.go:274",PENDING
+MatchPrepare,TopLevelNetworkMessage,11,11,Yes,Yes,GameFacade.OnMatchPrepare,Server->Client,"Messages.cs:222, ProtocolSerializer.cs:30, GameFacade.cs:112",PENDING
+TeamInfo,NestedDTO,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:232, ProtocolSerializer.cs:31",N/A
+Heartbeat,TopLevelNetworkMessage,12,12,Yes,Yes,Gateway.handleHeartbeat + NetworkService internal,Bidirectional,"Messages.cs:241, ProtocolSerializer.cs:32, gateway.go:64, NetworkService.cs:141",PENDING
+HeartbeatAck,TopLevelNetworkMessage,13,13,Yes,Yes,NetworkService.HandleHeartbeatAck,Server->Client,"Messages.cs:248, ProtocolSerializer.cs:33, NetworkService.cs:262",PENDING
+ErrorResponse,TopLevelNetworkMessage,14,14,Yes,Yes,GameFacade.OnErrorResponse,Server->Client,"Messages.cs:256, ProtocolSerializer.cs:34, GameFacade.cs:103",PENDING
+DisconnectNotice,TopLevelNetworkMessage,15,15,Yes,Yes,GameFacade.OnDisconnectNotice,Server->Client,"Messages.cs:265, ProtocolSerializer.cs:35, GameFacade.cs:104",PENDING
+Vector3,SharedDataStructure,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:12, ProtocolSerializer.cs:38",N/A
+Quaternion,SharedDataStructure,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:25, ProtocolSerializer.cs:39",N/A
+TeamState,SharedDataStructure,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:39, ProtocolSerializer.cs:40",N/A
+PlayerAction,TopLevelNetworkMessage,16,16,Yes,Yes,GameplayHandler.handlePlayerAction,Client->Server,"Messages.cs:273, ProtocolSerializer.cs:41, handler.go:76",PENDING
+CombatEvent,TopLevelNetworkMessage,17,17,Yes,Yes,GameplayHandler.handleCombatEvent,Client->Server,"Messages.cs:295, ProtocolSerializer.cs:42, handler.go:78",PENDING
+PositionUpdate,TopLevelNetworkMessage,18,18,Yes,Yes,GameplayHandler.handlePositionUpdate,Client->Server,"Messages.cs:318, ProtocolSerializer.cs:43, handler.go:80",PENDING
+MatchStateUpdate,TopLevelNetworkMessage,19,19,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:330, ProtocolSerializer.cs:44, handler.go:268",PENDING
+RoundResult,TopLevelNetworkMessage,20,20,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:342, ProtocolSerializer.cs:45",PENDING
+PlayerRoundStats,NestedDTO,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:350, ProtocolSerializer.cs:46",N/A
+MatchResult,TopLevelNetworkMessage,21,21,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:359, ProtocolSerializer.cs:47",PENDING
+PlayerMatchStats,NestedDTO,N/A,N/A,Yes,N/A,N/A,Internal,"Messages.cs:368, ProtocolSerializer.cs:48",N/A
+RespawnRequest,TopLevelNetworkMessage,22,22,Yes,Yes,GameplayHandler.handleRespawnRequest,Client->Server,"Messages.cs:378, ProtocolSerializer.cs:49, handler.go:86",PENDING
+ZoneUpdate,TopLevelNetworkMessage,23,23,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:386, ProtocolSerializer.cs:50, handler.go:279",PENDING
+AirdropInfo,TopLevelNetworkMessage,24,24,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:397, ProtocolSerializer.cs:51, handler.go:284",PENDING
+ObjectiveUpdate,TopLevelNetworkMessage,31,31,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:406, ProtocolSerializer.cs:52, handler.go:288",PENDING
+WeaponUpgrade,TopLevelNetworkMessage,25,25,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:416, ProtocolSerializer.cs:53, handler.go:297",PENDING
+VehicleStateUpdate,TopLevelNetworkMessage,26,26,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:424, ProtocolSerializer.cs:54",PENDING
+EnterVehicleRequest,TopLevelNetworkMessage,27,27,Yes,Yes,GameplayHandler.handleEnterVehicle,Client->Server,"Messages.cs:438, ProtocolSerializer.cs:55, handler.go:82",PENDING
+ExitVehicleRequest,TopLevelNetworkMessage,28,28,Yes,Yes,GameplayHandler.handleExitVehicle,Client->Server,"Messages.cs:446, ProtocolSerializer.cs:56, handler.go:84",PENDING
+BotCommand,TopLevelNetworkMessage,29,29,Yes,Yes,None (not handled inbound),Client->Server,"Messages.cs:453, ProtocolSerializer.cs:57",PENDING
+BotStateUpdate,TopLevelNetworkMessage,30,30,Yes,Yes,None (broadcast only),Server->Client,"Messages.cs:462, ProtocolSerializer.cs:58",PENDING
+Envelope,EnvelopeWrapper,255,255,Yes,N/A,TryDeserializeEnvelope,Internal,"Messages.cs:473, ProtocolSerializer.cs:95",PENDING

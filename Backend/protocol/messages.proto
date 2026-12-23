@@ -1,0 +1,320 @@
+syntax = "proto3";
+
+package protocol;
+
+option go_package = "ffnova/backend/protocol";
+
+// Common types
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message Quaternion {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+  float w = 4;
+}
+
+message PlayerAction {
+  enum ActionType {
+    Move = 0;
+    Shoot = 1;
+    Reload = 2;
+    SwitchWeapon = 3;
+    UseItem = 4;
+    Interact = 5;
+    EnterVehicle = 6;
+    ExitVehicle = 7;
+  }
+  ActionType type = 1;
+  Vector3 position = 2;
+  Quaternion rotation = 3;
+  float timestamp = 4;
+  bytes data = 5;
+}
+
+message CombatEvent {
+  enum CombatEventType {
+    ShotFired = 0;
+    HitConfirmed = 1;
+    DamageTaken = 2;
+    Kill = 3;
+    Death = 4;
+    Revive = 5;
+  }
+  CombatEventType type = 1;
+  uint64 attacker_id = 2;
+  uint64 target_id = 3;
+  uint32 weapon_id = 4;
+  Vector3 hit_position = 5;
+  float damage = 6;
+  bool is_headshot = 7;
+  float timestamp = 8;
+}
+
+message PositionUpdate {
+  uint64 account_id = 1;
+  Vector3 position = 2;
+  Quaternion rotation = 3;
+  Vector3 velocity = 4;
+  int32 movement_state = 5;
+  int32 stance = 6;
+  float timestamp = 7;
+}
+
+message MatchStateUpdate {
+  string match_id = 1;
+  int32 phase = 2;
+  float match_time_remaining = 3;
+  float round_time_remaining = 4;
+  int32 current_round = 5;
+  repeated TeamState teams = 6;
+  map<string, string> custom_data = 7;
+}
+
+message RoundResult {
+  int32 round_number = 1;
+  uint64 winning_team_id = 2;
+  repeated PlayerRoundStats player_stats = 3;
+}
+
+message PlayerRoundStats {
+  uint64 account_id = 1;
+  int32 kills = 2;
+  int32 deaths = 3;
+  int32 damage_dealt = 4;
+}
+
+message MatchResult {
+  string match_id = 1;
+  uint64 winning_team_id = 2;
+  repeated TeamState final_teams = 3;
+  repeated PlayerMatchStats player_stats = 4;
+}
+
+message PlayerMatchStats {
+  uint64 account_id = 1;
+  int32 kills = 2;
+  int32 deaths = 3;
+  int32 assists = 4;
+  int32 score = 5;
+}
+
+message RespawnRequest {
+  uint64 account_id = 1;
+  Vector3 position = 2;
+  Quaternion rotation = 3;
+}
+
+message ZoneUpdate {
+  Vector3 center = 1;
+  float radius = 2;
+  int32 phase = 3;
+  bool warning = 4;
+  Vector3 next_center = 5;
+  float next_radius = 6;
+}
+
+message AirdropInfo {
+  Vector3 position = 1;
+  int64 spawn_time = 2;
+  int32 loot_tier = 3;
+  bool is_looted = 4;
+}
+
+message TeamState {
+  uint64 team_id = 1;
+  string team_name = 2;
+  repeated uint64 member_ids = 3;
+  uint32 team_index = 4;
+  int32 score = 5;
+  int32 rounds_won = 6;
+}
+
+message ObjectiveUpdate {
+  int32 point_index = 1;
+  uint64 owner_team_id = 2;
+  float capture_progress = 3;
+  bool is_contested = 4;
+  repeated uint64 capturing_players = 5;
+}
+
+message WeaponUpgrade {
+  uint64 account_id = 1;
+  int32 level = 2;
+  string weapon_id = 3;
+}
+
+message VehicleStateUpdate {
+  string vehicle_id = 1;
+  Vector3 position = 2;
+  Quaternion rotation = 3;
+  Vector3 velocity = 4;
+  float health = 5;
+  int32 current_gear = 6;
+  float rpm = 7;
+  float speed_kph = 8;
+  map<int32, uint64> occupants = 9;
+}
+
+message EnterVehicleRequest {
+  uint64 account_id = 1;
+  string vehicle_id = 2;
+  int32 seat_index = 3;
+}
+
+message ExitVehicleRequest {
+  uint64 account_id = 1;
+  string vehicle_id = 2;
+}
+
+message BotCommand {
+  uint64 bot_id = 1;
+  int32 command = 2; // 0=patrol, 1=attack, 2=follow, 3=hold
+  Vector3 target_position = 3;
+  uint64 target_id = 4;
+}
+
+message BotStateUpdate {
+  uint64 bot_id = 1;
+  int32 state = 2;
+  Vector3 position = 3;
+  Quaternion rotation = 4;
+  uint64 target_id = 5;
+  int32 weapon_level = 6;
+}
+
+message ClientHello {
+  string client_version = 1;
+  string protocol_version = 2;
+  string device_id = 3;
+  string platform = 4;
+  uint32 capabilities = 5;
+}
+
+message ServerHello {
+  uint32 protocol_version = 1;
+  string session_token = 2;
+  uint64 server_time = 3;
+  uint32 server_capabilities = 4;
+  string server_id = 5;
+}
+
+message TestSessionRequest {
+  string session_type = 1;
+  map<string, string> metadata = 2;
+}
+
+message TestSessionResponse {
+  bool success = 1;
+  string session_id = 2;
+  string error_message = 3;
+  map<string, string> config = 4;
+}
+
+message JoinLobbyRequest {
+  string lobby_code = 1;
+  string lobby_id = 2;
+  bool create_if_missing = 3;
+  string player_name = 4;
+  string avatar_id = 5;
+}
+
+message JoinLobbyResponse {
+  bool success = 1;
+  string lobby_id = 2;
+  string error_message = 3;
+  LobbyState lobby_state = 4;
+}
+
+message LeaveLobbyRequest {
+  string reason = 1;
+}
+
+message LobbyStateUpdate {
+  LobbyState state = 1;
+  string event_type = 2;
+  LobbyPlayer affected_player = 3;
+}
+
+message LobbyState {
+  string lobby_id = 1;
+  string lobby_name = 2;
+  string lobby_code = 3;
+  LobbyPlayer host = 4;
+  repeated LobbyPlayer players = 5;
+  int32 max_players = 6;
+  bool match_started = 7;
+  string game_mode = 8;
+  string map_id = 9;
+}
+
+message LobbyPlayer {
+  uint64 account_id = 1;
+  string name = 2;
+  string avatar_id = 3;
+  bool is_host = 4;
+  bool ready = 5;
+  int32 team_index = 6;
+}
+
+message MatchmakingRequest {
+  string game_mode = 1;
+  string preferred_map = 2;
+  int32 party_size = 3;
+  int32 min_players = 4;
+}
+
+message MatchmakingResponse {
+  bool success = 1;
+  string match_id = 2;
+  string error_message = 3;
+  uint32 estimated_wait_seconds = 4;
+  int32 queue_position = 5;
+}
+
+message MatchPrepare {
+  string match_id = 1;
+  string scene_name = 2;
+  uint32 round_time_limit = 3;
+  int32 rounds_to_win = 4;
+  repeated TeamInfo teams = 5;
+}
+
+message TeamInfo {
+  uint64 team_id = 1;
+  string team_name = 2;
+  repeated uint64 member_ids = 3;
+  uint32 team_index = 4;
+}
+
+message Heartbeat {
+  uint64 timestamp = 1;
+  uint32 sequence = 2;
+}
+
+message HeartbeatAck {
+  uint64 original_timestamp = 1;
+  uint32 sequence = 2;
+  uint64 server_time = 3;
+}
+
+message ErrorResponse {
+  int32 error_code = 1;
+  string message = 2;
+  bool fatal = 3;
+  string context = 4;
+}
+
+message DisconnectNotice {
+  int32 reason_code = 1;
+  string message = 2;
+}
+
+message Envelope {
+  uint32 message_id = 1;
+  bytes payload = 2;
+}

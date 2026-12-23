@@ -1,0 +1,33 @@
+MessageName,CanonicalID,CSharpID,GoID,Direction,SourceEvidence,CollisionStatus,ValidationStatus
+ClientHello,1,1,1,C→S,Messages.cs:52 / messageid.go:6,MATCH,VERIFIED
+ServerHello,2,2,2,S→C,Messages.cs:53 / messageid.go:7,MATCH,VERIFIED
+TestSessionRequest,3,3,3,C→S,Messages.cs:54 / messageid.go:8,MATCH,VERIFIED
+TestSessionResponse,4,4,4,S→C,Messages.cs:55 / messageid.go:9,MATCH,VERIFIED
+JoinLobbyRequest,5,5,5,C→S,Messages.cs:56 / messageid.go:10,MATCH,VERIFIED
+JoinLobbyResponse,6,6,6,S→C,Messages.cs:57 / messageid.go:11,MATCH,VERIFIED
+LeaveLobbyRequest,7,7,7,C→S,Messages.cs:58 / messageid.go:12,MATCH,VERIFIED
+LobbyStateUpdate,8,8,8,S→C,Messages.cs:59 / messageid.go:13,MATCH,VERIFIED
+MatchmakingRequest,9,9,9,C→S,Messages.cs:60 / messageid.go:14,MATCH,VERIFIED
+MatchmakingResponse,10,10,10,S→C,Messages.cs:61 / messageid.go:15,MATCH,VERIFIED
+MatchPrepare,11,11,11,S→C,Messages.cs:62 / messageid.go:16,MATCH,VERIFIED
+Heartbeat,12,12,12,C→S,Messages.cs:63 / messageid.go:17,MATCH,VERIFIED
+HeartbeatAck,13,13,13,S→C,Messages.cs:64 / messageid.go:18,MATCH,VERIFIED
+ErrorResponse,14,14,14,S→C,Messages.cs:65 / messageid.go:19,MATCH,VERIFIED
+DisconnectNotice,15,15,15,S→C,Messages.cs:66 / messageid.go:20,MATCH,VERIFIED
+PlayerAction,16,16,16,C→S,Messages.cs:69 / messageid.go:23,MATCH,VERIFIED
+CombatEvent,17,17,17,C→S,Messages.cs:70 / messageid.go:24,MATCH,VERIFIED
+PositionUpdate,18,18,18,C→S,Messages.cs:71 / messageid.go:25,MATCH,VERIFIED
+MatchStateUpdate,19,19,19,S→C,Messages.cs:72 / messageid.go:26,MATCH,VERIFIED
+RoundResult,20,20,20,S→C,Messages.cs:73 / messageid.go:27,MATCH,VERIFIED
+MatchResult,21,21,21,S→C,Messages.cs:74 / messageid.go:28,MATCH,VERIFIED
+RespawnRequest,22,22,22,C→S,Messages.cs:75 / messageid.go:29,MATCH,VERIFIED
+ZoneUpdate,23,23,23,S→C,Messages.cs:76 / messageid.go:30,MATCH,VERIFIED
+AirdropInfo,24,24,24,S→C,Messages.cs:77 / messageid.go:31,MATCH,VERIFIED
+ObjectiveUpdate,31,31,31,S→C,Messages.cs:78 / messageid.go:32,FIXED,VERIFIED (was 24)
+WeaponUpgrade,25,25,25,S→C,Messages.cs:79 / messageid.go:33,MATCH,VERIFIED
+VehicleStateUpdate,26,26,26,S→C,Messages.cs:80 / messageid.go:34,MATCH,VERIFIED
+EnterVehicleRequest,27,27,27,C→S,Messages.cs:81 / messageid.go:35,MATCH,VERIFIED
+ExitVehicleRequest,28,28,28,C→S,Messages.cs:82 / messageid.go:36,MATCH,VERIFIED
+BotCommand,29,29,29,C→S,Messages.cs:83 / messageid.go:37,MATCH,VERIFIED
+BotStateUpdate,30,30,30,S→C,Messages.cs:84 / messageid.go:38,MATCH,VERIFIED
+Envelope,255,255,255,Both,Messages.cs:86 / messageid.go:40,MATCH,VERIFIED

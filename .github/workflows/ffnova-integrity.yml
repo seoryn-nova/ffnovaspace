@@ -1,0 +1,52 @@
+﻿name: FFNOVA Repository Integrity
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-integrity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  project-integrity:
+    name: Validate Unity project structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate project metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f ProjectSettings/ProjectVersion.txt
+          test -f Packages/manifest.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          version_file = Path("ProjectSettings/ProjectVersion.txt")
+          manifest_file = Path("Packages/manifest.json")
+          version_text = version_file.read_text(encoding="utf-8", errors="replace")
+          manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+
+          if not isinstance(manifest.get("dependencies"), dict):
+              raise SystemExit("Packages/manifest.json has no valid dependencies object")
+
+          print("Unity project version file:")
+          print(version_text.strip())
+          print(f"Package dependencies: {len(manifest['dependencies'])}")
+
+          assets = Path("Assets")
+          if assets.is_dir():
+              print("Assets directory exists in this revision.")
+              print(f"Tracked metadata files: {sum(1 for _ in assets.rglob('*.meta'))}")
+          else:
+              print("Assets directory is not part of this bootstrap commit yet.")
+          PY

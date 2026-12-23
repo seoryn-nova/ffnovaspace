@@ -1,0 +1,39 @@
+MessageName,CSharpMessageId,GoMessageId,MatchStatus,ProtoContractMatch,FieldNumbersMatch,Notes
+ClientHello,1,1,MATCH,YES,YES,
+ServerHello,2,2,MATCH,YES,YES,
+TestSessionRequest,3,3,MATCH,YES,YES,
+TestSessionResponse,4,4,MATCH,YES,YES,
+JoinLobbyRequest,5,5,MATCH,YES,YES,
+JoinLobbyResponse,6,6,MATCH,YES,YES,
+LeaveLobbyRequest,7,7,MATCH,YES,YES,
+LobbyStateUpdate,8,8,MATCH,YES,YES,
+MatchmakingRequest,9,9,MATCH,YES,YES,
+MatchmakingResponse,10,10,MATCH,YES,YES,
+MatchPrepare,11,11,MATCH,YES,YES,
+Heartbeat,12,12,MATCH,YES,YES,
+HeartbeatAck,13,13,MATCH,YES,YES,
+ErrorResponse,14,14,MATCH,YES,YES,
+DisconnectNotice,15,15,MATCH,YES,YES,
+PlayerAction,16,16,MATCH,YES,YES,
+CombatEvent,17,17,MATCH,YES,YES,
+PositionUpdate,18,18,MATCH,YES,YES,
+MatchStateUpdate,19,19,MATCH,YES,YES,
+RoundResult,20,20,MATCH,YES,YES,
+MatchResult,21,21,MATCH,YES,YES,
+RespawnRequest,22,22,MATCH,YES,YES,
+ZoneUpdate,23,23,MATCH,YES,YES,
+AirdropInfo,24,24,CONFLICT_DUPLICATE,YES,YES,Duplicate with ObjectiveUpdate (both=24)
+ObjectiveUpdate,24,24,CONFLICT_DUPLICATE,YES,YES,Duplicate with AirdropInfo (both=24)
+WeaponUpgrade,25,25,MATCH,YES,YES,
+VehicleStateUpdate,26,26,MATCH,YES,YES,
+EnterVehicleRequest,27,27,MATCH,YES,YES,
+ExitVehicleRequest,28,28,MATCH,YES,YES,
+BotCommand,29,29,MATCH,YES,YES,
+BotStateUpdate,30,30,MATCH,YES,YES,
+Envelope,255,255,MATCH,YES,YES,
+Vector3,N/A,N/A,N/A,YES,YES,Shared type
+Quaternion,N/A,N/A,N/A,YES,YES,Shared type
+TeamState,N/A,N/A,N/A,YES,YES,Shared type
+TeamInfo,N/A,N/A,N/A,YES,YES,Shared type
+LobbyState,N/A,N/A,N/A,YES,YES,
+LobbyPlayer,N/A,N/A,N/A,YES,YES,

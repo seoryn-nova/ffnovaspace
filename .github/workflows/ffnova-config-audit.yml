@@ -22,8 +22,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
+      - name: Checkout only config audit inputs
         uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            Tools/ConfigAnalysis
+            Assets/Resources/config.zip
+          sparse-checkout-cone-mode: false
 
       - name: Audit config archive
         shell: bash

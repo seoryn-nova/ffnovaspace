@@ -1,6 +1,11 @@
 name: FFNOVA IL2CPP Registration Diagnostic
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'Tools/ConfigAnalysis/inspect_il2cpp_registrations.py'
+      - '.github/workflows/ffnova-il2cpp-registration-diagnostic.yml'
   workflow_dispatch:
 
 permissions:

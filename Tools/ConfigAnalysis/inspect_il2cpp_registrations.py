@@ -98,6 +98,8 @@ def main() -> int:
         if value < limit:
             return value
         candidate=value ^ XOR_KEY
+        if allow_null and candidate == 0xFFFFFFFF:
+            return candidate
         return candidate if candidate < limit else value
     decoded_specs=[]
     spec_bad_raw=[]

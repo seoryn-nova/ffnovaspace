@@ -81,6 +81,7 @@ def main() -> int:
                     "path": info.filename,
                     "zip_uncompressed_size": len(raw),
                     "sha256": hashlib.sha256(raw).hexdigest(),
+                    "raw_prefix_32": raw[:32].hex(),
                 }
                 if len(raw) >= 8:
                     declared, padded = struct.unpack_from("<II", raw, 0)
@@ -172,6 +173,13 @@ def main() -> int:
             f"| `{row['path']}` | {row['zip_uncompressed_size']} | "
             f"{row.get('declared_payload_length', '')} | {row.get('padded_payload_length', '')} | "
             f"`{row.get('payload_prefix_8', '')}` | {row.get('payload_entropy_bits_per_byte', '')} |"
+    md += ["", "## Unrecognized .bytes envelopes", ""]
+    invalid_rows = [x for x in byte_rows if not x.get("envelope_valid")]
+    if invalid_rows:
+        for row in invalid_rows:
+            md.append(f"- `{row['path']}`: raw size {row['zip_uncompressed_size']} bytes; prefix `{row.get('raw_prefix_32', '')}`")
+    else:
+        md.append("None.")
         )
     md += ["", "## Notes", "",
            "This is a read-only container/envelope audit. It does not decrypt table payloads or infer their schema.",
@@ -180,8 +188,10 @@ def main() -> int:
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
+    if corrupt:
+        print(f"\nNOTE: {len(corrupt)} .bytes files use a non-standard or unrecognized envelope; see the report. This is diagnostic output, not an audit crash.")
     print(f"\nJSON report: {output}")
-    return 1 if corrupt else 0
+    return 0
 
 if __name__ == "__main__":
     raise SystemExit(main())

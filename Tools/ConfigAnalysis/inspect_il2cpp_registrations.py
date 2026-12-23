@@ -85,7 +85,7 @@ def main() -> int:
         raise ValueError('Unexpected global-metadata.dat header')
     metadata_version=struct.unpack_from('<I',metadata,4)[0]
     methods_section_offset, methods_section_size = struct.unpack_from('<II',metadata,8+5*8)
-    method_definition_record_size=56 if metadata_version == 24 else None
+    # Unity 2018.4.11f1 is IL2CPP metadata 24.1; its MethodDefinition layout omits the v24.0 custom-attribute index (52 bytes).
     if not method_definition_record_size or methods_section_size % method_definition_record_size:
         raise ValueError(f'Unexpected methods section size {methods_section_size} for metadata version {metadata_version}')
     method_def_count=methods_section_size//method_definition_record_size

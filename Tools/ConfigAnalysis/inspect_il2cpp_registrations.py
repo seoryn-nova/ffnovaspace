@@ -80,7 +80,8 @@ def main() -> int:
         raise ValueError('Registration array exceeds file-backed ELF bounds')
     specs=read_triplets(lib,specs_off,meta['methodSpecsCount'])
     generic=read_triplets(lib,generic_off,meta['genericMethodTableCount'])
-    # Parse the v24.1 metadata-header method section. Il2CppMethodDefinition is 56 bytes.
+    # Parse the v24.1 metadata-header method section. The v24.1 MethodDefinition record is 52 bytes.
+    method_definition_record_size=52 if metadata_version == 24 else None
     if len(metadata) < 56 or struct.unpack_from('<I',metadata,0)[0] != 0xFAB11BAF:
         raise ValueError('Unexpected global-metadata.dat header')
     metadata_version=struct.unpack_from('<I',metadata,4)[0]

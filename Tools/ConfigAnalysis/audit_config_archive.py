@@ -173,6 +173,7 @@ def main() -> int:
             f"| `{row['path']}` | {row['zip_uncompressed_size']} | "
             f"{row.get('declared_payload_length', '')} | {row.get('padded_payload_length', '')} | "
             f"`{row.get('payload_prefix_8', '')}` | {row.get('payload_entropy_bits_per_byte', '')} |"
+        )
     md += ["", "## Unrecognized .bytes envelopes", ""]
     invalid_rows = [x for x in byte_rows if not x.get("envelope_valid")]
     if invalid_rows:
@@ -180,7 +181,6 @@ def main() -> int:
             md.append(f"- `{row['path']}`: raw size {row['zip_uncompressed_size']} bytes; prefix `{row.get('raw_prefix_32', '')}`")
     else:
         md.append("None.")
-        )
     md += ["", "## Notes", "",
            "This is a read-only container/envelope audit. It does not decrypt table payloads or infer their schema.",
            "The payload prefixes are fingerprints for grouping files; they are not asserted to be encryption keys.",

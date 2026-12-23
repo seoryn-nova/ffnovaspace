@@ -80,32 +80,79 @@ def main() -> int:
         raise ValueError('Registration array exceeds file-backed ELF bounds')
     specs=read_triplets(lib,specs_off,meta['methodSpecsCount'])
     generic=read_triplets(lib,generic_off,meta['genericMethodTableCount'])
+    # Parse the v24.1 metadata-header method section. Il2CppMethodDefinition is 56 bytes.
+    if len(metadata) < 56 or struct.unpack_from('<I',metadata,0)[0] != 0xFAB11BAF:
+        raise ValueError('Unexpected global-metadata.dat header')
+    metadata_version=struct.unpack_from('<I',metadata,4)[0]
+    methods_section_offset, methods_section_size = struct.unpack_from('<II',metadata,8+5*8)
+    method_definition_record_size=56 if metadata_version == 24 else None
+    if not method_definition_record_size or methods_section_size % method_definition_record_size:
+        raise ValueError(f'Unexpected methods section size {methods_section_size} for metadata version {metadata_version}')
+    method_def_count=methods_section_size//method_definition_record_size
+    report['metadata_methods_section']={'offset':hex(methods_section_offset),'bytes':methods_section_size,'record_size':method_definition_record_size,'method_definition_count':method_def_count}
+    XOR_KEY=0x1F1F1F1F
+    def decode_if_out_of_range(value: int, limit: int, allow_null: bool=True) -> int:
+        if allow_null and value == 0xFFFFFFFF:
+            return value
+        if value < limit:
+            return value
+        candidate=value ^ XOR_KEY
+        return candidate if candidate < limit else value
+    decoded_specs=[]
+    spec_bad_raw=[]
+    spec_bad_decoded=[]
+    for i,(method_idx,class_idx,method_inst_idx) in enumerate(specs):
+        decoded=(decode_if_out_of_range(method_idx,method_def_count,False),
+                 decode_if_out_of_range(class_idx,meta['genericInstsCount']),
+                 decode_if_out_of_range(method_inst_idx,meta['genericInstsCount']))
+        decoded_specs.append(decoded)
+        if method_idx>=method_def_count or (class_idx!=0xFFFFFFFF and class_idx>=meta['genericInstsCount']) or (method_inst_idx!=0xFFFFFFFF and method_inst_idx>=meta['genericInstsCount']):
+            spec_bad_raw.append((i,method_idx,class_idx,method_inst_idx))
+        if decoded[0]>=method_def_count or (decoded[1]!=0xFFFFFFFF and decoded[1]>=meta['genericInstsCount']) or (decoded[2]!=0xFFFFFFFF and decoded[2]>=meta['genericInstsCount']):
+            spec_bad_decoded.append((i,*decoded))
     report['method_spec_validation']={
         'count':len(specs),
-        'first_20':specs[:20],
-        'method_definition_index_max':max((x[0] for x in specs),default=0),
-        'class_generic_inst_index_max':max((x[1] for x in specs),default=0),
-        'method_generic_inst_index_max':max((x[2] for x in specs),default=0),
-        'method_definition_indices_outside_metadata_count':sum(x[0]>=91178 for x in specs),
+        'first_20_raw':specs[:20],
+        'first_20_after_conditional_xor_decode':decoded_specs[:20],
+        'method_definition_count':method_def_count,
+        'raw_out_of_range_count':len(spec_bad_raw),
+        'raw_out_of_range_examples':spec_bad_raw[:30],
+        'after_conditional_xor_out_of_range_count':len(spec_bad_decoded),
+        'after_conditional_xor_out_of_range_examples':spec_bad_decoded[:30],
+        'candidate_xor_key':hex(XOR_KEY),
     }
-    g0=[x[0] for x in generic]
-    g1=[x[1] for x in generic]
-    g2=[x[2] for x in generic]
-    bad=[(i,*x) for i,x in enumerate(generic) if x[0]>=meta['methodSpecsCount'] or x[1]>=code['genericMethodPointersCount'] or x[2]>=code['invokerPointersCount']]
+    decoded_generic=[]
+    generic_bad_raw=[]
+    generic_bad_decoded=[]
+    for i,(method_spec_idx,method_ptr_idx,invoker_idx) in enumerate(generic):
+        decoded=(decode_if_out_of_range(method_spec_idx,meta['methodSpecsCount'],False),
+                 decode_if_out_of_range(method_ptr_idx,code['genericMethodPointersCount']),
+                 decode_if_out_of_range(invoker_idx,code['invokerPointersCount']))
+        decoded_generic.append(decoded)
+        if method_spec_idx>=meta['methodSpecsCount'] or method_ptr_idx>=code['genericMethodPointersCount'] or (invoker_idx!=0xFFFFFFFF and invoker_idx>=code['invokerPointersCount']):
+            generic_bad_raw.append((i,method_spec_idx,method_ptr_idx,invoker_idx))
+        if decoded[0]>=meta['methodSpecsCount'] or decoded[1]>=code['genericMethodPointersCount'] or (decoded[2]!=0xFFFFFFFF and decoded[2]>=code['invokerPointersCount']):
+            generic_bad_decoded.append((i,*decoded))
+    g0=[x[0] for x in generic]; g1=[x[1] for x in generic]; g2=[x[2] for x in generic]
     report['generic_method_table_validation']={
         'count':len(generic),
-        'first_40':generic[:40],
-        'first_10_as_hex':[[hex(v) for v in x] for x in generic[:10]],
-        'generic_method_index_min':min(g0,default=0),'generic_method_index_max':max(g0,default=0),
-        'method_pointer_index_min':min(g1,default=0),'method_pointer_index_max':max(g1,default=0),
-        'invoker_index_min':min(g2,default=0),'invoker_index_max':max(g2,default=0),
-        'records_with_any_out_of_range_index':len(bad),
-        'first_40_out_of_range':bad[:40],
-        'generic_method_index_histogram_top':collections.Counter(g0).most_common(20),
+        'first_40_raw':generic[:40],
+        'first_40_after_xor_decode':decoded_generic[:40],
+        'first_10_raw_as_hex':[[hex(v) for v in x] for x in generic[:10]],
+        'candidate_xor_key':hex(XOR_KEY),
+        'raw_out_of_range_record_count':len(generic_bad_raw),
+        'raw_out_of_range_examples':generic_bad_raw[:30],
+        'after_xor_out_of_range_record_count':len(generic_bad_decoded),
+        'after_xor_out_of_range_examples':generic_bad_decoded[:30],
+        'generic_method_index_raw_min_max':[min(g0,default=0),max(g0,default=0)],
+        'method_pointer_index_raw_min_max':[min(g1,default=0),max(g1,default=0)],
+        'invoker_index_raw_min_max':[min(g2,default=0),max(g2,default=0)],
+        'raw_generic_method_index_prefix_1f1f_count':sum((x[0]>>16)==0x1F1F for x in generic),
+        'xor_decode_all_fields_first_10':[[hex(v ^ XOR_KEY) for v in x] for x in generic[:10]],
     }
     out=Path(args.output);out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(report,indent=2),encoding='utf-8')
-    print(json.dumps({k:report[k] for k in ['libil2cpp_sha256','metadata_sha256','elf','registration_raw_offsets','code_registration','metadata_registration','array_file_ranges','method_spec_validation','generic_method_table_validation']},indent=2))
+    print(json.dumps({k:report[k] for k in ['libil2cpp_sha256','metadata_sha256','elf','registration_raw_offsets','code_registration','metadata_registration','array_file_ranges','metadata_methods_section','method_spec_validation','generic_method_table_validation']},indent=2))
     print(f'JSON diagnostic: {out}')
     return 0
 

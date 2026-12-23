@@ -1,0 +1,43 @@
+name: FFNOVA Config Archive Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Assets/Resources/config.zip'
+      - 'Tools/ConfigAnalysis/**'
+      - '.github/workflows/ffnova-config-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-config-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-config:
+    name: Inspect config.zip envelopes and table inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit config archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 Tools/ConfigAnalysis/audit_config_archive.py \
+            --archive Assets/Resources/config.zip \
+            --output audit-out/config_archive_audit.json \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload structural audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-config-archive-audit
+          path: audit-out/config_archive_audit.json
+          if-no-files-found: error
+          retention-days: 14

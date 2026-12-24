@@ -135,3 +135,26 @@ func TestProcessQueueDropsClosedSessionsBeforeFormingMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestGetSceneNameForModeUsesClashSquadScenes(t *testing.T) {
+	tests := []struct {
+		mode string
+		mapID string
+		want string
+	}{
+		{mode: "clash_squad", mapID: "paradise", want: "PVP_Paradise_Mode_CS"},
+		{mode: "ClashSquad", mapID: "sonoran", want: "PVP_Sonoran_Mode_CS"},
+		{mode: "clash-squad", mapID: "workshop", want: "PVP_Workshop_Mode_CS"},
+		{mode: "clash_squad", mapID: "azores", want: "PVP_Azores_Mode_CS"},
+		{mode: "clash_squad", mapID: "neoparadise", want: "PVP_NeoParadise_Mode_CS"},
+		{mode: "battle_royale", mapID: "paradise", want: "PVP_Paradise_Mode_BattleRoyale"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.mode+"/"+tt.mapID, func(t *testing.T) {
+			if got := getSceneNameForMode(tt.mode, tt.mapID); got != tt.want {
+				t.Fatalf("getSceneNameForMode(%q, %q) = %q, want %q", tt.mode, tt.mapID, got, tt.want)
+			}
+		})
+	}
+}

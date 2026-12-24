@@ -265,11 +265,15 @@ func (m *Manager) formMatch(entries []*QueueEntry) {
 		if entry.Session == nil || entry.Session.IsClosed() {
 			continue
 		}
+			roundsToWin := int32(1)
+		if strings.Contains(normalizeGameMode(entry.GameMode), "clashsquad") {
+			roundsToWin = 4 // best-of-seven: first team to four rounds
+		}
 		prepare := &protocol.MatchPrepare{
 			MatchId:        matchID,
-			SceneName:      getSceneNameForMap(mapID),
+			SceneName:      getSceneNameForMode(entry.GameMode, mapID),
 			RoundTimeLimit: 300,
-			RoundsToWin:    1,
+			RoundsToWin:    roundsToWin,
 			Teams:          teams,
 		}
 		entry.Session.Send(protocol.MessageId_MatchPrepare, prepare)
@@ -311,11 +315,30 @@ func (m *Manager) QueuePosition(gameMode string, accountID uint64) int {
 	}
 	return 0
 }
-func getSceneNameForMap(mapID string) string {
-	switch mapID {
-	case "paradise":
+func getSceneNameForMode(gameMode, mapID string) string {
+	mapKey := normalizeGameMode(mapID)
+	if strings.Contains(normalizeGameMode(gameMode), "clashsquad") {
+		switch mapKey {
+		case "paradise", "bermuda", "":
+			return "PVP_Paradise_Mode_CS"
+		case "sonoran", "kalahari":
+			return "PVP_Sonoran_Mode_CS"
+		case "workshop":
+			return "PVP_Workshop_Mode_CS"
+		case "azores":
+			return "PVP_Azores_Mode_CS"
+		case "neoparadise":
+			return "PVP_NeoParadise_Mode_CS"
+		default:
+			// Do not silently send a Battle Royale scene to a Clash Squad client.
+			return "PVP_Paradise_Mode_CS"
+		}
+	}
+
+	switch mapKey {
+	case "paradise", "bermuda", "":
 		return "PVP_Paradise_Mode_BattleRoyale"
-	case "sonoran":
+	case "sonoran", "kalahari":
 		return "PVP_Sonoran_Mode_BattleRoyale"
 	case "workshop":
 		return "PVP_Workshop"

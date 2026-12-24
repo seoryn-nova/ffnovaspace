@@ -65,6 +65,9 @@ type clashSquadMatch struct {
 }
 
 func (m *Manager) registerClashSquadMatch(matchID, mapID string, teams []*protocol.TeamInfo, entries []*QueueEntry) error {
+	if len(entries) == 0 || entries[0] == nil {
+		return fmt.Errorf("match has no valid queue entries")
+	}
 	if !strings.Contains(normalizeGameMode(entries[0].GameMode), "clashsquad") {
 		return nil
 	}

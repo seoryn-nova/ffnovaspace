@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-targeted-csharp-recovery.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
   workflow_dispatch:
 
 permissions:
@@ -78,6 +79,13 @@ jobs:
           count="$(wc -l < recovery-out/csharp-files.txt | tr -d ' ')"
           echo "RECOVERED_CSHARP_FILES=$count"
 
+      - name: Static audit recovered CSharp
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 ffnova/Tools/RecoveryAudit/audit_recovered_csharp.py recovery-out --output recovery-out/quality-report.json
+
       - name: Summarize recovery attempt
         if: always()
         shell: bash
@@ -98,6 +106,7 @@ jobs:
               "process_exit_code": code,
               "csharp_file_count": len(files),
               "source_bytes": sum(p.stat().st_size for p in files),
+              "quality": json.loads((root / "quality-report.json").read_text()).get("quality") if (root / "quality-report.json").exists() else "NO_REPORT",
               "files": [str(p.relative_to(root)) for p in files],
               "diagnostic_lines": [line for line in log.splitlines() if any(n in line for n in needles)][-160:],
           }
@@ -124,6 +133,12 @@ jobs:
           count="$(find recovery-out -type f -name '*.cs' | wc -l | tr -d ' ')"
           if [ "$code" -ne 0 ] || [ "$count" -eq 0 ]; then
             echo "Recovery is not usable: exit=$code CSharpFiles=$count"
+            exit 1
+          fi
+          quality="$(python3 -c 'import json; print(json.load(open("recovery-out/quality-report.json")).get("quality", "NO_REPORT"))')"
+          echo "CSharp quality: $quality"
+          if [ "$quality" = "BLOCKED" ] || [ "$quality" = "NO_SOURCE" ] || [ "$quality" = "NO_REPORT" ]; then
+            echo "Recovered CSharp output is blocked from integration."
             exit 1
           fi
           echo "Recovery produced $count CSharp files."

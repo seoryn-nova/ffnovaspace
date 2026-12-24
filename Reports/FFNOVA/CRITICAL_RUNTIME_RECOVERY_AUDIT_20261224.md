@@ -386,3 +386,29 @@ A diagnostic-only branch was created in MC2IL:
 - The output should tell whether index 0x13 resolves to a concrete type table entry. Keep all function-pointer signature semantics unclaimed until inspected.
 
 Other active recovery tasks remain unfinalized; see the run list in DEADLINE.txt.
+
+
+## Existing FNPTR native-pointer improvement (PR #29) verified — 2026-12-24 07:27 UTC
+
+The repository already contains a separate, independently validated MC2IL branch/PR:
+- [MC2IL-NOVA PR #29](https://github.com/seoryn-nova/MC2IL-NOVA/pull/29), branch `ffnova-fnptr-nativeint`, commit `c5e4c845333fb933f6ced08ea93b96a9354111e4`.
+- MC2IL full solution build/tests: [run 51532602090](https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/51532602090) — success.
+- FFNOVA validation: [run 51533347789](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533347789) — success; artifact [17746836400](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533347789/artifacts/17746836400), 6/6 CIL bodies, 0 analysis/codegen failures.
+- It maps FNPTR to System.IntPtr (not Object), explicitly preserving the native-pointer evaluation-stack category without claiming the method signature is recovered.
+- Against previous dispatcher output: TypedReference occurrences fell 48 -> 29; suspicious 0f placeholders 33 -> 24; raw null-pointer placeholders 14 -> 7. It is a bounded improvement; output remains unusable for Unity and protocol integration.
+- PR #29 remains open and targets the recovery branch. It has not been merged into the pinned baseline.
+
+The additional probe branch created in this session (`ffnova-fnptr-type-index-probe`, commit `143a7079494e5a55e81e53e3e9e6cf8f501b38e4`) logs the bounded XOR-decoded table entry for datapoint `0x1F1F1F0C -> 0x13` without changing fallback semantics. Consumer run [51535263683](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535263683) reached the instrumented MC2IL build step; its type-table probe had not run yet at this checkpoint. Do not duplicate PR #29 or merge either branch without explicit review.
+
+## AES text wrapper and option type evidence
+
+Artifact [17745638919](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51532935566/artifacts/17745638919) confirms:
+- `GCommon.AES.DecryptText(string encoded, AESOption option)` parses pairs of hex characters into bytes, then calls `AES.Decrypt(byte[] cipherText, AESOption option)`, which returns a string.
+- This establishes a hex-text wrapper only; it does not establish AES mode, key, IV, salt usage, KDF, padding, or binary config-table decryption.
+- `AESOption` is a nested class under `GCommon.AES`, with static private fields `Password` and `Salt`.
+- The previous option attempt [51533806650](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533806650) failed because its selector used the dotted nested-type name `GCommon.AES.AESOption::.ctor`, which was not found.
+- Workflow `.github/workflows/ffnova-aes-option-recovery.yml` now uses the nested-type selector `GCommon.AES/AESOption::.ctor`; the corrected retry [51535642406](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535642406) is queued.
+- AES initialization run [51533582324](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533582324) remains in progress, targeting TCPSession.CreateAes / constructors and HttpManager initialization.
+- Config-decryption slices run [51532935566](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51532935566): aes_decrypt, resource_decryption, and resource_create_decryptor still in progress at this checkpoint; only aes_decrypt_text has a completed artifact.
+
+Do not equate AES text wrapping with the encrypted binary config.zip payload; the resource path is separately handled by ResDecryption.

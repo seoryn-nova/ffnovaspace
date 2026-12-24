@@ -1,0 +1,126 @@
+name: FFNOVA Sliced CSharp Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-sliced-csharp-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-sliced-csharp-recovery-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  recover-priority-types:
+    name: Recover priority 1.62.2 types in isolated processes
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout fixed MC2IL recovery branch
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 4eac79235a273c68f2d5cd38fb57152bb5cb1208
+          path: mc2il
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL once
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover priority types separately
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p recovery-sliced-out
+          targets=(
+            "GCommon.ResDecryption"
+            "GCommon.ConfigDataManager"
+            "GCommon.CsvDataIndexedReading"
+            "COW.GameVarDef"
+            "COW.ActiveSkillData"
+            "COW.WeaponData"
+            "COW.PetConfigDataManager"
+            "COW.MapConfigData"
+            "COW.GameConfig"
+            "proto.WeaponTableDesc"
+          )
+          for type_name in "${targets[@]}"; do
+            safe_name="${type_name//./_}"
+            output_dir="recovery-sliced-out/$safe_name"
+            mkdir -p "$output_dir"
+            echo "::group::Recover $type_name"
+            set +e
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode \
+              --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+              --output-as csharp \
+              --csharp-assemblies Assembly-CSharp \
+              --recover-only "$type_name" \
+              --output-to "$output_dir" >"$output_dir/run.log" 2>&1
+            exit_code=$?
+            set -e
+            echo "$exit_code" > "$output_dir/exit-code.txt"
+            cs_count="$(find "$output_dir" -type f -name '*.cs' | wc -l | tr -d ' ')"
+            echo "Type: $type_name | exit: $exit_code | C# files: $cs_count"
+            tail -n 12 "$output_dir/run.log" || true
+            echo "::endgroup::"
+          done
+
+      - name: Summarize isolated recovery results
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("recovery-sliced-out")
+          rows = []
+          for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+              code_path = folder / "exit-code.txt"
+              code = int(code_path.read_text().strip()) if code_path.exists() else -1
+              files = sorted(folder.rglob("*.cs"))
+              rows.append({
+                  "target": folder.name.replace("_", "."),
+                  "exit_code": code,
+                  "csharp_file_count": len(files),
+                  "source_bytes": sum(p.stat().st_size for p in files),
+                  "files": [str(p.relative_to(folder)) for p in files],
+              })
+          summary = {
+              "target_count": len(rows),
+              "successful_targets": sum(1 for row in rows if row["exit_code"] == 0 and row["csharp_file_count"] > 0),
+              "recovered_csharp_file_count": sum(row["csharp_file_count"] for row in rows),
+              "total_source_bytes": sum(row["source_bytes"] for row in rows),
+              "targets": rows,
+          }
+          (root / "recovery-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+          print(json.dumps({k: summary[k] for k in ("target_count", "successful_targets", "recovered_csharp_file_count", "total_source_bytes")}, indent=2))
+          if summary["recovered_csharp_file_count"] == 0:
+              raise SystemExit("No C# files were recovered in any isolated process.")
+          PY
+
+      - name: Upload sliced recovery artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-priority-types-sliced-csharp-1-62-2
+          path: recovery-sliced-out/**
+          if-no-files-found: error
+          retention-days: 14

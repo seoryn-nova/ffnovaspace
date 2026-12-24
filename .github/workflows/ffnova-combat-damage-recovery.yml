@@ -1,0 +1,101 @@
+name: FFNOVA Combat Damage Logic Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-combat-damage-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-combat-damage-recovery-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  recover-combat:
+    name: Recover core combat damage and player network methods
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout CI-tested MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: e3a836b6664c80fd050de7f7470db410acdc523b
+          path: mc2il
+
+      - name: Verify source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="e3a836b6664c80fd050de7f7470db410acdc523b"
+          test "$actual" = "$expected"
+          echo "Using CI-tested MC2IL $actual"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover core combat selectors
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p recovery-combat
+          set +e
+          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "COW.GamePlay.woZmHkA::AfNenhd,COW.GamePlay.PlayerNetwork::UpdateBehavior,COW.GamePlay.PlayerNetwork::UpdateKinematics,COW.GamePlay.PlayerReaper::TakeDamage"             --output-to recovery-combat >recovery-combat/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > recovery-combat/exit-code.txt
+          find recovery-combat -type f -name '*.cs' | sort > recovery-combat/csharp-files.txt
+          grep -E "Generated CIL bodies:|ERROR|Exception|Failed|Writing C#|Skipping referenced PE image" recovery-combat/run.log | tail -n 120 || true
+          count="$(wc -l < recovery-combat/csharp-files.txt | tr -d ' ')"
+          echo "ExitCode=$code CSharpFiles=$count"
+          if [ "$count" -eq 0 ]; then exit 1; fi
+
+      - name: Summarize recovered combat methods
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path("recovery-combat")
+          files=sorted(root.rglob("*.cs"))
+          code=root/"exit-code.txt"
+          summary={
+            "group":"combat_damage",
+            "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
+            "csharp_file_count":len(files),
+            "source_bytes":sum(p.stat().st_size for p in files),
+            "csharp_files":[str(p.relative_to(root)) for p in files],
+          }
+          (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
+          print(json.dumps(summary,indent=2))
+          PY
+
+      - name: Upload combat source and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-combat-damage-1-62-2
+          path: recovery-combat/**
+          if-no-files-found: warn
+          retention-days: 14

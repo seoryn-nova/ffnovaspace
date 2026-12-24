@@ -27,72 +27,74 @@ jobs:
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
           sparse-checkout-cone-mode: false
+
       - name: Checkout CI-tested MC2IL
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: e3a836b6664c80fd050de7f7470db410acdc523b
+          ref: e51ad8c618bc2f0a453a6aa9ffdc7571f42fce40
           path: mc2il
+
       - name: Verify MC2IL pin
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "e3a836b6664c80fd050de7f7470db410acdc523b"
+          test "$(git -C mc2il rev-parse HEAD)" = "e51ad8c618bc2f0a453a6aa9ffdc7571f42fce40"
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
       - name: Discover exact nested constructor selector from metadata
         id: selector
         shell: bash
         run: |
           set -euo pipefail
-          dotnet run --no-build --configuration Release \
-            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
-            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
-            --find-method ".ctor" > aes-option/constructor-catalog.log 2>&1
+          mkdir -p aes-option
+          dotnet run --no-build --configuration Release --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- --low-memory-mode --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk --find-method ".ctor" > aes-option/constructor-catalog.log 2>&1
           python3 - <<'PY'
           from pathlib import Path
           import os
-          lines=Path("aes-option/constructor-catalog.log").read_text(errors="replace").splitlines()
-          blocks=[]
-          current=[]
+          lines = Path("aes-option/constructor-catalog.log").read_text(errors="replace").splitlines()
+          blocks = []
+          current = []
           for line in lines:
               if line.startswith("ASSEMBLY:") and current:
                   blocks.append(current)
-                  current=[]
+                  current = []
               current.append(line)
           if current:
               blocks.append(current)
-          found=[]
+          found = []
           for block in blocks:
-              text="\\n".join(block)
-              if "AESOption" not in text:
+              if not any("AESOption" in line for line in block):
                   continue
-              for line in block:
-                  if line.startswith("RECOVERY_SELECTOR:"):
-                      found.append(line.split(":",1)[1].strip())
-          if len(found)!=1:
+              found.extend(line.split(":", 1)[1].strip()
+                           for line in block if line.startswith("RECOVERY_SELECTOR:"))
+          if len(found) != 1:
               print("AESOption constructor selector candidates:")
-              print("\\n".join(found) if found else "none")
+              print("\n".join(found) if found else "none")
               raise SystemExit(f"Expected exactly one AESOption constructor selector, found {len(found)}")
-          selector=found[0]
-          print("Discovered exact selector:",selector)
-          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
-              f.write("selector="+selector+"\\n")
+          selector = found[0]
+          print("Discovered exact selector:", selector)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("selector=" + selector + "\n")
           PY
 
       - name: Recover AES option setup
         timeout-minutes: 25
         shell: bash
+        env:
+          SELECTOR: \${{ steps.selector.outputs.selector }}
         run: |
           set -uo pipefail
-          echo "Using nested-type selector GCommon.AES+AESOption::.ctor"
-          mkdir -p aes-option
+          echo "Using metadata-discovered selector: $SELECTOR"
           set +e
-          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "GCommon.AES/AESOption::.ctor"             --output-to aes-option >aes-option/run.log 2>&1
+          dotnet run --no-build --configuration Release --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- --low-memory-mode --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk --output-as csharp --csharp-assemblies Assembly-CSharp --recover-only "$SELECTOR" --output-to aes-option > aes-option/run.log 2>&1
           code=$?
           set -e
           echo "$code" > aes-option/exit-code.txt
@@ -101,6 +103,7 @@ jobs:
           count="$(wc -l < aes-option/csharp-files.txt | tr -d ' ')"
           echo "ExitCode=$code CSharpFiles=$count"
           if [ "$count" -eq 0 ]; then exit 1; fi
+
       - name: Summarize AES option output
         if: always()
         shell: bash
@@ -108,17 +111,20 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import json
-          root=Path("aes-option")
-          files=sorted(root.rglob("*.cs"))
-          code=root/"exit-code.txt"
-          data={"group":"aes_option_setup",
-                "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
-                "csharp_file_count":len(files),
-                "source_bytes":sum(p.stat().st_size for p in files),
-                "files":[str(p.relative_to(root)) for p in files]}
-          (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
-          print(json.dumps(data,indent=2))
+          root = Path("aes-option")
+          files = sorted(root.rglob("*.cs"))
+          code = root / "exit-code.txt"
+          data = {
+              "group": "aes_option_setup",
+              "process_exit_code": int(code.read_text().strip()) if code.exists() else None,
+              "csharp_file_count": len(files),
+              "source_bytes": sum(p.stat().st_size for p in files),
+              "files": [str(p.relative_to(root)) for p in files],
+          }
+          (root / "summary.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+          print(json.dumps(data, indent=2))
           PY
+
       - name: Upload AES option source and logs
         if: always()
         uses: actions/upload-artifact@v4

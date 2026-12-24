@@ -81,6 +81,8 @@ jobs:
           fi
           echo "Expected libil2cpp.so SHA256: A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2"
           echo "Expected global-metadata.dat SHA256: 072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69"
+          echo "Computed input hashes:"
+          sha256sum "$so" "$meta"
           echo "A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2  $so" | sha256sum -c -
           echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
           file "$so" "$meta"

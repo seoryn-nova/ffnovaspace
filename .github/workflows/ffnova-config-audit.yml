@@ -40,6 +40,75 @@ jobs:
             --output audit-out/config_archive_audit.json \
             --summary "$GITHUB_STEP_SUMMARY"
 
+      - name: Extract raw config tables and envelope payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json, struct, zipfile
+
+          archive = Path("Assets/Resources/config.zip")
+          root = Path("config-payloads")
+          rows = []
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  if info.is_dir():
+                      continue
+                  suffix = Path(info.filename).suffix.lower()
+                  if suffix not in {".bytes", ".json", ".asset", ".txt"}:
+                      continue
+                  raw = zf.read(info)
+                  relative = Path(info.filename)
+                  row = {
+                      "path": info.filename,
+                      "suffix": suffix,
+                      "raw_length": len(raw),
+                      "raw_sha256": hashlib.sha256(raw).hexdigest(),
+                  }
+                  raw_path = root / "raw" / relative
+                  raw_path.parent.mkdir(parents=True, exist_ok=True)
+                  raw_path.write_bytes(raw)
+                  if suffix == ".bytes":
+                      valid = False
+                      declared = padded = None
+                      payload = raw
+                      if len(raw) >= 8:
+                          declared, padded = struct.unpack_from("<II", raw, 0)
+                          valid = padded % 8 == 0 and declared <= padded and len(raw) == 8 + padded
+                          if valid:
+                              payload = raw[8:8 + declared]
+                              payload_path = root / "payload" / relative
+                              payload_path.parent.mkdir(parents=True, exist_ok=True)
+                              payload_path.write_bytes(payload)
+                      row.update({
+                          "envelope_valid": valid,
+                          "declared_payload_length": declared,
+                          "padded_payload_length": padded,
+                          "payload_length": len(payload),
+                          "payload_sha256": hashlib.sha256(payload).hexdigest(),
+                          "payload_prefix_32": payload[:32].hex(),
+                      })
+                  rows.append(row)
+          root.mkdir(parents=True, exist_ok=True)
+          (root / "manifest.json").write_text(json.dumps({
+              "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+              "extracted_files": len(rows),
+              "rows": rows,
+          }, indent=2), encoding="utf-8")
+          print(f"Extracted {len(rows)} raw config files and valid envelope payloads.")
+          print(f"Valid byte envelopes: {sum(r.get('envelope_valid', False) for r in rows)}")
+          print(f"Different/unrecognized byte formats: {sum(r.get('suffix') == '.bytes' and not r.get('envelope_valid', False) for r in rows)}")
+          PY
+
+      - name: Upload raw config table payloads
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-config-table-payloads
+          path: config-payloads/**
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload structural audit report
         uses: actions/upload-artifact@v4
         with:

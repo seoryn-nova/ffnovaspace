@@ -1,0 +1,71 @@
+name: FFNOVA Backend Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Backend/Server/**"
+      - "Backend/protocol/**"
+      - ".github/workflows/ffnova-backend-validation.yml"
+  pull_request:
+    paths:
+      - "Backend/Server/**"
+      - "Backend/protocol/**"
+      - ".github/workflows/ffnova-backend-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-backend-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  protocol:
+    name: Protocol compile and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend/protocol
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Backend/protocol/go.mod
+          cache: true
+          cache-dependency-path: Backend/protocol/go.sum
+      - name: Run protocol tests
+        run: go test ./...
+      - name: Vet protocol
+        run: go vet ./...
+      - name: Build protocol
+        run: go build ./...
+
+  server:
+    name: Server compile, tests, race checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend/Server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Backend/Server/go.mod
+          cache: true
+          cache-dependency-path: |
+            Backend/Server/go.sum
+            Backend/protocol/go.sum
+      - name: Run server tests
+        run: go test ./...
+      - name: Vet server
+        run: go vet ./...
+      - name: Race-test server packages
+        run: go test -race ./...
+      - name: Build server
+        run: go build ./...

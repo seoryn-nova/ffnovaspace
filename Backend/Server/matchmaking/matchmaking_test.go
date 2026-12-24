@@ -112,12 +112,14 @@ func TestProcessQueueDropsClosedSessionsBeforeFormingMatch(t *testing.T) {
 	manager := NewManager()
 	sessions := make([]*fakeQueueSession, 9)
 	for i := range sessions {
-		sessions[i] = &fakeQueueSession{closed: i == 0}
+		sessions[i] = &fakeQueueSession{}
 		_, err := manager.JoinQueue(uint64(100+i), "player", "clash_squad", "paradise", 1, 0, sessions[i])
 		if err != nil {
 			t.Fatalf("queue join %d failed: %v", i, err)
 		}
 	}
+	// Simulate a disconnect after queue insertion but before the next tick.
+	sessions[0].closed = true
 
 	manager.ProcessQueue()
 

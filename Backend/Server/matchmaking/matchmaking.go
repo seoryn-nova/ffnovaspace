@@ -1,10 +1,11 @@
 package matchmaking
 
 import (
+	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
-	"strings"
 
 	"ffnova/backend/protocol"
 	"ffnova/backend/server/lobby"
@@ -38,6 +39,8 @@ type QueueEntry struct {
 	Session      interface {
 		Send(msgID protocol.MessageId, pb interface{})
 		IsClosed() bool
+		SetMatchID(matchID string)
+		SetLobbyID(lobbyID string)
 	}
 	JoinedAt time.Time
 }
@@ -173,7 +176,7 @@ func (m *Manager) formMatch(entries []*QueueEntry) {
 		}
 		if team == nil {
 			team = &protocol.TeamInfo{
-				TeamId:    uuid.New().ID(),
+				TeamId:    uint64(uuid.New().ID()),
 				TeamName:  "Team " + string(rune('A'+teamIndex)),
 				TeamIndex: teamIndex,
 			}

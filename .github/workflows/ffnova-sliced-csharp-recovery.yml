@@ -80,7 +80,7 @@ jobs:
             echo "$exit_code" > "$output_dir/exit-code.txt"
             cs_count="$(find "$output_dir" -type f -name '*.cs' | wc -l | tr -d ' ')"
             echo "Type: $type_name | exit: $exit_code | C# files: $cs_count"
-            tail -n 12 "$output_dir/run.log" || true
+            tail -n 80 "$output_dir/run.log" || true
             echo "::endgroup::"
           done
 
@@ -118,9 +118,10 @@ jobs:
           PY
 
       - name: Upload sliced recovery artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ffnova-priority-types-sliced-csharp-1-62-2
           path: recovery-sliced-out/**
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14

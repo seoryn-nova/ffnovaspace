@@ -38,6 +38,13 @@ jobs:
           ref: ffnova-24.1-armv7-index-xor
           path: mc2il
 
+      - name: Verify selected MC2IL recovery revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "MC2IL branch: ffnova-24.1-armv7-index-xor"
+          git -C mc2il rev-parse HEAD
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:

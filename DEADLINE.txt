@@ -738,3 +738,15 @@ Keep the following paths distinct:
   - TCPSession/HttpManager AesManaged: network/session path.
 Do not reuse one path's guessed cipher for another without callsite proof and
 validation against original files or messages.
+
+
+INTERNAL CLASH SQUAD TCP INTEGRATION TEST — 2026-12-24 07:15 UTC
+
+- Added Backend/Server/clash_squad_tcp_integration_test.go in commit a0862f57fcf5f1542a48e6f7b28c19651f94764c.
+- Test starts eight real TCP Session objects over independent net.Pipe connections, uses actual 4-byte length-prefixed protobuf Envelope messages through Gateway, and submits eight clash_squad matchmaking requests.
+- Assertions: successful queue response to every client; all eight receive MatchPrepare with the same match ID; non-empty scene, 300-second round time, rounds_to_win=4; exactly two teams with four members each; every test account appears exactly once.
+- CI triggered:
+  * Repository Integrity run 51534209043 — queued.
+  * Backend Build and Tests run 51534209017 — queued.
+- Test explicitly seeds synthetic test account IDs directly into session state and bypasses auth. It validates FFNOVA's internal TCP/protobuf/matchmaking flow only; it does not prove authenticated login or original Free Fire 1.62.2 wire compatibility.
+- Detailed audit updated at commit 0828c38ff23de9406ec5978ca11d732ac7b9cdb9.

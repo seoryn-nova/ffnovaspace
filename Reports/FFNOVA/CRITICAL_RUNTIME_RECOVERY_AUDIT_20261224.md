@@ -302,3 +302,22 @@ The older room_maps artifact also recovered most of the control flow for `GameCo
 A clean candidate returning `JsonUtility.FromJson<LocalConfig>(json)` is documented in `Reports/FFNOVA/LOCAL_CONFIG_LOADER_RECONSTRUCTION_CANDIDATE_20261224.md`, commit `49e01ee390fb6a502ace870341f4d8ee1e41f4ed`.
 
 This candidate's file I/O and JSON path are directly visible, but its successful return value remains inferred until the original CIL stack/return flow is checked. It is not merged into Unity source or used as a production endpoint loader.
+
+
+## Internal TCP Clash Squad integration test added — 2026-12-24 07:15 UTC
+
+Added `Backend/Server/clash_squad_tcp_integration_test.go` in commit `a0862f57fcf5f1542a48e6f7b28c19651f94764c`.
+
+The test uses eight independent `net.Pipe` TCP client/server connections with the real server `Session`, gateway, protobuf Envelope framing and matchmaking manager. It submits eight `clash_squad` requests and asserts:
+- every client receives a successful MatchmakingResponse;
+- all eight subsequently receive MatchPrepare with the same non-empty match ID;
+- the scene name is non-empty and round time is 300 seconds;
+- `RoundsToWin == 4`;
+- exactly two teams are present, each with four members;
+- all eight test account IDs appear exactly once in the combined roster.
+
+CI runs triggered by this commit:
+- [Repository Integrity 51534209043](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51534209043) — queued.
+- [Backend Build and Tests 51534209017](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51534209017) — queued.
+
+This is a server-internal compatibility test for FFNOVA's own 4-byte length-prefixed protobuf protocol. The test seeds test account IDs directly in session state and intentionally bypasses login/authentication. It does NOT prove original Free Fire client protocol compatibility or authenticated matchmaking. No test result is claimed until CI completes.

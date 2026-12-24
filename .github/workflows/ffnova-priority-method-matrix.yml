@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-priority-method-matrix.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
   workflow_dispatch:
 
 permissions:
@@ -90,6 +91,16 @@ jobs:
             exit 1
           fi
 
+      - name: Static audit recovered CSharp
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          output_dir="recovery-out/$RECOVERY_GROUP"
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py "$output_dir" --output "$output_dir/quality-report.json"
+
       - name: Summarize method group
         if: always()
         shell: bash
@@ -108,6 +119,7 @@ jobs:
               "process_exit_code": int(code_file.read_text().strip()) if code_file.exists() else None,
               "recovered_csharp_file_count": len(files),
               "source_bytes": sum(p.stat().st_size for p in files),
+              "quality": json.loads((root / "quality-report.json").read_text()).get("quality") if (root / "quality-report.json").exists() else "NO_REPORT",
               "files": [str(p.relative_to(root)) for p in files],
           }
           (root / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -122,3 +134,22 @@ jobs:
           path: recovery-out/${{ matrix.name }}/**
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Reject unusable CSharp output
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, sys
+          report=Path("recovery-out")/os.environ["RECOVERY_GROUP"]/"quality-report.json"
+          if not report.exists():
+              print("No CSharp quality report.")
+              sys.exit(1)
+          quality=json.loads(report.read_text()).get("quality")
+          print(f"Recovered source quality: {quality}")
+          if quality in ("BLOCKED","NO_SOURCE"):
+              sys.exit(1)
+          PY

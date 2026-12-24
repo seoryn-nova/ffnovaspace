@@ -552,3 +552,18 @@ Strict Backend CI:
 - Backend validation does not imply compatibility with original client networking/authentication.
 
 Other network/decryption/combat/CS/weapon groups remain in progress until separately verified.
+
+
+NETWORK DISPATCH SOURCE QUALITY GATE — 2026-12-24 07:04 UTC
+
+Manual audit of artifact 17746176207 measured these compile blockers across the four recovered dispatch files:
+- 263 occurrences of nuint (Unity 2018 uses C# 7.3; nuint is not supported).
+- 56 TypedReference occurrences.
+- 13 unsafe declarations.
+- 5 unsupported data() placeholders.
+- 33 suspicious 0f substitutions in the dispatcher.
+- Two NetworkMessageHandler<void> uses, which are invalid generic type arguments.
+Therefore 14/14 CIL bodies generated does not mean source compilation; these files cannot be imported into Unity. The detailed counts are recorded in Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 394c8e2900034d0d352e678d00f2842731ea8f99.
+
+Latest strict backend result remains PASS:
+- Run 51531846607, test/race/vet/build success.

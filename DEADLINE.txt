@@ -518,3 +518,17 @@ CSV loader and skills artifacts are available in GitHub Actions (14-day retentio
 Do not integrate degraded C# output directly into Unity. Continue to prioritize
 actual AES/ResDecryption, weapon/skill logic, Clash Squad shop/round/map rules,
 combat damage, and authenticated network transport/crypto.
+
+
+LATEST VERIFIED RESULT — 2026-12-24 07:02 UTC
+
+Strict backend CI passed:
+- Run: https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531846607
+- Workflow source commit: afe92c7fdb62bee181c9b667565834adcbd7a7c1.
+- Protocol module: go test ./... and go vet ./... passed.
+- Server module: go test ./..., go test -race ./..., go vet ./..., and go build ./... all passed.
+- This confirms the merged Protobuf/domain-value fix removed the default go vet copylocks problem and the Go server code passes unit, race, vet and build checks.
+- It does NOT prove real authentication, original Free Fire wire compatibility, server deployment, or live Clash Squad gameplay.
+- Detailed report updated: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 9656959dc0ad1f1bcc7373b1ea594b83c4eedca8.
+
+At this checkpoint, recovery of original client network transport/crypto, AES/ResDecryption, combat damage, weapon runtime, config decrypt, and dedicated Clash Squad rules remained active with no finalized artifacts except previously completed room_maps, csv_loader and skills groups.

@@ -1,0 +1,87 @@
+name: FFNOVA ARMv7 Field Offset Diagnostic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-armv7-field-offset-diagnostic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-armv7-field-offset-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Checkout APK and audit inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout field-offset diagnostic MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: b1a18cbb89c2ee89b73414fbde68eee0b13fc8ac
+          path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="b1a18cbb89c2ee89b73414fbde68eee0b13fc8ac"
+          test "$actual" = "$expected"
+          echo "Using field-offset diagnostic MC2IL $actual"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Trace ARMv7 object-field address resolution
+        timeout-minutes: 35
+        shell: bash
+        env:
+          MC2IL_TRACE_FIELD_OFFSETS: "1"
+        run: |
+          set -uo pipefail
+          mkdir -p field-offset-diagnostic
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "COW.RoomCreateRuleDataManager::GetFirstMapConfig,COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType" \
+            --output-to field-offset-diagnostic/source >field-offset-diagnostic/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > field-offset-diagnostic/exit-code.txt
+          find field-offset-diagnostic -type f -name '*.cs' | sort > field-offset-diagnostic/csharp-files.txt
+          grep -E "\\[FIELD_OFFSET_TRACE\\]|Generated CIL bodies:|AnalysisWarnings|ERROR|Exception|Failed" field-offset-diagnostic/run.log | tail -n 300 || true
+          echo "ProcessExitCode=$code"
+          echo "CSharpFiles=$(wc -l < field-offset-diagnostic/csharp-files.txt | tr -d ' ')"
+
+      - name: Upload field-offset traces and source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-armv7-field-offset-diagnostic-1-62-2
+          path: field-offset-diagnostic/**
+          if-no-files-found: warn
+          retention-days: 14

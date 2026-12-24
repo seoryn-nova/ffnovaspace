@@ -145,3 +145,27 @@ A short-lived duplicate backend validation workflow run [51530919657](https://gi
 - There are real successful recovery outputs for room/map, CSV loader, and skill selectors.
 - No network crypto, decryption, weapon runtime, or dedicated Clash Squad artifact had been finalized at this checkpoint.
 - No Unity compile, Android APK build, real authentication, original-client protocol compatibility, or two-client Clash Squad session is verified.
+
+
+## Network transport type recovery — 2026-12-24 07:00 UTC
+
+A new matrix workflow was added:
+- Workflow: `.github/workflows/ffnova-network-transport-recovery.yml`
+- Commit: `37672c0f48f0436be4eb58d27e67a2ffcf07dc53`
+- Run: [51531624615](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531624615)
+- Three independent jobs are active:
+  1. `tcp_session_transport`: NetworkClient, NetworkSession, NetworkByteStream, TCPSession.
+  2. `message_dispatch`: NetworkMessageDispatcher, NetworkMessageHandlerPair, TCPClientMessageUtil, TCPMsgPacket.
+  3. `udp_transport`: UDPSession, UDPMsgPacket, UDPMsgPacketResendInfo, UDPMsgPacketTrackingData.
+- All three jobs entered the recovery step after setup/build; no artifacts were finalized at the last inspection.
+- These class-level exports will likely include methods outside the release-critical flow; use them to inspect exact framing, dispatch, retries, session state and transport details, not as complete source replacements.
+
+Current active recovery work therefore includes:
+- config_decrypt / weapon_runtime (run 51529827410),
+- dedicated Clash Squad room/shop/round methods (run 51530826389),
+- combat/player-network methods (run 51531059963),
+- AES/ResDecryption helpers (run 51531213746),
+- network encryption/TEA/TCP/HTTP methods (run 51531286747),
+- transport/message/UDP classes (run 51531624615).
+
+No new group is complete merely because its workflow step is active. Final job status, artifact presence, file contents, method warnings and placeholder audit remain required.

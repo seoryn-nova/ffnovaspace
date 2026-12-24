@@ -1,0 +1,203 @@
+FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
+Last updated: 2026-12-24 06:40 UTC (Africa/Algiers +01)
+Release target: 2026-12-31
+Project: FFNOVA | Free Fire Nova Space
+Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
+Release priority: Online Clash Squad first; Lone Wolf second; BR lower priority.
+
+============================================================
+1. MAIN PROJECT REPOSITORY
+============================================================
+
+Repository: https://github.com/seoryn-nova/ffnovaspace
+Branch: main
+Visibility: Public (temporarily, for GitHub Actions hosted-runner availability)
+Latest known commit at checkpoint:
+  03883188a2fd2f75974ebf926d0bfb298bf369ca
+Latest key earlier commits include:
+  58a9ea50071e45a7ae88819ddeb3873e196a7590 — targeted recovery pins resolver patch
+  7dd3cb914ece2282c7f37d2a4960ad71c716a58e — original APK analysis inputs import
+  100f16ca036d117b86a2f389c34046e1ce942b04 — Unity Assets batch 4/4
+
+Assets uploaded and verified:
+  85,812 tracked files; approximately 4.74 GB decimal.
+  .meta files retained to preserve Unity GUID references.
+Extracted game package uploaded:
+  767 files, approximately 189.5 MB.
+  APK: free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+  Selected IL2CPP analysis inputs uploaded.
+No separate standalone full OBB payload was verified in this repository snapshot.
+Excluded locally:
+  Unity Library cache (regenerable).
+  Ghidra installation (external application).
+
+============================================================
+2. ORIGINAL CONFIG ARCHIVE
+============================================================
+
+Path: Assets/Resources/config.zip
+SHA256: 45f8655d2e2147a0a6424eac0e51ecd8fbbc729adbb8728628e8e8664957a5f0
+Size: 8,630,146 bytes
+Inventory:
+  1,511 files; 693 .bytes; 20 JSON; 2 .asset; 792 .meta.
+  691 .bytes entries match the recognized wrapped binary envelope.
+  2 .bytes entries have a different structure and require separate analysis.
+The archive contains data names for weapon, skill, avatar, pet, buff, game variables,
+items, and Clash Squad shop/economy configurations.
+Data extraction/decryption is not yet complete.
+
+Config archive audit run: 51467977841 — success.
+Registration diagnostic run: 51467977547 — success.
+
+============================================================
+3. IL2CPP REGISTRATION / XOR ROOT CAUSE
+============================================================
+
+Input platform: ELF32 ARM, little-endian, machine 40.
+Metadata version: 24.1.
+CodeRegistration VA: 0x03F76348.
+MetadataRegistration VA: 0x03F76380.
+genericMethodPointersCount: 69,640.
+genericMethodTableCount: 89,944.
+methodSpecsCount: 91,178.
+invokerPointersCount: 8,172.
+genericInstsCount: 11,753.
+MethodDefinition count: 86,752.
+
+The original MC2IL failure was:
+  GetMethodSpec index 522130956 >= length 91178
+
+Independent diagnostics confirmed conditional XOR key:
+  0x1F1F1F1F
+
+Observed counts:
+  MethodSpec out-of-range entries before guarded decode: 45,674.
+  MethodSpec out-of-range entries after guarded decode: 0.
+  Generic method table out-of-range records before decode: 44,976.
+  Generic method table out-of-range records after decode: 0.
+Representative decode:
+  522130956 -> 2323.
+
+============================================================
+4. MC2IL BRANCHES AND PATCHES
+============================================================
+
+Tool repository:
+  https://github.com/seoryn-nova/MC2IL-NOVA
+
+Base recovery branch:
+  ffnova-recovery-1.62.2
+  Base commit: 77b2e04722d984a9cca4202bb788afb878b3870c
+
+Validated index/metadata fix branch:
+  ffnova-24.1-armv7-index-xor
+  Commit: 6d41a0d54003ac57cc8d97b6d6cd6dfc8a1fd440
+  This includes guarded XOR normalization for ARMv7 metadata 24.1, preserves
+  valid indices and -1 sentinels, guards recursion/unsupported types and
+  contains unit tests.
+  Earlier CI run 51474604811 succeeded for that earlier state; do not assume
+  later resolver patch is covered by that run.
+
+Current CSharp resolver patch branch:
+  ffnova-csharp-resolver-oversized-pe
+  Commit: dbfbc8af02b6bb3eae085c0391a0ba030d80cc7f
+  Changed:
+    MC2IL.ILanguageDecompiler/CSharpOutputFormat.cs
+  Patch wraps ILSpy UniversalAssemblyResolver. It pre-checks candidate file sizes
+  and skips only unsupported oversized PE images; it catches only the specific
+  ArgumentException with ParamName "peStream". All regular reference resolution
+  continues through the original resolver. Each skipped reference logs identity,
+  path and size.
+  This patch is NOT yet CI validated.
+
+MC2IL CI run for the resolver patch:
+  51528246289
+  https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/51528246289
+  Last checked: restore successful; Build solution in progress; tests pending.
+
+============================================================
+5. CIL RECOVERY EVIDENCE AND CSHARP EXPORT BLOCKER
+============================================================
+
+Priority method matrix run (old resolver build):
+  51487088957 — completed with failure/timeouts.
+  Artifacts were uploaded for groups player_weapon, skills, room_maps,
+  network_crypto, csv_config.
+
+Important verified success inside that failed run:
+  room_maps:
+    Generated CIL bodies: 10 / 10.
+    Empty/unavailable bodies: 0.
+    Analysis/codegen failures: 0.
+  C# export then stopped inside ILSpy UniversalAssemblyResolver:
+    System.ArgumentException:
+    "Stream length minus starting position is too large to hold a PEImage."
+    Parameter: peStream
+This is an output/dependency resolution failure after method-body generation,
+not a failure of the ten room/map CIL bodies.
+
+Other old matrix groups:
+  player_weapon / skills / network_crypto / csv_config did not complete their
+  recovery steps before the 60-minute step timeout; no C# source files resulted.
+  This is not evidence those methods are invalid; they need smaller slices and
+  a longer per-method allowance.
+
+============================================================
+6. CURRENT FFNOVA ACTIONS
+============================================================
+
+Targeted recovery workflow updated to MC2IL resolver patch:
+  FFNOVA commit: 58a9ea50071e45a7ae88819ddeb3873e196a7590
+  Pin: MC2IL dbfbc8af02b6bb3eae085c0391a0ba030d80cc7f
+  Run: 51528347062
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/51528347062
+  Status last checked: pending.
+
+Fast isolated room_maps proof:
+  FFNOVA commit: 03883188a2fd2f75974ebf926d0bfb298bf369ca
+  Workflow: .github/workflows/ffnova-priority-method-matrix.yml
+  Temporarily limited to room_maps (10 selectors) only.
+  MC2IL pin: dbfbc8af02b6bb3eae085c0391a0ba030d80cc7f
+  Run: 51528454226
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/51528454226
+  Status last checked: job in progress; checking out MC2IL patch branch.
+
+Latest repository integrity run:
+  51528346779 — in progress at last check.
+
+============================================================
+7. NOT VERIFIED / NOT DONE
+============================================================
+
+- The new CSharp resolver wrapper has not passed CI yet.
+- No recovered C# artifact has been verified after the new resolver patch.
+- Config decryption and parsing of the 693 .bytes files are not complete.
+- Full Assembly-CSharp recovery is not complete.
+- Unity compile after the latest recovery work is not verified.
+- Scene/prefab ScriptableObject and MonoBehaviour bindings remain unverified.
+- Android APK build and device test are not verified.
+- Backend/client authenticated handshake and online Clash Squad are not verified.
+- No separate complete OBB payload is verified in the GitHub snapshot.
+
+Do not equate successful index decode, CIL generation, or repository Actions
+integrity checks with a completed playable game.
+
+============================================================
+8. NEXT EXECUTION ORDER
+============================================================
+
+1. Require MC2IL CI run 51528246289 to pass both Build solution and Run tests.
+2. Inspect room_maps run 51528454226; require C# output artifacts and no PEImage
+   resolver exception.
+3. Download and inspect recovered C# source; validate the ten room/map method
+   bodies and the generated audit report.
+4. Re-expand the priority method groups into smaller batches (roughly 2–5
+   selectors per job) with bounded timeouts; prioritize config decryption,
+   weapon logic, skills, and Clash Squad round/shop/map rules.
+5. Recover and decrypt config data; match table schemas and row IDs to the
+   corresponding game methods.
+6. Only after logic/data validation, integrate scripts and serialized data
+   into Unity, then compile, build APK, and test the online Clash Squad path.
+
+The immediate bottleneck is CSharp export/reference resolution, followed by
+method recovery throughput. Do not switch priority back to asset organization.

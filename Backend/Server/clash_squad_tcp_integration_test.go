@@ -99,7 +99,21 @@ func TestClashSquadEightTCPClientsReceiveSameFourVersusFourMatch(t *testing.T) {
 	})
 
 	for i := 0; i < 8; i++ {
-		serverConn, clientConn := net.Pipe()
+		listener, listenErr := net.Listen("tcp", "127.0.0.1:0")
+		if listenErr != nil {
+			t.Fatalf("client %d: listen for TCP test session: %v", i+1, listenErr)
+		}
+		clientConn, dialErr := net.DialTimeout("tcp", listener.Addr().String(), 3*time.Second)
+		if dialErr != nil {
+			_ = listener.Close()
+			t.Fatalf("client %d: dial TCP test session: %v", i+1, dialErr)
+		}
+		serverConn, acceptErr := listener.Accept()
+		_ = listener.Close()
+		if acceptErr != nil {
+			_ = clientConn.Close()
+			t.Fatalf("client %d: accept TCP test session: %v", i+1, acceptErr)
+		}
 		accountID := uint64(1001 + i)
 		serverSession := session.NewTCPSession(serverConn, gw)
 		serverSession.Player().AccountID = accountID

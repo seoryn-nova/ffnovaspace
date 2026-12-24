@@ -42,7 +42,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "FFNOVA input commit: $(git rev-parse HEAD)"
-          echo "MC2IL recovery commit: $(git -C mc2il rev-parse HEAD)"
+          actual="$(git -C mc2il rev-parse HEAD)"
+          echo "MC2IL recovery commit: $actual"
+          expected="ffe50f7c9087f866b5875562998e3462b6036b98"
+          test "$actual" = "$expected"
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4

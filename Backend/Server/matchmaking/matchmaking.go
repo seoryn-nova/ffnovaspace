@@ -79,16 +79,20 @@ func (m *Manager) JoinQueue(accountID uint64, name, gameMode, preferredMap strin
 	if partySize < 1 {
 		partySize = 1
 	}
+	normalizedMode := normalizeGameMode(gameMode)
+	if normalizedMode == "" {
+		return "", fmt.Errorf("game mode is required")
+	}
 	m.mu.Lock()
-	queue, ok := m.queues[normalizeGameMode(gameMode)]
+	queue, ok := m.queues[normalizedMode]
 	if !ok {
 		queue = &Queue{
-			gameMode:   normalizeGameMode(gameMode),
+			gameMode:   normalizedMode,
 			waiting:    make([]*QueueEntry, 0),
 			minPlayers: minPlayers,
 			maxPlayers: 50,
 		}
-		m.queues[gameMode] = queue
+		m.queues[normalizedMode] = queue
 	}
 	m.mu.Unlock()
 

@@ -348,3 +348,41 @@ Focused matrix at the latest check:
 Other active recovery groups still have no new finalized artifacts at this checkpoint: TCP/UDP transport, network crypto, AES/ResDecryption, combat damage, config decrypt, and weapon runtime.
 
 Backend integration test run [51534209017](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51534209017) remained queued; no result yet for the new eight-client TCP Clash Squad internal test.
+
+
+## Focused CS shop selector rejected after inspection — 2026-12-24 07:23 UTC
+
+The focused `cs_shop_weapon_list` job completed and uploaded artifact:
+- Run: [51533415726](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726)
+- Artifact: [17746837587](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726/artifacts/17746837587)
+- Exit code 0; one C# file, 10,647 bytes; one targeted CIL body generated.
+
+Manual inspection rejects `GetCSShopWeaponList` as a usable recovered method:
+- Parameter type is `TypedReference`; the dictionary key is also emitted as `TypedReference`.
+- The native list element fields are loaded at offsets +4 and +8, but MC2IL renders the comparisons as `num3 == (uint)(int)type` and `num5 == (uint)(int)type`; the original shop type semantics are not reconstructed.
+- Fallback dictionary is emitted as `Dictionary<TypedReference, List<RoomCreateCSShopData>>`, then calls `get_Item(0f)`, which is a corrupted substitute for the real key.
+- It contains an explicit `*(uint*)null` read, and the static/list pointer and native reads remain unresolved.
+- It is not safe to use and does not establish which list corresponds to each CS shop type. Keep artifact as diagnostic only.
+
+Focused CS matrix at this check:
+- `cs_first_map`: complete but rejected (artifact 17746693668).
+- `cs_shop_weapon_list`: complete but rejected (artifact 17746837587).
+- `cs_room_defaults`: still in progress.
+- `cs_battle_flag_lookup`: queued.
+
+## FNPTR hypothesis corrected and bounded diagnostic launched
+
+Earlier note that raw FNPTR datapoint `0x1F1F1F0C` was simply outside mapped ranges was incomplete. The pinned MC2IL code uses XOR key `0x1F1F1F1F` for confirmed ARMv7/metadata 24.1 index decoding. Therefore:
+`0x1F1F1F0C ^ 0x1F1F1F1F = 0x13`.
+
+MC2IL's existing `Il2CppBinary.GetIl2CppTypeFromPointer` already supports an XOR-decoded type-table index with a strict bounds check against `_types.Length`. This makes `0x13` a plausible type-table index, not a native executable pointer. It does NOT yet establish a full function-pointer signature.
+
+A diagnostic-only branch was created in MC2IL:
+- Branch: `ffnova-fnptr-type-index-probe`
+- Probe commit: `143a7079494e5a55e81e53e3e9e6cf8f501b38e4`
+- Code adds a bounded lookup into `context.Binary.AllTypes[decodedIndex]`; no raw pointer dereference and no change to the FNPTR fallback.
+- Consumer workflow commit: `03ff9739ec8a5512c45be4f73f1f4c6c4945b3b4`
+- Run: [51535263683](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535263683) — queued at the last check.
+- The output should tell whether index 0x13 resolves to a concrete type table entry. Keep all function-pointer signature semantics unclaimed until inspected.
+
+Other active recovery tasks remain unfinalized; see the run list in DEADLINE.txt.

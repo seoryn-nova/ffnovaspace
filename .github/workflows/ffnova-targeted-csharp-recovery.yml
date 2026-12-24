@@ -67,7 +67,7 @@ jobs:
             --game-path ffnova/free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
             --output-as csharp \
             --csharp-assemblies Assembly-CSharp \
-            --recover-only "GCommon.ResDecryption,GCommon.ConfigDataManager,GCommon.CsvDataIndexedReading,COW.GameVarDef,COW.ActiveSkillData,COW.WeaponData,COW.PetConfigDataManager,COW.MapConfigData,COW.GameConfig,proto.WeaponTableDesc" \
+            --recover-only "GCommon.ResDecryption,GCommon.ConfigDataManager,GCommon.CsvDataIndexedReading,COW.GameVarDef,COW.ActiveSkillData,COW.PetConfigDataManager,COW.MapConfigData,COW.GameConfig,proto.WeaponTableDesc" \
             --output-to recovery-out
 
       - name: Summarize recovered CSharp files

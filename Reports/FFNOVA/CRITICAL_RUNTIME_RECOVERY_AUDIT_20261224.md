@@ -274,3 +274,17 @@ To avoid waiting on the broader six-method job alone, a narrower four-job workfl
 - Each job has a 25-minute method-recovery timeout, uses the exact pinned MC2IL commit, and uploads separate source/log artifacts.
 - This duplicates a subset of the wider Clash Squad run `51530826389` intentionally, to isolate any slow/failing selector and retrieve the most critical methods first.
 - No result is claimed until each job completes and its artifact passes source-quality inspection.
+
+
+## Three simple RoomCreateRuleDataManager accessors reconstructed — 2026-12-24 07:13 UTC
+
+Review of the earlier room_maps artifact identified three direct field getters whose bodies are high-confidence:
+- `GetHPConfigList()` -> `return m_HPConfigList;` (native field offset 16).
+- `GetRoundNumConfigList()` -> `return m_RoundNumConfigList;` (native field offset 40).
+- `GetInitCoinConfigList()` -> `return m_InitCoinConfigList;` (native field offset 44).
+
+Each emitted body is only an Unsafe.Read of a list at the listed ARMv7 instance offset; the class declares the corresponding field with the same generic element type. No control flow, constants, or method calls need reconstruction for these accessors.
+
+Candidate source is documented separately at `Reports/FFNOVA/VERIFIED_SIMPLE_ROOM_RULE_ACCESSORS_20261224.md`, commit `62ced40c0c6e65477f88c5ffccb29295e9b99b9b`.
+
+These three methods are accepted as source-level candidates only. They have not been merged into Unity source because no tracked `Assets/Scripts` tree/dependency set exists. Other nearby methods remain rejected as corrupted or unselected.

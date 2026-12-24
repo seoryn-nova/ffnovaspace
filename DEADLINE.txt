@@ -218,3 +218,79 @@ LATEST FOLLOW-UP (2026-12-24 06:43 UTC)
 - Targeted recovery workflow repinned: commit e62aae073d01bbb34d7cc1e5390016462b16d9ab.
 - Isolated room_maps workflow repinned: commit 05ea09229633accbb169ed710dd87cb8cb82beb1.
 - Rebuild and tests on e3a836b are required. Runs using 96c86b0 are obsolete and should not be used for recovery.
+
+
+LATEST CHECKPOINT — 2026-12-24 06:50 UTC
+
+CSharp export resolver validation:
+  MC2IL commit e3a836b6664c80fd050de7f7470db410acdc523b:
+    MC2IL CI run 51529040267 — SUCCESS.
+    Full solution build — success.
+    Full test step — success.
+  The later net10-only solution-build attempt (942d209...) failed because
+  two projects in the solution do not target net10.0. This was a CI command
+  issue, not a CSharp resolver source issue. FFNOVA workflows now pin the
+  passing e3a836b commit.
+
+First successful post-resolver CSharp recovery:
+  FFNOVA run 51529060876 — SUCCESS.
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529060876
+  Artifact: ffnova-room_maps-csharp-1-62-2
+  Artifact ID: 17745485582
+  Size: 37,247 bytes
+  Output:
+    4 recovered CSharp files:
+      COW/CSSharedItemDataManager.cs
+      COW/GameConfig.cs
+      COW/MapConfigData.cs
+      COW/RoomCreateRuleDataManager.cs
+    Generated CIL bodies: 10/10; empty/unavailable 0; analysis/codegen failures 0.
+    Process exit code: 0.
+  Review found mixed quality:
+    Simple direct getters (HP/round/initial-coin lists) are clean field reads.
+    Some map-config, drop-list and battle-flag methods still contain
+    TypedReference signatures, invalid-looking null-pointer placeholders or
+    CIL type mismatch comments. Do NOT integrate these files into Unity yet.
+    The artifact includes full run.log and the generated source files.
+
+Config raw payload extraction:
+  Workflow run 51529309125 — SUCCESS.
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529309125
+  Artifact ID 17744243259, name ffnova-config-table-payloads, 16,698,932 bytes.
+  Extracted raw files plus envelope-stripped payloads and manifest.
+  691/693 .bytes match the common 8-byte envelope. 2 are a different valid
+  structure (ScenePrefabTextureInfo.bytes and IOS twin), same SHA-256.
+  This artifact is structural extraction only; payloads are not decrypted.
+  Report committed:
+    Reports/FFNOVA/CONFIG_TABLE_PAYLOAD_AUDIT_20261224.md
+    Commit 176f98adef0d94069723cb186a36ddf58e38f171
+
+Fast critical logic recovery:
+  Workflow file:
+    .github/workflows/ffnova-fast-critical-logic-recovery.yml
+  Added commit d74461a6d1f38b7feda55d25edde96e3d16d48fa.
+  Run 51529827410 is in progress:
+    config_decrypt: build succeeded, selected recovery in progress.
+    csv_loader: build succeeded, selected recovery in progress.
+    skills_runtime: build in progress.
+    weapon_runtime: build succeeded, selected recovery in progress.
+  It uses MC2IL e3a836b (the full CI-tested resolver fix), four independent
+  small groups and keeps each group's logs/source in a separate artifact.
+
+Current priority matrix:
+  Earlier e3a room_maps run 51529060876 succeeded (see above).
+  Newer reduced room-only run 51529224803 is still in progress at last check,
+  but is redundant; do not rely on it over successful 51529060876.
+  The large targeted types workflow was repeatedly superseded/cancelled;
+  prefer fast groups unless config_loader types are specifically needed.
+
+Next:
+  1. Poll run 51529827410 and download artifacts for config_decrypt, csv_loader,
+     skills_runtime and weapon_runtime.
+  2. Audit the C# source quality and method body warnings, not only file count.
+  3. Recover any missing crypto/config-loader dependency methods in smaller
+     groups if the decryption flow is incomplete.
+  4. Use recovered AES/ResDecryption/ConfigDataManager methods to implement
+     a tested config-table decoder; validate on ActiveSkill, WeaponTable,
+     BuffData and GameVar.
+  5. Continue to combat/skills methods; integrate only after body audit.

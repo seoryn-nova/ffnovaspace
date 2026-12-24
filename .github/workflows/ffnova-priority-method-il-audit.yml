@@ -134,40 +134,47 @@ jobs:
           print(json.dumps(summary, indent=2))
           PY
 
-      - name: Decompile recovered priority types with ILSpy
+      - name: Decompile only CIL-audited method tokens with ILSpy
         if: always()
         continue-on-error: true
         shell: bash
         run: |
           set -uo pipefail
           dll="il-audit-out/Assembly-CSharp.dll"
-          if [ ! -s "$dll" ]; then
-            echo "Recovered Assembly-CSharp.dll is missing; ILSpy decompilation skipped."
+          summary="il-audit-out/quality-summary.json"
+          if [ ! -s "$dll" ] || [ ! -s "$summary" ]; then
+            echo "Recovered assembly or quality summary is missing; member decompilation skipped."
             exit 0
           fi
-          mkdir -p il-audit-out/decompiled
+          mkdir -p il-audit-out/decompiled-members
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
-          types=(
-            "COW.UIModelCustomRoom"
-            "COW.RoomCreateRuleDataManager"
-            "COW.MapConfigData"
-            "COW.TDMLikeShopConfigDataManager"
-            "GCommon.NetworkMessageDispatcher"
-            "GCommon.TCPMsgPacket"
-          )
-          for type in "${types[@]}"; do
-            safe="${type//./_}"
-            out="il-audit-out/decompiled/$safe"
-            mkdir -p "$out"
-            echo "Decompiling $type"
+          python3 - <<'PY' > il-audit-out/decompiled-members/methods.tsv
+          import json, re
+          from pathlib import Path
+          data=json.loads(Path("il-audit-out/quality-summary.json").read_text())
+          for item in data.get("methods", []):
+              token=item.get("metadata_token")
+              if token is None:
+                  continue
+              identity=f"{item.get('type','type')} {item.get('method','method')}"
+              safe=re.sub(r"[^A-Za-z0-9_.-]+","_",identity).strip("_")[:140]
+              print(f"{int(token):08X}\t{safe}")
+          PY
+          count=0
+          while IFS=$'\t' read -r token safe; do
+            [ -n "$token" ] || continue
+            out="il-audit-out/decompiled-members/${token}_${safe}.cs"
+            echo "Decompiling MethodDef 0x$token: $safe"
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-              --type "$type" --languageversion CSharp7_3 \
-              --outputdir "$out" "$dll" >"$out/decompile.stdout.log" 2>"$out/decompile.stderr.log" || true
-          done
-          find il-audit-out/decompiled -type f -name '*.cs' | sort > il-audit-out/decompiled-files.txt
-          echo "ILSpy CSharp files: $(wc -l < il-audit-out/decompiled-files.txt)"
-          python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled \
-            --output il-audit-out/decompiled-quality.json || true
+              --member "0x$token" --languageversion CSharp7_3 "$dll" \
+              >"$out" 2>"$out.stderr.log" || true
+            count=$((count + 1))
+          done < il-audit-out/decompiled-members/methods.tsv
+          find il-audit-out/decompiled-members -type f -name '*.cs' -size +0c | sort > il-audit-out/decompiled-member-files.txt
+          echo "Attempted member decompilations: $count"
+          echo "Non-empty member outputs: $(wc -l < il-audit-out/decompiled-member-files.txt)"
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled-members \
+            --output il-audit-out/decompiled-member-quality.json || true
 
       - name: Prune oversized reference PE images
         if: always()

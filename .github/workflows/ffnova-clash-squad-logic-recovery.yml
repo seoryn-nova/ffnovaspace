@@ -113,6 +113,17 @@ jobs:
             exit 1
           fi
 
+      - name: Prune oversized reference PE images before ILSpy
+        shell: bash
+        run: |
+          set -euo pipefail
+          output_dir="recovery-cs/${{ matrix.name }}"
+          test -s "$output_dir/Assembly-CSharp.dll"
+          find "$output_dir" -maxdepth 1 -type f -name '*.dll' -size +100M \
+            ! -name 'Assembly-CSharp.dll' -print -delete
+          test -s "$output_dir/Assembly-CSharp.dll"
+          echo "Oversized references removed; recovered Assembly-CSharp.dll retained."
+
       - name: Decompile only the selected Clash Squad type
         timeout-minutes: 10
         shell: bash

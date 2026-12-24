@@ -983,3 +983,41 @@ AES/decryption:
 - No binary config tables decrypted.
 
 Audit updated: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md at commit 51037afcba15228f49ba400f760622bddc9bd46b.
+
+LATEST VERIFIED ROUND-STATE CHECKPOINT — 2026-12-24 07:52 UTC / AFRICA-ALGIERS
+
+Clash Squad backend round-state foundation:
+- Added Backend/Server/matchmaking/clash_squad_rounds.go and wired it into Manager.formMatch.
+- A Clash Squad match runtime is registered only for an eight-player/two-team/four-per-team roster.
+- StartClashSquadRound(matchID) moves Ready/RoundOver -> Active, increments the round, resets player alive flags and round stats, and broadcasts MatchStateUpdate.
+- RecordClashSquadElimination(matchID, attackerID, victimID, damage) enforces active phase, both players in match, opposing teams, living attacker/victim, nonnegative damage; then updates kills/deaths/damage and ends a round only after a full team is eliminated.
+- Round end broadcasts RoundResult and MatchStateUpdate; four wins triggers MatchResult.
+- Added tests: TestClashSquadRoundLifecycleEndsAtFourRounds and TestClashSquadRejectsFriendlyAndRepeatedEliminations.
+- Strict CI after these changes: run 51539043900 SUCCESS; run 51539429537 SUCCESS after empty-roster guard. Both normal and race matchmaking package tests passed; protocol tests/vet, server tests, server race tests, default vet and Go build all passed.
+- Current verified code is server-side internal state only. It is NOT yet triggered by client-ready/Gateway messages and NOT wired to a trusted hit/damage simulation. Never accept raw client Kill events as a validated elimination. No original-client protocol compatibility or playable client round loop is claimed.
+
+Actual localhost TCP matchmaking test remains verified:
+- Run 51536729429 SUCCESS with real net.Listen/net.DialTimeout/Accept sockets, eight clients, same MatchPrepare, 2 teams x 4.
+- Test bypasses authentication by seeding synthetic session account IDs and uses FFNOVA-internal length-prefixed protobuf protocol.
+
+FNPTR:
+- Probe run 51537708549, artifact 17747209420: raw 0x1F1F1F0C XOR 0x1F1F1F1F = type table index 19; entry is IL2CPP_TYPE_GENERICINST (0x15), GenericClass VA 0x03F770F4; definition System.IEquatable`1 (type-definition index 13); class_inst 0x03F28734, method_inst null.
+- This is a bounded type table entry; it does not prove the FNPTR payload semantically references a function signature. Keep interpretation unresolved; no FNPTR parser implemented.
+
+AES:
+- AESOption selector run 51537639110 SUCCESS, artifact 17747229851, but no credential values recovered. Constructor catalog contains GCommon.AES+AESOption::.ctor; C# output still leaves static Password and Salt as Not supported: data(). No .cctor selector found.
+- AES.DecryptText artifact only proves hex string -> bytes -> AES.Decrypt wrapper. AES mode/KDF/IV/padding and binary config.zip decrypt remain unknown.
+- Resource AES/ResDecryption runs produced no usable C# files.
+
+Focused CS recovery:
+- First map artifact 17746693668 rejected (TypedReference/0f/null pointer).
+- CS shop weapon list artifact 17746837587 rejected (TypedReference key/param, get_Item(0f), null pointer).
+- BattleFlag lookup artifact 17748135653 rejected (TypedReference ID/key, TryGetValue(0f), null read).
+- cs_room_defaults ended without C# files (0 output).
+- No CS original-client gameplay script yet validated.
+
+Latest audit update:
+- Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md updated at commit f0c7e85450aab93eea82ac551e77d5262bbeba2d.
+
+Still not verified:
+- Unity 2018.4.11f1 compile, Android APK build, source/prefab/scene binding, genuine original-client authentication/protocol, original-client online Clash Squad, real OBB payload, decrypted config tables.

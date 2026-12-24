@@ -27,18 +27,25 @@ jobs:
       matrix:
         include:
           - name: cs_default_settings
+            type: "COW.UIModelCustomRoom"
             selectors: "COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig"
           - name: cs_first_map
+            type: "COW.RoomCreateRuleDataManager"
             selectors: "COW.RoomCreateRuleDataManager::GetFirstMapConfig"
           - name: cs_shop_weapon_list
+            type: "COW.RoomCreateRuleDataManager"
             selectors: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
           - name: tdm_shop_config_name
+            type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
           - name: tdm_shop_config_resource
+            type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes"
           - name: cs_battle_flag_id
+            type: "COW.CSSharedItemDataManager"
             selectors: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
           - name: cs_battle_flag_link
+            type: "COW.CSSharedItemDataManager"
             selectors: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID"
 
     steps:
@@ -77,8 +84,8 @@ jobs:
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
-      - name: Recover one Clash Squad selector
-        timeout-minutes: 40
+      - name: Recover one Clash Squad selector to CIL-backed DLL
+        timeout-minutes: 30
         shell: bash
         env:
           RECOVERY_GROUP: ${{ matrix.name }}
@@ -92,17 +99,39 @@ jobs:
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
-            --output-as csharp \
-            --csharp-assemblies Assembly-CSharp \
+            --output-as dll_il_recovery \
             --recover-only "$RECOVERY_SELECTOR" \
             --output-to "$output_dir" >"$output_dir/run.log" 2>&1
           code=$?
           set -e
           echo "$code" > "$output_dir/exit-code.txt"
-          find "$output_dir" -type f -name '*.cs' | sort > "$output_dir/csharp-files.txt"
-          count="$(wc -l < "$output_dir/csharp-files.txt" | tr -d ' ')"
-          echo "Selector=$RECOVERY_SELECTOR ExitCode=$code CSharpFiles=$count"
+          echo "Selector=$RECOVERY_SELECTOR ExitCode=$code"
           tail -n 60 "$output_dir/run.log" || true
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          if [ ! -s "$output_dir/Assembly-CSharp.dll" ]; then
+            echo "Recovered Assembly-CSharp.dll is missing or empty."
+            exit 1
+          fi
+
+      - name: Decompile only the selected Clash Squad type
+        timeout-minutes: 10
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_TYPE: ${{ matrix.type }}
+        run: |
+          set -euo pipefail
+          output_dir="recovery-cs/$RECOVERY_GROUP"
+          decomp_dir="$output_dir/decompiled"
+          mkdir -p "$decomp_dir"
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "$RECOVERY_TYPE" --languageversion CSharp7_3 \
+            --outputdir "$decomp_dir" "$output_dir/Assembly-CSharp.dll" \
+            >"$output_dir/ilspy.stdout.log" 2>"$output_dir/ilspy.stderr.log"
+          find "$decomp_dir" -type f -name '*.cs' -size +0c | sort > "$output_dir/csharp-files.txt"
+          count="$(wc -l < "$output_dir/csharp-files.txt" | tr -d ' ')"
+          echo "Type=$RECOVERY_TYPE CSharpFiles=$count"
           if [ "$count" -eq 0 ]; then exit 1; fi
 
       - name: Static audit selected Clash Squad method
@@ -113,7 +142,7 @@ jobs:
           RECOVERY_SELECTOR: ${{ matrix.selectors }}
         run: |
           output_dir="recovery-cs/$RECOVERY_GROUP"
-          python3 Tools/RecoveryAudit/audit_recovered_method.py "$output_dir" \
+          python3 Tools/RecoveryAudit/audit_recovered_method.py "$output_dir/decompiled" \
             --selector "$RECOVERY_SELECTOR" --output "$output_dir/quality-report.json"
 
       - name: Summarize recovered method
@@ -126,7 +155,7 @@ jobs:
           from pathlib import Path
           import json, os
           root=Path("recovery-cs")/os.environ["RECOVERY_GROUP"]
-          files=sorted(root.rglob("*.cs")) if root.exists() else []
+          files=sorted((root/"decompiled").rglob("*.cs")) if (root/"decompiled").exists() else []
           code=root/"exit-code.txt"
           quality=root/"quality-report.json"
           data={

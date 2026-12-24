@@ -36,6 +36,7 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
           sparse-checkout-cone-mode: false
 
       - name: Checkout CI-tested MC2IL revision
@@ -93,7 +94,6 @@ jobs:
 
       - name: Static audit recovered CSharp
         if: always()
-        continue-on-error: true
         shell: bash
         env:
           RECOVERY_GROUP: ${{ matrix.name }}
@@ -149,7 +149,13 @@ jobs:
               print("No CSharp quality report.")
               sys.exit(1)
           quality=json.loads(report.read_text()).get("quality")
-          print(f"Recovered source quality: {quality}")
+          exit_file=Path("recovery-out")/os.environ["RECOVERY_GROUP"]/"exit-code.txt"
+          process_exit=int(exit_file.read_text().strip()) if exit_file.exists() else None
+          print(f"Recovery process exit: {process_exit} | source quality: {quality}")
+          if process_exit != 0:
+              print("Recovery process did not complete successfully.")
+              sys.exit(1)
           if quality in ("BLOCKED","NO_SOURCE"):
+              print("Recovered CSharp is blocked or missing.")
               sys.exit(1)
           PY

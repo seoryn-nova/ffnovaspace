@@ -26,13 +26,14 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_method.py
           sparse-checkout-cone-mode: false
 
       - name: Checkout field-offset diagnostic MC2IL
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: b1a18cbb89c2ee89b73414fbde68eee0b13fc8ac
+          ref: b6a33513ce5700741ae8d7c0210a756553fbd9c2
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -40,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="b1a18cbb89c2ee89b73414fbde68eee0b13fc8ac"
+          expected="b6a33513ce5700741ae8d7c0210a756553fbd9c2"
           test "$actual" = "$expected"
           echo "Using field-offset diagnostic MC2IL $actual"
 
@@ -52,11 +53,11 @@ jobs:
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
-      - name: Trace ARMv7 object-field address resolution
+      - name: Recover and audit ARMv7 field access methods
         timeout-minutes: 35
         shell: bash
         env:
-          MC2IL_TRACE_FIELD_OFFSETS: "1"
+          RECOVERY_METHOD_AUDIT: "1"
         run: |
           set -uo pipefail
           mkdir -p field-offset-diagnostic
@@ -76,6 +77,39 @@ jobs:
           grep -E "\\[FIELD_OFFSET_TRACE\\]|Generated CIL bodies:|AnalysisWarnings|ERROR|Exception|Failed" field-offset-diagnostic/run.log | tail -n 300 || true
           echo "ProcessExitCode=$code"
           echo "CSharpFiles=$(wc -l < field-offset-diagnostic/csharp-files.txt | tr -d ' ')"
+
+      - name: Audit recovered field access methods
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p field-offset-diagnostic/audits
+          status=0
+          for selector in \
+            "COW.RoomCreateRuleDataManager::GetFirstMapConfig" \
+            "COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType"; do
+            safe="${selector//[^A-Za-z0-9_.-]/_}"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py \
+              field-offset-diagnostic/source --selector "$selector" \
+              --output "field-offset-diagnostic/audits/$safe.json" \
+              || status=1
+          done
+          echo "$status" > field-offset-diagnostic/audit-exit-code.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("field-offset-diagnostic/audits")
+          reports=[json.loads(p.read_text()) for p in sorted(root.glob("*.json"))]
+          payload={
+            "method_count":len(reports),
+            "clear_static_screen_count":sum(r.get("quality")=="CLEAR_STATIC_SCREEN" for r in reports),
+            "blocked_methods":[r.get("selector") for r in reports if r.get("quality")!="CLEAR_STATIC_SCREEN"],
+            "methods":[{"selector":r.get("selector"),"quality":r.get("quality"),
+                        "blocking_reasons":r.get("blocking_reasons",[])} for r in reports]
+          }
+          Path("field-offset-diagnostic/audit-summary.json").write_text(json.dumps(payload,indent=2))
+          print(json.dumps(payload,indent=2))
+          PY
 
       - name: Upload field-offset traces and source
         if: always()

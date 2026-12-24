@@ -478,3 +478,54 @@ At this update:
 - Resource/AES slices [51532935566](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51532935566): only `AES.DecryptText` finalized; `AES.Decrypt`, `ResDecryption.Decryption`, and `ResDecryption.CreateDecryptor` remain active.
 - CS room defaults [51533415726] still in progress; first-map, shop-weapon and BattleFlag lookup completed but all failed source-quality review.
 - No config tables decrypted or Unity-ready gameplay scripts produced at this checkpoint.
+
+
+## Clash Squad server round lifecycle added and strict CI passed — 2026-12-24 07:52 UTC
+
+### Implementation
+Added `Backend/Server/matchmaking/clash_squad_rounds.go` and integrated runtime registration into `Manager.formMatch`.
+- Registers authoritative in-memory match state for exactly eight players and two four-player teams.
+- Exposes `StartClashSquadRound(matchID)`; starts the next round from Ready/RoundOver, resets alive state and round stats, and broadcasts `MatchStateUpdate`.
+- Exposes `RecordClashSquadElimination(matchID, attackerID, victimID, damage)`; validates active round, player membership, opposing teams, living attacker/victim, and nonnegative damage; records kill/death/damage; determines round winner once all members of one team are eliminated; broadcasts `RoundResult`, updated state, and `MatchResult` when a team reaches four round wins.
+- Rejects empty match registrations and invalid 4v4 rosters before broadcasting MatchPrepare.
+- Added tests:
+  - `TestClashSquadRoundLifecycleEndsAtFourRounds` — simulates four successive 4-player team eliminations and verifies four RoundResult messages plus one final MatchResult for all eight sessions.
+  - `TestClashSquadRejectsFriendlyAndRepeatedEliminations` — verifies friendly kills and duplicate victim eliminations are rejected.
+- Strict backend CI after these changes:
+  - [Run 51539043900](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51539043900) — success.
+  - [Run 51539429537](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51539429537) — success after the empty-roster guard.
+  - Logs confirm protocol tests/vet, server tests, server race tests, default vet, and Go build passed; matchmaking package passed both normal and race tests.
+
+### Important integration boundary
+This is server-side domain logic initialized when the match is formed. It is NOT yet connected to a trusted gameplay-event pipeline or a client "round ready" message:
+- no Gateway handler calls `StartClashSquadRound` automatically;
+- no authenticated client identity is proven;
+- no server hit validation / weapon damage simulation feeds `RecordClashSquadElimination`;
+- no original-client protocol compatibility is established.
+
+Do not describe this as a playable Clash Squad round loop yet. It is an internally tested server-side round-state foundation. The method must only receive eliminations already validated by a future authoritative combat path; never trust a client's raw Kill event.
+
+## AESOption constructor attempt — no credential recovery
+
+Run [51537639110](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51537639110) completed and produced artifact [17747229851](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51537639110/artifacts/17747229851).
+- Constructor catalog does contain `GCommon.AES+AESOption::.ctor`.
+- However, the selected C# output does not include an explicit constructor body or any assignments to Password/Salt; both static fields remain `Not supported: data()`.
+- No matching `.cctor` was found in the constructor catalog for AES/AESOption.
+- Thus no AES password, salt, IV, KDF, cipher mode, or binary config decryption result was recovered.
+- The prior AES DecryptText artifact remains only a hex-string-to-byte wrapper.
+
+## FNPTR generic-class detail — bounded evidence, unresolved meaning
+
+The fixed diagnostic artifact from [run 51537708549](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51537708549), [artifact 17747209420](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51537708549/artifacts/17747209420), shows repeatedly:
+- raw datapoint `0x1F1F1F0C`, XOR key `0x1F1F1F1F` -> index 19;
+- `AllTypes[19]` = `IL2CPP_TYPE_GENERICINST`, generic class VA `0x03F770F4`;
+- type definition index 13, namespace `System`, name `IEquatable`1`;
+- class generic-inst pointer `0x03F28734`, method-inst pointer `0`.
+
+This confirms the bounded XOR lookup resolves to a System.IEquatable generic-class record in the loaded type table. It does NOT establish that the FNPTR union payload semantically references this record as a function signature. The same raw datapoint repeats across many occurrences, so treat it as suspicious/possibly sentinel-like until matched against native metadata/runtime behavior. Do not implement a signature parser based only on this lookup.
+
+## Focused CS/AES/decryption job updates
+- `cs_room_defaults` in run [51533415726](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726) ended with no generated C# files (summary: 0 files, null exit code); no room defaults recovery is established.
+- Previous `GetFirstMapConfig`, `GetCSShopWeaponList`, and `FindBattleFlagConfigDataByID` artifacts remain rejected after source-quality inspection.
+- AESOption attempt recovered no field values as above.
+- Broad resource AES/ResDecryption attempts still have no usable C# outputs. Do not claim config.zip payloads are decrypted.

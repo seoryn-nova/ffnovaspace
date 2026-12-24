@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ffnova-priority-method-il-audit-currentbaseline-armv7-rawil-1-62-2
+  group: ffnova-priority-method-il-audit-typebits-collision-report-1-62-2
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 12d3392b48ab632b68dd215169d9a768720567f3
+          ref: 7be0787b8cd1bdc9af683872fb641eff53a59811
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="12d3392b48ab632b68dd215169d9a768720567f3"
+          expected="7be0787b8cd1bdc9af683872fb641eff53a59811"
           echo "MC2IL revision: $actual"
           test "$actual" = "$expected"
 

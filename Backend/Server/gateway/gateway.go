@@ -364,3 +364,11 @@ func (a *sessionAdapter) Send(msgID protocol.MessageId, pb interface{}) {
 		a.Session.Send(msgID, msg)
 	}
 }
+
+func (a *sessionAdapter) SetMatchID(matchID string) {
+	a.Session.Player().MatchID = matchID
+}
+
+func (a *sessionAdapter) SetLobbyID(lobbyID string) {
+	a.Session.Player().LobbyID = lobbyID
+}

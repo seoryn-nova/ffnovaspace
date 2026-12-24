@@ -4,6 +4,7 @@ import (
 	"log"
 	"sync"
 	"time"
+	"strings"
 
 	"ffnova/backend/protocol"
 	"ffnova/backend/server/lobby"
@@ -58,7 +59,16 @@ func (m *Manager) SetGateway(gw shared.GatewayInterface) {
 func (m *Manager) JoinQueue(accountID uint64, name, gameMode, preferredMap string, partySize, minPlayers int, sess interface {
 	Send(msgID protocol.MessageId, pb interface{})
 	IsClosed() bool
+	SetMatchID(matchID string)
+	SetLobbyID(lobbyID string)
 }) (string, error) {
+	minPlayers = minimumPlayersForMode(gameMode, minPlayers)
+	if minPlayers > 50 {
+		return "", fmt.Errorf("minimum player count %d exceeds queue capacity", minPlayers)
+	}
+	if partySize < 1 {
+		partySize = 1
+	}
 	m.mu.Lock()
 	queue, ok := m.queues[gameMode]
 	if !ok {
@@ -139,65 +149,68 @@ func (m *Manager) formMatch(entries []*QueueEntry) {
 	matchID := uuid.New().String()
 	mapID := entries[0].PreferredMap
 	if mapID == "" {
-		mapID = "paradise" // default
+		mapID = "paradise"
 	}
 
 	log.Printf("Matchmaking: forming match %s with %d players", matchID, len(entries))
 
-	// Create teams
-	teams := make([]*protocol.TeamInfo, 0)
-	teamSize := (len(entries) + 1) / 2 // Split into 2 teams roughly
-
+	// Build both teams completely before notifying any client. The previous
+	// loop sent a partial Teams slice to early entries, so players received
+	// different rosters depending on their queue position.
+	teams := make([]*protocol.TeamInfo, 0, 2)
+	teamSize := (len(entries) + 1) / 2
 	for i, entry := range entries {
 		teamIndex := uint32(i / teamSize)
 		if teamIndex >= 2 {
 			teamIndex = 1
 		}
-
-		// Find or create team
 		var team *protocol.TeamInfo
-		for _, t := range teams {
-			if t.TeamIndex == teamIndex {
-				team = t
+		for _, candidate := range teams {
+			if candidate.TeamIndex == teamIndex {
+				team = candidate
 				break
 			}
 		}
 		if team == nil {
 			team = &protocol.TeamInfo{
-				TeamId:    uint64(uuid.New().ID()),
+				TeamId:    uuid.New().ID(),
 				TeamName:  "Team " + string(rune('A'+teamIndex)),
 				TeamIndex: teamIndex,
 			}
 			teams = append(teams, team)
 		}
-
 		team.MemberIds = append(team.MemberIds, entry.AccountID)
-
-		// Notify player of match found
-		if entry.Session != nil && !entry.Session.IsClosed() {
-			prepare := &protocol.MatchPrepare{
-				MatchId:        matchID,
-				SceneName:      getSceneNameForMap(mapID),
-				RoundTimeLimit: 300, // 5 minutes
-				RoundsToWin:    1,
-				Teams:          teams,
-			}
-			entry.Session.Send(protocol.MessageId_MatchPrepare, prepare)
-		}
 	}
 
-	// Create lobby for match
-	if m.lobbyMgr != nil && m.gateway != nil {
-		// Use first player as host
+	// Bind every accepted session to the match before delivering MatchPrepare.
+	for _, entry := range entries {
+		if entry.Session == nil {
+			continue
+		}
+		entry.Session.SetMatchID(matchID)
+	}
+
+	// Create the lobby and store the same lobby ID in every participating
+	// session, so subsequent lobby/gameplay messages can be routed.
+	if m.lobbyMgr != nil {
 		hostEntry := entries[0]
 		lobbyState, err := m.lobbyMgr.JoinLobby(hostEntry.AccountID, hostEntry.Name, "", "", true, "")
-		if err == nil && lobbyState != nil {
-			// Add all other players to lobby
-			for i := 1; i < len(entries); i++ {
-				m.lobbyMgr.JoinLobby(entries[i].AccountID, entries[i].Name, lobbyState.LobbyCode, "", false, "")
+		if err != nil {
+			log.Printf("Matchmaking: failed to create lobby for match %s: %v", matchID, err)
+		} else if lobbyState != nil {
+			if hostEntry.Session != nil {
+				hostEntry.Session.SetLobbyID(lobbyState.LobbyId)
 			}
-
-			// Set lobby to match state
+			for i := 1; i < len(entries); i++ {
+				entry := entries[i]
+				if _, joinErr := m.lobbyMgr.JoinLobby(entry.AccountID, entry.Name, lobbyState.LobbyCode, "", false, ""); joinErr != nil {
+					log.Printf("Matchmaking: player %d failed to join lobby %s: %v", entry.AccountID, lobbyState.LobbyId, joinErr)
+					continue
+				}
+				if entry.Session != nil {
+					entry.Session.SetLobbyID(lobbyState.LobbyId)
+				}
+			}
 			if internalLobby := m.lobbyMgr.GetLobbyInternal(lobbyState.LobbyId); internalLobby != nil {
 				internalLobby.StartMatch()
 				internalLobby.SetGameMode(entries[0].GameMode)
@@ -205,8 +218,38 @@ func (m *Manager) formMatch(entries []*QueueEntry) {
 			}
 		}
 	}
+
+	// Now every player receives the same complete team roster.
+	for _, entry := range entries {
+		if entry.Session == nil || entry.Session.IsClosed() {
+			continue
+		}
+		prepare := &protocol.MatchPrepare{
+			MatchId:        matchID,
+			SceneName:      getSceneNameForMap(mapID),
+			RoundTimeLimit: 300,
+			RoundsToWin:    1,
+			Teams:          teams,
+		}
+		entry.Session.Send(protocol.MessageId_MatchPrepare, prepare)
+	}
 }
 
+func minimumPlayersForMode(gameMode string, requested int) int {
+	normalized := strings.ToLower(strings.NewReplacer("_", "", "-", "", " ", "").Replace(gameMode))
+	if strings.Contains(normalized, "clashsquad") {
+		// Clash Squad is 4v4. Never start a smaller match because a client
+		// omitted or sent a too-small minimum-player hint.
+		if requested < 8 {
+			return 8
+		}
+		return requested
+	}
+	if requested <= 0 {
+		return 2
+	}
+	return requested
+}
 func getSceneNameForMap(mapID string) string {
 	switch mapID {
 	case "paradise":

@@ -19,10 +19,10 @@ type GameplayHandler struct {
 type MatchManagerInterface interface {
 	GetMatch(matchID string) *MatchState
 	GetPlayerState(matchID string, accountID uint64) *PlayerState
-	UpdatePlayerPosition(matchID string, accountID uint64, pos protocol.Vector3, rot protocol.Quaternion, vel protocol.Vector3, state int32, stance int32)
+	UpdatePlayerPosition(matchID string, accountID uint64, pos Vector3, rot Quaternion, vel Vector3, state int32, stance int32)
 	ProcessCombatEvent(matchID string, event *protocol.CombatEvent) (bool, string, float64)
 	ProcessPlayerAction(matchID string, accountID uint64, action *protocol.PlayerAction)
-	RespawnPlayer(matchID string, accountID uint64, pos protocol.Vector3, rot protocol.Quaternion)
+	RespawnPlayer(matchID string, accountID uint64, pos Vector3, rot Quaternion)
 	BroadcastToMatch(matchID string, msgID protocol.MessageId, pb proto.Message)
 	SendToPlayer(accountID uint64, msgID protocol.MessageId, pb proto.Message)
 }
@@ -30,7 +30,7 @@ type MatchManagerInterface interface {
 type MatchState struct {
 	MatchID          string
 	Phase            int32
-	ZoneCenter       protocol.Vector3
+	ZoneCenter       Vector3
 	ZoneRadius       float64
 	ZoneDamage       float64
 	ZonePhase        int32
@@ -45,8 +45,8 @@ type PlayerState struct {
 	MaxHealth    float64
 	IsAlive      bool
 	CurrentWeapon string
-	Position     protocol.Vector3
-	Rotation     protocol.Quaternion
+	Position     Vector3
+	Rotation     Quaternion
 }
 
 type ControlPointState struct {
@@ -55,6 +55,28 @@ type ControlPointState struct {
 	CaptureProgress  float32
 	IsContested      bool
 	CapturingPlayers []uint64
+}
+
+func vector3FromProto(value *protocol.Vector3) Vector3 {
+	if value == nil {
+		return Vector3{}
+	}
+	return Vector3{X: value.X, Y: value.Y, Z: value.Z}
+}
+
+func quaternionFromProto(value *protocol.Quaternion) Quaternion {
+	if value == nil {
+		return Quaternion{}
+	}
+	return Quaternion{X: value.X, Y: value.Y, Z: value.Z, W: value.W}
+}
+
+func vector3ToProto(value Vector3) *protocol.Vector3 {
+	return &protocol.Vector3{X: value.X, Y: value.Y, Z: value.Z}
+}
+
+func quaternionToProto(value Quaternion) *protocol.Quaternion {
+	return &protocol.Quaternion{X: value.X, Y: value.Y, Z: value.Z, W: value.W}
 }
 
 func NewGameplayHandler(matchManager MatchManagerInterface) *GameplayHandler {
@@ -125,10 +147,7 @@ func (h *GameplayHandler) handleCombatEvent(player *session.PlayerState, payload
 	}
 
 	// Validate combat event
-	hitPos := protocol.Vector3{}
-	if event.HitPosition != nil {
-		hitPos = *event.HitPosition
-	}
+	hitPos := vector3FromProto(event.HitPosition)
 	valid, reason, clampedDamage := h.combatValidator.ValidateShot(
 		player.AccountID,
 		"", // Would need weapon ID from event
@@ -150,7 +169,7 @@ func (h *GameplayHandler) handleCombatEvent(player *session.PlayerState, payload
 		event.TargetId,
 		"",
 		hitPos,
-		protocol.Vector3{}, // hit normal
+		Vector3{}, // hit normal
 		event.IsHeadshot,
 	)
 
@@ -180,18 +199,9 @@ func (h *GameplayHandler) handlePositionUpdate(player *session.PlayerState, payl
 	}
 
 	// Validate movement
-	pos := protocol.Vector3{}
-	if update.Position != nil {
-		pos = *update.Position
-	}
-	rot := protocol.Quaternion{}
-	if update.Rotation != nil {
-		rot = *update.Rotation
-	}
-	vel := protocol.Vector3{}
-	if update.Velocity != nil {
-		vel = *update.Velocity
-	}
+	pos := vector3FromProto(update.Position)
+	rot := quaternionFromProto(update.Rotation)
+	vel := vector3FromProto(update.Velocity)
 
 	valid, reason := h.positionValidator.ValidateUpdate(
 		player.AccountID,
@@ -258,14 +268,8 @@ func (h *GameplayHandler) handleRespawnRequest(player *session.PlayerState, payl
 		return
 	}
 
-	position := protocol.Vector3{}
-	if req.Position != nil {
-		position = *req.Position
-	}
-	rotation := protocol.Quaternion{}
-	if req.Rotation != nil {
-		rotation = *req.Rotation
-	}
+	position := vector3FromProto(req.Position)
+	rotation := quaternionFromProto(req.Rotation)
 	h.matchManager.RespawnPlayer(player.MatchID, player.AccountID, position, rotation)
 }
 
@@ -294,13 +298,13 @@ func (h *GameplayHandler) BroadcastMatchState(matchID string, state *protocol.Ma
 	h.matchManager.BroadcastToMatch(matchID, protocol.MessageId_MatchStateUpdate, state)
 }
 
-func (h *GameplayHandler) BroadcastZoneUpdate(matchID string, center protocol.Vector3, radius float64, phase int32, warning bool, nextCenter protocol.Vector3, nextRadius float64) {
+func (h *GameplayHandler) BroadcastZoneUpdate(matchID string, center Vector3, radius float64, phase int32, warning bool, nextCenter Vector3, nextRadius float64) {
 	update := &protocol.ZoneUpdate{
-		Center:      &center,
+		Center:      vector3ToProto(center),
 		Radius:      float32(radius),
 		Phase:       phase,
 		Warning:     warning,
-		NextCenter:  &nextCenter,
+		NextCenter:  vector3ToProto(nextCenter),
 		NextRadius:  float32(nextRadius),
 	}
 	h.matchManager.BroadcastToMatch(matchID, protocol.MessageId_ZoneUpdate, update)

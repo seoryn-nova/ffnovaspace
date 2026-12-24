@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ffnova-targeted-csharp-recovery-${{ github.ref }}
+  group: ffnova-targeted-csharp-recovery-diagnostic-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -35,14 +35,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: e51ad8c618bc2f0a453a6aa9ffdc7571f42fce40
+          ref: ecb39228a028326e491c59eeaa45fbee5d40aa3d
           path: mc2il
 
       - name: Verify selected MC2IL recovery revision
         shell: bash
         run: |
           set -euo pipefail
-          expected="e51ad8c618bc2f0a453a6aa9ffdc7571f42fce40"
+          expected="ecb39228a028326e491c59eeaa45fbee5d40aa3d"
           actual="$(git -C mc2il rev-parse HEAD)"
           echo "MC2IL commit: $actual"
           test "$actual" = "$expected"
@@ -94,7 +94,7 @@ jobs:
           needles = ("ERROR", "Exception", "Generated CIL bodies:", "Failed", "WARN")
           summary = {
               "target": "Free Fire 1.62.2 / Unity 2018.4.11f1 / IL2CPP metadata 24.1",
-              "mc2il_commit": "e51ad8c618bc2f0a453a6aa9ffdc7571f42fce40",
+              "mc2il_commit": "ecb39228a028326e491c59eeaa45fbee5d40aa3d",
               "process_exit_code": code,
               "csharp_file_count": len(files),
               "source_bytes": sum(p.stat().st_size for p in files),

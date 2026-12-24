@@ -1,6 +1,9 @@
 package gateway
 
 import (
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/hex"
 	"log"
 	"sync"
 	"time"
@@ -134,12 +137,22 @@ func (g *Gateway) handleClientHello(sess *session.Session, payload []byte) {
 
 	log.Printf("Gateway: ClientHello from %s - version: %s, device: %s", sess.ID(), req.ClientVersion, req.DeviceId)
 
-	// Generate session token (in production, use secure random)
-	sessionToken := generateSessionToken()
+	// Issue unpredictable per-connection credentials. This is still an
+	// anonymous guest handshake, not a substitute for account authentication.
+	sessionToken, err := generateSessionToken()
+	if err != nil {
+		g.sendError(sess, protocol.ErrorCode_InternalServerError, "Could not create session credentials", "random_token")
+		return
+	}
+	accountID, err := generateAccountID()
+	if err != nil {
+		g.sendError(sess, protocol.ErrorCode_InternalServerError, "Could not create guest account", "random_account")
+		return
+	}
 
 	// Register session
 	player := sess.Player()
-	player.AccountID = generateAccountID() // In production, validate auth
+	player.AccountID = accountID
 	player.SessionID = sess.ID()
 
 	g.mu.Lock()
@@ -341,12 +354,25 @@ func (g *Gateway) SendToPlayer(accountID uint64, msgID protocol.MessageId, pb in
 	}
 }
 
-func generateSessionToken() string {
-	return "token-" + time.Now().Format("20060102150405.000")
+func generateSessionToken() (string, error) {
+	var token [32]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		return "", fmt.Errorf("generate session token: %w", err)
+	}
+	return hex.EncodeToString(token[:]), nil
 }
 
-func generateAccountID() uint64 {
-	return uint64(time.Now().UnixNano() % 1000000)
+func generateAccountID() (uint64, error) {
+	for {
+		var raw [8]byte
+		if _, err := rand.Read(raw[:]); err != nil {
+			return 0, fmt.Errorf("generate guest account ID: %w", err)
+		}
+		id := binary.BigEndian.Uint64(raw[:])
+		if id != 0 {
+			return id, nil
+		}
+	}
 }
 
 // sessionAdapter adapts *session.Session to the interface expected by matchmaking

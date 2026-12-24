@@ -197,3 +197,30 @@ The post-fix strict backend run completed successfully:
   - `Backend/Server`: `go test ./...`, `go test -race ./...`, `go vet ./...`, `go build ./...`.
 - Both protocol and server test packages passed; gameplay/matchmaking/session race tests passed; no default vet copylocks warnings; final server build completed.
 - This closes the specific Protobuf-by-value/copylocks issue. It validates the Go backend build and unit/race tests only. It does not establish authentication, original Free Fire 1.62.2 wire compatibility, deployment, or live gameplay.
+
+
+## Network message-dispatch output reviewed — 2026-12-24 07:03 UTC
+
+The `message_dispatch` job of Network Transport Recovery completed:
+- Run: [51531624615](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531624615)
+- Job: `Recover message_dispatch` — success.
+- Artifact: [17746176207](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531624615/artifacts/17746176207)
+- Process exit code: 0.
+- CIL generation: 14/14 bodies, 0 empty/unavailable, 0 analysis/codegen failures.
+- Four emitted files, 23,603 total source bytes:
+  - `GCommon/NetworkMessageDispatcher.cs` (12,872)
+  - `GCommon/NetworkMessageHandlerPair.cs` (688)
+  - `GCommon/TCPClientMessageUtil.cs` (6,435)
+  - `GCommon/TCPMsgPacket.cs` (3,608)
+
+Quality audit:
+- Source contains many `nuint`/unsafe pointer constructs and 48 `TypedReference` uses in NetworkMessageDispatcher alone; TCP client utility has 131 `nuint` occurrences; TCPMsgPacket uses `TypedReference` for its header constants and Unserialize return.
+- Logs repeatedly report unsupported IL2CPP type tag `0x1B` (FNPTR), mapped to `System.Object` as a placeholder.
+- Several field initializers remain `Not supported: data()`; generated code contains invalid pointer dereferences, null placeholders, wrong numeric substitutions, and decompilation artifacts.
+- TCPMsgPacket's field names `Cmd`, `Region`, `Length`, `Data` are visible, but its Serialize/Unserialize bodies are not trustworthy enough to define wire framing.
+- TCPClientMessageUtil output shows both Protobuf stream serialization and JSON UTF-8 serialization branches, but the branch discriminator/metadata path is not reconstructed with enough confidence to implement a wire-compatible serializer.
+- These outputs are diagnostic only; they cannot be imported or compiled in Unity 2018.4 as-is.
+
+Remaining Network Transport groups:
+- `tcp_session_transport` and `udp_transport` were still in progress at last check, with no artifacts.
+- Network crypto and decryption jobs also remained in progress.

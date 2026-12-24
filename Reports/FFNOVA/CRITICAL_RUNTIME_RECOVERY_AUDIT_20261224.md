@@ -77,3 +77,41 @@ Run [51529309125](https://github.com/seoryn-nova/ffnovaspace/actions/runs/515293
 
 ---
 This report records verified repository/workflow evidence only. It intentionally does not convert generated-body counts into gameplay-completion percentages.
+
+
+## Additional Clash Squad and backend findings — 2026-12-24 06:56 UTC
+
+### Dedicated Clash Squad recovery job
+
+A separate focused workflow is now running:
+- Run: [51530826389](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51530826389)
+- Workflow: `.github/workflows/ffnova-clash-squad-logic-recovery.yml`
+- Selected methods:
+  - `COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig`
+  - `COW.RoomCreateRuleDataManager::GetFirstMapConfig`
+  - `COW.RoomCreateRuleDataManager::GetCSShopWeaponList`
+  - `COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName`
+  - `COW.TDMLikeShopConfigDataManager::GetShopConfigRes`
+  - `COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID`
+  - `COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID`
+- MC2IL revision is pinned to `e3a836b6664c80fd050de7f7470db410acdc523b`.
+- At the latest check, APK/MC2IL checkout and revision verification had succeeded; MC2IL build was still in progress. No C# artifact had been finalized.
+- The job is not counted as recovered until it finishes and the resulting methods are inspected.
+
+### Backend compatibility review
+
+Repository inspection confirms that the existing Go service is a custom FFNOVA protocol scaffold, not a demonstrated implementation of the original Free Fire wire protocol:
+- `gateway.handleClientHello` creates a session token from the current timestamp and generates a synthetic account ID. Its own code comment says real authentication validation is a production TODO.
+- The server uses a custom four-byte length-prefixed protobuf envelope on TCP; its WebSocket endpoint is explicitly described as diagnostic.
+- Existing protocol serialization tests validate FFNOVA's own protobuf round trips; they do not compare packets against a real 1.62.2 client.
+- The backend CI workflow `.github/workflows/ffnova-backend-ci.yml` already exists and covers Go module tests, vet, and build. A duplicate backend-validation workflow was briefly created and then removed to avoid redundant CI.
+
+Consequences:
+- Do not label this backend as authenticated or original-client compatible.
+- A synthetic test-client handshake may be useful for internal smoke tests, but cannot establish a playable original-client connection.
+- Recover original client handshake/authentication, framing, crypto, and server state transitions before making a compatibility claim.
+
+### Current branch bookkeeping
+
+- The handover file `DEADLINE.txt` has been updated with this recovery snapshot.
+- The duplicate CI workflow was removed; keep the existing `ffnova-backend-ci.yml`.

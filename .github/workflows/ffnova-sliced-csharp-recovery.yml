@@ -50,16 +50,18 @@ jobs:
           set -uo pipefail
           mkdir -p recovery-sliced-out
           targets=(
-            "GCommon.ResDecryption"
             "GCommon.ConfigDataManager"
-            "GCommon.CsvDataIndexedReading"
-            "COW.GameVarDef"
             "COW.ActiveSkillData"
-            "COW.WeaponData"
-            "COW.PetConfigDataManager"
+            "COW.AvatarSkillData"
+            "COW.AvatarSkillDataManager"
+            "COW.CollectionDataManager"
+            "COW.GamePlay.Player"
+            "COW.GamePlay.PlayerNetwork"
             "COW.MapConfigData"
+            "COW.RoomCreateRuleDataManager"
             "COW.GameConfig"
-            "proto.WeaponTableDesc"
+            "COW.CSSharedAvatarDataManager"
+            "COW.CSSharedItemDataManager"
           )
           for type_name in "${targets[@]}"; do
             safe_name="${type_name//./_}"

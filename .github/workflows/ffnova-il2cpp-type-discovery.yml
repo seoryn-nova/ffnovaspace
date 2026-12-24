@@ -73,7 +73,10 @@ jobs:
           run_query "Skill" --find-method Skill
           run_query "Config" --find-method Config
           run_query "Csv" --find-method Csv
-          run_query "ResDecryption" --find-method ResDecryption
+          run_query "Decrypt" --find-method Decrypt
+          run_query "Encrypt" --find-method Encrypt
+          run_query "CsvDecryption" --find-method CsvDecryption
+          run_query "LoadCSV" --find-method LoadCSV
           set -e
 
       - name: Upload selector discovery report

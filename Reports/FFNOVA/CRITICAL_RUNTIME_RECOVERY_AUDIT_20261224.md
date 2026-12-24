@@ -224,3 +224,16 @@ Quality audit:
 Remaining Network Transport groups:
 - `tcp_session_transport` and `udp_transport` were still in progress at last check, with no artifacts.
 - Network crypto and decryption jobs also remained in progress.
+
+
+### Concrete compile blockers in message_dispatch output
+
+A token-level audit over the four recovered files found:
+- 263 occurrences of `nuint` (not supported by the Unity 2018 C# 7.3 compiler).
+- 56 occurrences of `TypedReference`.
+- 13 `unsafe` declarations.
+- 5 unsupported `data()` placeholders.
+- 33 suspicious literal `0f` occurrences in the low-level dispatcher body.
+- Two `NetworkMessageHandler<void>` uses; `void` cannot be used as a generic type argument in C#.
+
+Thus the 14/14 CIL success is not a C# compilation result. The output is visibly not compilable as Unity 2018 C# 7.3 and must remain a diagnostic artifact.

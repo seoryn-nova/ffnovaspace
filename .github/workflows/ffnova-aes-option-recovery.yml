@@ -89,7 +89,7 @@ jobs:
         timeout-minutes: 25
         shell: bash
         env:
-          SELECTOR: \${{ steps.selector.outputs.selector }}
+          SELECTOR: ${{ steps.selector.outputs.selector }}
         run: |
           set -uo pipefail
           echo "Using metadata-discovered selector: $SELECTOR"

@@ -248,3 +248,13 @@ The enum value is not an arbitrary unknown tag:
 - This loses the native function-pointer signature and can corrupt delegate / calli-related method signatures.
 
 No unsafe guessed parser was added. The actual 1.62.2 encoding and how the FNPTR payload is represented in the ARMv7 runtime metadata still need to be established before implementing a faithful reader. A blanket IntPtr or Object fallback may keep analysis alive but cannot be described as a recovered function signature.
+
+
+### FNPTR datapoint sanity check
+
+A fresh count over the complete message-dispatch recovery log found:
+- 143 warnings for `IL2CPP_TYPE_FNPTR (0x1B)`.
+- All 143 report the exact same raw datapoint: `0x1F1F1F0C`.
+- This value is outside the previously verified ARMv7 executable/text mapping ranges and does not resemble a valid mapped pointer in the input image.
+- Therefore the current evidence does NOT establish that `Il2CppType.Data.Dummy` for these entries is a directly dereferenceable pointer to a method signature. It may be a sentinel, protected/encoded representation, or an artifact of how the type records are loaded.
+- Do not dereference `0x1F1F1F0C` or implement a method-signature parser based on that value. A raw type-table diagnostic and cross-check against native image mappings is required first.

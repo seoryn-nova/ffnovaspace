@@ -913,3 +913,41 @@ Current running method groups:
 
 The short-run artifacts are useful evidence, but every completed C# body must
 pass type/operand/field-layout review before it is used in Unity.
+
+
+LATEST FNPTR + AES RECOVERY CHECKPOINT — 2026-12-24 07:27 UTC
+
+Validated FNPTR native-pointer improvement:
+- MC2IL-NOVA PR #29 remains OPEN: https://github.com/seoryn-nova/MC2IL-NOVA/pull/29
+- Branch ffnova-fnptr-nativeint, commit c5e4c845333fb933f6ced08ea93b96a9354111e4.
+- MC2IL build/tests passed in run 51532602090.
+- FFNOVA run 51533347789 completed success; artifact 17746836400; 6/6 CIL bodies, no analysis/codegen failures.
+- The branch maps IL2CPP FNPTR to System.IntPtr instead of System.Object, preserving native-pointer stack category without claiming signature recovery.
+- Dispatcher output improved but remains invalid for Unity/protocol use: TypedReference 48->29, 0f placeholders 33->24, null-pointer placeholders 14->7.
+- PR #29 not merged into pinned baseline. No integration permission assumed.
+
+Additional FNPTR table diagnostic:
+- The raw datapoint 0x1F1F1F0C XOR 0x1F1F1F1F = 0x13, a plausible type table index.
+- Diagnostic-only MC2IL branch: ffnova-fnptr-type-index-probe, commit 143a7079494e5a55e81e53e3e9e6cf8f501b38e4.
+- Consumer run 51535263683 reached the instrumented MC2IL build step; the bounded table lookup had not run as of 07:27 UTC.
+- This diagnostic keeps Object fallback unchanged and reads only AllTypes[index] after a table-bounds check.
+
+AES evidence:
+- AES DecryptText artifact 17745638919: parses encoded hex string in two-character pairs into bytes then calls AES.Decrypt(byte[], AESOption), which returns string.
+- AESOption is nested under GCommon.AES and has private static Password and Salt fields.
+- This is only the hex text wrapper; it does not show AES mode/KDF/IV/padding or binary config-table decryption.
+- Previous AESOption attempt run 51533806650 failed because it used dotted nested type selector GCommon.AES.AESOption::.ctor.
+- Workflow now uses correct nested selector GCommon.AES/AESOption::.ctor. Retry run 51535642406 was queued.
+- AES initialization run 51533582324 is still active (TCPSession.CreateAes, TCPSession constructors, HttpManager init).
+- Config slices run 51532935566: aes_decrypt, resource_decryption, resource_create_decryptor still active; aes_decrypt_text completed (artifact 17745638919).
+- Keep AES text wrapper separate from ResDecryption binary resource-table path.
+
+CS focused matrix:
+- cs_first_map artifact 17746693668 rejected (invalid TypedReference/0f/null pointer output).
+- cs_shop_weapon_list artifact 17746837587 rejected (invalid TypedReference key/parameter, get_Item(0f), null pointer output).
+- cs_room_defaults and cs_battle_flag_lookup were still in progress at last check.
+
+Internal backend test:
+- Eight-client TCP Clash Squad test exists in Backend/Server/clash_squad_tcp_integration_test.go (commit a0862f57fcf5f1542a48e6f7b28c19651f94764c).
+- Backend CI run 51534209017 was active but no final test result yet. Test bypasses auth and validates FFNOVA custom protocol only; not original-client compatibility.
+- Detailed audit updated in Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 5dcd805d96782ce1821c3bbfb8e5cbc240ca7c3e.

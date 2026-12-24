@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="17fc7a00cc7749c370e7dec1fd0e2273a3e9ee36"
+          expected="080507c3192da65b9559c77c95bb5fa312513d79"
           actual="$(git -C mc2il rev-parse HEAD)"
           echo "MC2IL branch: ffnova-24.1-armv7-index-xor"
           echo "MC2IL commit: $actual"

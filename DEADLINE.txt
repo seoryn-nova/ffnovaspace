@@ -632,3 +632,12 @@ Other runs last checked:
 Do not treat active steps as completed. The immediate objective remains to
 obtain exact AES/ResDecryption, weapon, Clash Squad and combat method bodies,
 then reconstruct clean C# with a verified type/operand audit before Unity use.
+
+
+FNPTR DATAPOINT SANITY CHECK — 2026-12-24 07:09 UTC
+
+- Full message-dispatch run.log contains 143 warnings for IL2CPP_TYPE_FNPTR (0x1B).
+- All 143 use the exact same raw datapoint: 0x1F1F1F0C.
+- This value is outside the previously verified ARMv7 executable/text ranges and is not established as a valid pointer.
+- Do not dereference it or implement a function-signature parser assuming it is a pointer. It may be a sentinel, obfuscated value, or loader artifact; a raw type-table/mapping cross-check is needed.
+- Detailed audit updated at commit 05e5f238ad81e767fa02a757c26911a8b7030a95.

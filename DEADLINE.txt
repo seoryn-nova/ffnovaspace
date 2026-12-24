@@ -294,3 +294,49 @@ Next:
      a tested config-table decoder; validate on ActiveSkill, WeaponTable,
      BuffData and GameVar.
   5. Continue to combat/skills methods; integrate only after body audit.
+
+
+LATEST VERIFIED FOLLOW-UP — 2026-12-24 06:54 UTC / AFRICA-ALGIERS
+
+Repository:
+- Current verified commit before this checkpoint: 0c412a8e7d1c21624eff38a1c821656ba76d8ee4.
+- Commit message: Add critical runtime recovery audit for 1.62.2.
+- Added report: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md.
+- Repository integrity on commit d74461a6d1f38b7feda55d25edde96e3d16d48fa passed (run 51529827389).
+
+Completed current output groups:
+- room_maps: run 51529224803; artifact 17745053191; process exit 0; 10/10 CIL bodies; 4 C# files, 70,422 bytes.
+- csv_loader: run 51529827410; artifact 17744353329; process exit 0; 9/9 CIL bodies; one C# file, 35,268 bytes.
+- skills_runtime: run 51529827410; artifact 17744084625; process exit 0; 5/5 CIL bodies; one C# file, 7,221 bytes.
+- The above counts are CIL generation metrics, NOT evidence of semantically correct or compile-ready C#.
+- Manual review found low-level unsafe/pointer output, nuint/TypedReference/unknown type usage, malformed-looking skill parameters, unsupported data fields and NotSupportedException stubs. Keep these artifacts as analysis-only; do not merge directly into Assets/Scripts.
+
+Config audit:
+- Run 51529309125 passed.
+- config.zip has 1,511 files; 693 .bytes; 691 recognized 8-byte envelopes; 2 distinct unwrapped ScenePrefabTextureInfo binary files.
+- Payloads have been extracted, but remain encrypted. No working decrypt result or parsed CSV data is verified.
+
+Fast recovery run:
+- Run 51529827410, commit d74461a6d1f38b7feda55d25edde96e3d16d48fa.
+- MC2IL e3a836b6664c80fd050de7f7470db410acdc523b built successfully in the four jobs.
+- csv_loader and skills_runtime completed success and uploaded artifacts.
+- config_decrypt and weapon_runtime were still in progress at the latest inspection; no final artifacts yet. Poll before marking complete.
+
+Repo-wide blockers:
+- Assets/Scripts/ is not tracked; only Assets/Scripts.meta exists.
+- Assembly-CSharp.csproj references 9,032 missing Assets/Scripts sources (backup references 9,209); FFNOVA.sln declares zero projects.
+- No standalone full OBB payload is present in the repository snapshot.
+- Go backend has session/gateway/lobby/matchmaking scaffolding and custom protobuf messages; no evidence that this protocol is wire-compatible with the original Free Fire client.
+- No full Unity compile, Android build, scene/prefab GUID binding verification, or two-client online Clash Squad test has passed.
+
+Immediate action:
+1. Poll run 51529827410; inspect config_decrypt and weapon_runtime outputs once finalized.
+2. Use the recovered methods only to reconstruct clean 1.62.2-compatible implementations with correct types/operands.
+3. Recover exact config decryption and CS tables; do not infer cipher/key from entropy alone.
+4. Recover actual client handshake/auth/framing before claiming original-client backend compatibility.
+5. Build and test a minimal online Clash Squad slice; Unity compile and actual device/network test remain mandatory.
+
+Evidence package created in this work session:
+- /mnt/data/FFNOVA_RECOVERY_EVIDENCE_2026-12-24.zip
+- SHA-256: 7c37f8220163b854c024571c0daaca4d2f96d27dc7887e3671d6a62196a62056
+- 1,430 files; includes completed scoped C# artifacts, logs, config audit, and extracted encrypted payloads.

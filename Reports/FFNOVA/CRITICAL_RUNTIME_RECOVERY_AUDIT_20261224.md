@@ -1,0 +1,79 @@
+# FFNOVA Critical Runtime Recovery Audit — 2026-12-24
+
+## Scope
+Target: Free Fire 1.62.2, Unity 2018.4.11f1, ARMv7 / IL2CPP metadata 24.1.
+Repository: `seoryn-nova/ffnovaspace`, branch `main`.
+Recovery workflow head: `d74461a6d1f38b7feda55d25edde96e3d16d48fa`.
+Pinned MC2IL revision used by these runs: `e3a836b6664c80fd050de7f7470db410acdc523b`.
+
+## Verified completed method groups
+
+| Group | Workflow / job | Process exit | Generated CIL bodies | C# files | Source bytes | Artifact |
+|---|---|---:|---:|---:|---:|---|
+| Room / map rules | [51529224803](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529224803) | 0 | 10 / 10 | 4 | 70,422 | [17745053191](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529224803/artifacts/17745053191) |
+| CSV loader | [51529827410](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529827410) | 0 | 9 / 9 | 1 | 35,268 | [17744353329](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529827410/artifacts/17744353329) |
+| Skills runtime | [51529827410](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529827410) | 0 | 5 / 5 | 1 | 7,221 | [17744084625](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529827410/artifacts/17744084625) |
+
+The room/map output files are:
+- `COW/CSSharedItemDataManager.cs`
+- `COW/GameConfig.cs`
+- `COW/MapConfigData.cs`
+- `COW/RoomCreateRuleDataManager.cs`
+
+The CSV output is `GCommon/ConfigDataManager.cs`.
+The skills output is `COW/GamePlay/ActSkillManager.cs`.
+
+The room/map, CSV, and skills logs report zero empty/unavailable targeted bodies and zero analysis/codegen failures. This is a CIL-generation result only; it does not establish semantic correctness or compile readiness.
+
+## Current fast recovery run
+
+[FFNOVA Fast Critical Logic Recovery — run 51529827410](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529827410)
+
+At the latest status inspection:
+- `csv_loader`: completed successfully.
+- `skills_runtime`: completed successfully.
+- `config_decrypt`: still in progress after MC2IL build succeeded.
+- `weapon_runtime`: still in progress after MC2IL build succeeded.
+
+The latter two groups had no finalized artifacts at that inspection. Do not mark either recovered until its job exits successfully and an artifact is available.
+
+## C# output quality gate — NOT READY FOR UNITY
+
+The emitted files are diagnostic recovery material, not replacement Unity scripts. Inspection found:
+- Multiple `NotSupportedException("Method body excluded by --recover-only.")` placeholders for methods outside the selected selector list.
+- Pointer-level and unsafe code, `nuint` and `TypedReference` signatures, unresolved generic/type information, and fields represented as unsupported `data()`.
+- A malformed-looking recovered skills signature containing a bracketed/invalid parameter identifier.
+- Some selected map/config method bodies reduce to default/constant values or contain invalid object/float placeholders.
+
+Therefore:
+1. Do not copy these artifacts directly into `Assets/Scripts`.
+2. Do not claim the recovered gameplay systems compile or run.
+3. Use the output as evidence for a second type-flow/operand recovery pass, then write clean Unity 2018-compatible C# and test against the original methods.
+
+## Config archive evidence
+
+Run [51529309125](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529309125) completed successfully.
+- `Assets/Resources/config.zip`: 8,630,146 bytes; SHA-256 `45f8655d2e2147a0a6424eac0e51ecd8fbbc729adbb8728628e8e8664957a5f0`.
+- 1,511 files / 74 directories.
+- 693 `.bytes` entries; 691 match the known 8-byte length/padding envelope; two use a different unwrapped binary structure.
+- The payload extraction is structural only. The inner table payloads remain encrypted. No decryption key, working decryptor, or parsed CSV rows are claimed.
+- Useful tables are present, including `WeaponTable.bytes`, `CSRank.bytes`, `CSRankingAward.bytes`, `RoomCreate_CSEco.bytes`, `RoomCreate_CSShop.bytes`, and `MapConfig.bytes`.
+
+## Release blockers still confirmed
+
+- Repository README confirms there is no tracked `Assets/Scripts/` source directory; only `Assets/Scripts.meta` exists.
+- The generated `Assembly-CSharp.csproj` references 9,032 unavailable source paths (backup: 9,209); `FFNOVA.sln` declares zero projects.
+- No separate standalone OBB archive or complete external OBB payload is present in the repository snapshot.
+- The Go backend has lobby/matchmaking/session/protobuf scaffolding, but the repository does not establish wire compatibility with the original Free Fire client protocol.
+- No Unity compile, Android APK build, scene/prefab binding validation, or two-client online Clash Squad test has passed.
+
+## Immediate critical order
+
+1. Finish and inspect `config_decrypt` and `weapon_runtime` from run 51529827410.
+2. Recover the client network handshake, authentication, packet framing, and authoritative Clash Squad state flow from exact 1.62.2 methods before claiming backend compatibility.
+3. Recover and decrypt the exact CS room/map/economy/weapon tables; preserve the raw encrypted files and hashes.
+4. Reconstruct clean C# source, add Unity `.meta` GUIDs, compile against Unity 2018.4.11f1, then bind only verified components.
+5. Run a client/server smoke test; distinguish a working FFNOVA-native protocol from genuine compatibility with the original client.
+
+---
+This report records verified repository/workflow evidence only. It intentionally does not convert generated-body counts into gameplay-completion percentages.

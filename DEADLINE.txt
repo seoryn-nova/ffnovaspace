@@ -668,3 +668,12 @@ VERIFIED ROOM-RULE ACCESSORS — 2026-12-24 07:13 UTC
 - Candidate report commit: 62ced40c0c6e65477f88c5ffccb29295e9b99b9b.
 - Main audit update: db1b28bc8fca443e930c254ce0df3106a058084c.
 - These three getters are verified source-level candidates only. They are not integrated/compiled in Unity. GetFirstMapConfig, GetCSShopWeaponList, MakeConfigID, GetModeIDFromConfigID, GetMapConfigIDListByRoomType and FindBattleFlagConfigDataByID remain unrecovered or rejected due malformed output.
+
+
+LOCAL CONFIG LOADER CANDIDATE — 2026-12-24 07:14 UTC
+
+- Recovered GameConfig.ReadUrlFromLocalConfig control flow reads Application.persistentDataPath/localConfig.json, checks existence, reads text, invokes JsonUtility.FromJson<LocalConfig>, logs the content, and returns null when missing.
+- LocalConfig carries ServerAddr, CDNAddr, VerAddr, MajorServerAddr, LogServerAddr, NetworkLogServerAddr, AppStoreAddr, ClientIP and _Country fields.
+- MC2IL drops the successful FromJson return and emits a default LocalConfig value. The likely clean candidate returns JsonUtility.FromJson<LocalConfig>(json), but this remains unverified until original CIL stack/return flow is inspected.
+- Candidate documented separately at Reports/FFNOVA/LOCAL_CONFIG_LOADER_RECONSTRUCTION_CANDIDATE_20261224.md, commit 49e01ee390fb6a502ace870341f4d8ee1e41f4ed.
+- Main audit updated at commit 2e6d7d9997469351f35b159b1aac9c59b4a39fa6.

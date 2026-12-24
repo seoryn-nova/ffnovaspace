@@ -169,3 +169,19 @@ Current active recovery work therefore includes:
 - transport/message/UDP classes (run 51531624615).
 
 No new group is complete merely because its workflow step is active. Final job status, artifact presence, file contents, method warnings and placeholder audit remain required.
+
+
+## Backend gameplay-domain correction — 2026-12-24 07:01 UTC
+
+A source correction was merged through [PR #1](https://github.com/seoryn-nova/ffnovaspace/pull/1):
+- Merge commit: `6fb53f07eab14d2838a66a616d4c9a5208947a79`.
+- Replaces generated Protobuf `Vector3` and `Quaternion` values held/copied inside gameplay state with small gameplay-owned structs; converts Protobuf values at handler boundaries.
+- This directly addresses the prior `copylocks` vet findings caused by `protoimpl.MessageState` being copied by value.
+- PR validation run [51531542623](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531542623) completed SUCCESS, covering protocol/server tests, vet as configured in the then-current workflow, and builds.
+- A post-merge run was superseded/cancelled when backend CI was tightened; do not count that cancelled run as a failure.
+
+Backend CI was strengthened in commit `afe92c7fdb62bee181c9b667565834adcbd7a7c1`:
+- `.github/workflows/ffnova-backend-ci.yml` now runs default `go vet ./...` (including copylocks) and `go test -race ./...` in addition to tests/build.
+- Strict post-fix run [51531846607](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531846607) is active; at last check it was still in Go setup and had not yet started protocol/server tests.
+
+The source-level fix is merged, but strict post-merge vet, race tests, and final build remain pending. It improves the FFNOVA backend code quality; it does not establish original Free Fire client protocol compatibility or real authentication.

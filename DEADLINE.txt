@@ -677,3 +677,64 @@ LOCAL CONFIG LOADER CANDIDATE — 2026-12-24 07:14 UTC
 - MC2IL drops the successful FromJson return and emits a default LocalConfig value. The likely clean candidate returns JsonUtility.FromJson<LocalConfig>(json), but this remains unverified until original CIL stack/return flow is inspected.
 - Candidate documented separately at Reports/FFNOVA/LOCAL_CONFIG_LOADER_RECONSTRUCTION_CANDIDATE_20261224.md, commit 49e01ee390fb6a502ace870341f4d8ee1e41f4ed.
 - Main audit updated at commit 2e6d7d9997469351f35b159b1aac9c59b4a39fa6.
+
+
+LATEST CHECKPOINT — 2026-12-24 07:18 UTC
+
+TCP/HTTP session crypto slice completed:
+  Workflow run 51532862753, job tcp_http_session_crypto — SUCCESS.
+  Artifact ID 17745829957, name ffnova-network-crypto-tcp_http_session_crypto-1-62-2.
+  Source files: TCPSession.cs and HttpManager.cs.
+  Generated CIL: 4/4, empty/unavailable 0, analysis/codegen failures 0.
+  Observed call chain in both Encrypt/Decrypt:
+    AesManaged.CreateEncryptor()/CreateDecryptor()
+    -> CryptoStream(MemoryStream, transform, Write-like enum)
+    -> CryptoStream.Write(data, 0, data.Length)
+    -> MemoryStream.ToArray().
+  The C# includes many stack/type mismatches and null/pointer placeholders.
+  This confirms call flow, not key/IV/mode/padding or production-ready logic.
+  TCPSession.CreateAes was not selected in this run.
+
+AES text wrapper completed:
+  Workflow run 51532935566, job aes_decrypt_text — SUCCESS.
+  Artifact 17745638919, ffnova-config-decryption-aes_decrypt_text-1-62-2.
+  Generated CIL 1/1; process exit 0; no analysis/codegen failures.
+  AES.DecryptText parses the input as hex byte pairs using
+  byte.Parse(..., NumberStyles.HexNumber), then calls AES.Decrypt(byte[], option).
+  This is a text wrapper, not proven to be the binary config .bytes path.
+  Audit: Reports/FFNOVA/AES_TEXT_WRAPPER_RECOVERY_AUDIT_20261224.md
+  Commit: e2fb2cab7e132e21b6f6af5c3d97f4cbfb618dac.
+
+Initialization/credential recovery:
+  - AES Configuration Initialization workflow commit:
+    bb6d9c08779211a5a017450740821db38ac2a22d
+    Run 51533582324 (queued at last check):
+    TCPSession.CreateAes, TCPSession constructor, HttpManager.Init,
+    HttpManager constructors/static constructor.
+  - AES Option workflow commit:
+    fbc5739b16f1df9039cbb5b2bf3b06aaa1edcb91
+    Run queued after latest push; targets GCommon.AES.AESOption::.ctor
+    to inspect Password and Salt initialization.
+  - Clash Squad Essential Methods run 51533415726:
+    isolated jobs for CS defaults, first map, CS shop weapon list and battle flag.
+    First job building MC2IL; other jobs queued.
+  - Network Dispatch FNPTR validation run 51533347789:
+    MC2IL build passed; packet/dispatcher recovery in progress.
+    It uses MC2IL FNPTR branch c5e4c845333fb933f6ced08ea93b96a9354111e4,
+    which passed full MC2IL build and tests (run 51532602090).
+
+Config decryption slices run 51532935566:
+  aes_decrypt_text complete. aes_decrypt, ResDecryption, CreateDecryptor
+  were still running at last check.
+
+Network crypto slices run 51532862753:
+  tcp_http_session_crypto complete. aes_network_encrypt and tea_packet_crypto
+  were still running at last check.
+
+Keep the following paths distinct:
+  - AES.DecryptText: text hex wrapper.
+  - AES.Decrypt(byte[]): separate byte-array AES method.
+  - ResDecryption/CreateDecryptor: confirmed CSV/binary config loader path.
+  - TCPSession/HttpManager AesManaged: network/session path.
+Do not reuse one path's guessed cipher for another without callsite proof and
+validation against original files or messages.

@@ -56,42 +56,35 @@ jobs:
           lfs: true
           filter: blob:none
           sparse-checkout: |
-            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_csharp.py
             Tools/RecoveryAudit/audit_recovered_method.py
           sparse-checkout-cone-mode: false
 
-      - name: Verify real APK and exact 1.62.2 ARMv7 inputs
+      - name: Verify exact Free Fire 1.62.2 ARMv7 inputs
         shell: bash
         run: |
           set -euo pipefail
-          apk="free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk"
-          test -s "$apk"
-          if head -c 128 "$apk" | grep -q "version https://git-lfs"; then
-            echo "APK is still an LFS pointer; refusing to run recovery."
+          root="free-fire-battlegrounds-1-62-2/com.dts.freefireth"
+          so="$root/lib/armeabi-v7a/libil2cpp.so"
+          meta="$root/assets/bin/Data/Managed/Metadata/global-metadata.dat"
+          test -s "$so"
+          test -s "$meta"
+          if head -c 128 "$so" | grep -q "version https://git-lfs"; then
+            echo "libil2cpp.so is an LFS pointer, not the binary object."
             exit 1
           fi
-          unzip -tq "$apk" >/dev/null
-          so_list="$RUNNER_TEMP/ffnova-so-entry.txt"
-          meta_list="$RUNNER_TEMP/ffnova-meta-entry.txt"
-          unzip -Z1 "$apk" | grep -E "lib/armeabi-v7a/libil2cpp.so$" > "$so_list"
-          unzip -Z1 "$apk" | grep -E "global-metadata.dat$" > "$meta_list"
-          test "$(wc -l < "$so_list" | tr -d " ")" -eq 1
-          test "$(wc -l < "$meta_list" | tr -d " ")" -eq 1
-          mkdir -p "$RUNNER_TEMP/ffnova-input"
-          so="$RUNNER_TEMP/ffnova-input/libil2cpp.so"
-          meta="$RUNNER_TEMP/ffnova-input/global-metadata.dat"
-          so_entry="$(cat "$so_list")"
-          meta_entry="$(cat "$meta_list")"
-          unzip -p "$apk" "$so_entry" > "$so"
-          unzip -p "$apk" "$meta_entry" > "$meta"
-          echo "APK size: $(stat -c "%s" "$apk") bytes"
-          echo "libil2cpp.so entry: $so_entry"
-          echo "global-metadata.dat entry: $meta_entry"
+          if head -c 128 "$meta" | grep -q "version https://git-lfs"; then
+            echo "global-metadata.dat is an LFS pointer, not the binary object."
+            exit 1
+          fi
+          echo "Expected libil2cpp.so SHA256: A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2"
+          echo "Expected global-metadata.dat SHA256: 072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69"
           echo "A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2  $so" | sha256sum -c -
           echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
           file "$so" "$meta"
-          ls -lh "$apk" "$so" "$meta"
+          ls -lh "$so" "$meta"
       - name: Checkout current ARMv7 stack-argument fix
         uses: actions/checkout@v4
         with:
@@ -130,7 +123,9 @@ jobs:
           dotnet run --no-build --configuration Release \
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
-            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --force-binary-path free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so \
+            --force-metadata-path free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
             --output-as dll_il_recovery \
             --recover-only "$RECOVERY_SELECTOR" \
             --output-to "$output_dir" >"$output_dir/run.log" 2>&1

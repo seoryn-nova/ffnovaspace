@@ -49,6 +49,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          echo "Using nested-type selector GCommon.AES/AESOption::.ctor"
           mkdir -p aes-option
           set +e
           dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "GCommon.AES/AESOption::.ctor"             --output-to aes-option >aes-option/run.log 2>&1

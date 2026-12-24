@@ -576,3 +576,59 @@ FNPTR ROOT CAUSE IDENTIFIED — 2026-12-24 07:06 UTC
 - This loses function-pointer/delegate signature information in message-dispatch output. No speculative parser or IntPtr substitution was added.
 - Next step is to establish the exact 1.62.2 metadata/runtime representation of the FNPTR payload, then implement a bounded parser with tests. Until then, network serializer/delegate outputs remain diagnostic only.
 - Detailed audit updated at commit bf24c62b4eae0ff8618f295c6e027d714e782c38.
+
+
+LATEST CHECKPOINT — 2026-12-24 07:08 UTC
+
+Strict backend CI is now fully successful:
+  Run: 51531846607.
+  All steps completed successfully, including protocol/server tests, default
+  go vet (copylocks included), go test -race, and module builds.
+  This validates current Go source against its own tests, not original-client
+  protocol compatibility or live authentication.
+
+Network message-dispatch recovery completed:
+  Run: 51531624615, job message_dispatch — success.
+  Artifact: ffnova-network-message_dispatch-1-62-2, ID 17746176207.
+  Generated CIL: 14/14, empty/unavailable 0, analysis/codegen failures 0.
+  Four C# files generated, but manual audit found serious type degradation:
+    NetworkMessageDispatcher uses TypedReference dictionary keys and contains
+    null-pointer placeholders, 0f values and Obj/Ref/I4/F4 mismatches.
+    TCPMsgPacket constants are TypedReference defaults; Serialize/Unserialize
+    have object/int/value-type mismatches and bogus null receivers.
+    TCPClientMessageUtil has partial JSON/UTF8 flow but unresolved values.
+  This is not usable network source. Audit:
+    Reports/FFNOVA/NETWORK_DISPATCH_RECOVERY_AUDIT_20261224.md
+    Commit 80f09cabd28642b79f7efc56fbb478dade7ed8f2.
+
+New MC2IL type-classification experiment:
+  Branch: ffnova-fnptr-nativeint
+  Commit: c5e4c845333fb933f6ced08ea93b96a9354111e4
+  Change: IL2CPP_TYPE_FNPTR explicitly maps to System.IntPtr with a warning
+  that the actual function-pointer signature is not reconstructed. This
+  preserves native-pointer evaluation-stack category instead of System.Object.
+  CI run 51532602090 built the full solution successfully; tests were running
+  at last check. Do not use this patch for recovery until tests pass and a
+  targeted artifact proves improved type quality.
+
+New recovery workflow slices:
+  - Network crypto sliced workflow commit 7f730e70c0c7a9c3b04deb2638dc5ad57b53be77
+    Run 51532862753; TEA, TCP/HTTP session crypto, AES encrypt slices.
+  - Config decryption one-method workflow commit cb9e3a5fc86950c2c05bb4452b8acec9faf76f8d
+    Run 51532935566; AES.Decrypt, AES.DecryptText, ResDecryption.CreateDecryptor,
+    and ResDecryption.Decryption each run independently.
+  Both were queued/in progress at last check and use baseline MC2IL e3a836b.
+
+Other runs last checked:
+  - Fast critical 51529827410: CSV loader and skills done; config_decrypt and
+    weapon_runtime still running.
+  - Clash Squad 51530826389: recovery still running.
+  - Combat damage 51531059963: recovery still running.
+  - Decryption pair 51531213746: both recovery jobs still running.
+  - Network crypto 51531286747: recovery still running.
+  - Network transport 51531624615: message_dispatch done; UDP and TCP/session
+    transport still running.
+
+Do not treat active steps as completed. The immediate objective remains to
+obtain exact AES/ResDecryption, weapon, Clash Squad and combat method bodies,
+then reconstruct clean C# with a verified type/operand audit before Unity use.

@@ -1,0 +1,82 @@
+name: FFNOVA FNPTR Bounded Type-Index Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-fnptr-diagnostic-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-fnptr-probe-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Probe FNPTR datapoint against bounded type table
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact APK input
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout instrumented MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 143a7079494e5a55e81e53e3e9e6cf8f501b38e4
+          path: mc2il
+
+      - name: Verify MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C mc2il rev-parse HEAD)" = "143a7079494e5a55e81e53e3e9e6cf8f501b38e4"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build instrumented MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Run bounded FNPTR type-table probe
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p fnptr-probe
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "GCommon.NetworkMessageDispatcher" \
+            --output-to fnptr-probe >fnptr-probe/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > fnptr-probe/exit-code.txt
+          grep -E "FNPTR bounded-index probe|Unsupported IL2CPP type tag 0x1B|Generated CIL bodies:|analysis/codegen failures:|ERROR" fnptr-probe/run.log | sort | uniq -c | tail -n 100 || true
+          echo "Probe process exit=$code"
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+
+      - name: Upload probe log and scoped output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-fnptr-bounded-type-index-probe
+          path: fnptr-probe/**
+          if-no-files-found: warn
+          retention-days: 14

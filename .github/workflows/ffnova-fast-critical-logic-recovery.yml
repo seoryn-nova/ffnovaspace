@@ -1,0 +1,133 @@
+name: FFNOVA Fast Critical Logic Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-fast-critical-logic-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-fast-critical-logic-recovery-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - name: config_decrypt
+            selectors: "GCommon.AES::Decrypt,GCommon.AES::DecryptText,GCommon.ResDecryption::CreateDecryptor,GCommon.ResDecryption::Decryption"
+          - name: csv_loader
+            selectors: "GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache"
+          - name: skills_runtime
+            selectors: "COW.GamePlay.ActSkillManager::CheckSkillCanCast,COW.GamePlay.ActSkillManager::TryToCastSkillByIndex,COW.GamePlay.ActSkillManager::InitSkill,COW.GamePlay.ActSkillManager::FinishSkill,COW.GamePlay.ActSkillManager::UpdateSkill"
+          - name: weapon_runtime
+            selectors: "COW.GamePlay.Player::GetActiveWeapon,COW.GamePlay.Player::GetWeaponOnHand,COW.GamePlay.Player::ReloadWeapon,COW.GamePlay.Player::SwapWeapon,COW.GamePlay.Player::CanCombineWeapon"
+
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout CI-tested MC2IL resolver fix
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: e3a836b6664c80fd050de7f7470db410acdc523b
+          path: mc2il
+
+      - name: Verify exact MC2IL source
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="e3a836b6664c80fd050de7f7470db410acdc523b"
+          echo "MC2IL source: $actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover this small critical method group
+        timeout-minutes: 35
+        shell: bash
+        env:
+          RECOVERY_SELECTORS: ${{ matrix.selectors }}
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          set -uo pipefail
+          output_dir="recovery-fast/$RECOVERY_GROUP"
+          mkdir -p "$output_dir"
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "$RECOVERY_SELECTORS" \
+            --output-to "$output_dir" >"$output_dir/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$output_dir/exit-code.txt"
+          find "$output_dir" -type f -name '*.cs' | sort > "$output_dir/csharp-files.txt"
+          count="$(wc -l < "$output_dir/csharp-files.txt" | tr -d ' ')"
+          echo "Group=$RECOVERY_GROUP Exit=$code CSharpFiles=$count"
+          grep -E "Generated CIL bodies:|ERROR|Exception|Failed|Writing C#|Skipping referenced PE image" "$output_dir/run.log" | tail -n 100 || true
+          if [ "$count" -eq 0 ]; then
+            echo "No C# files produced for $RECOVERY_GROUP" >&2
+            exit 1
+          fi
+
+      - name: Summarize recovered group
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root = Path("recovery-fast") / os.environ["RECOVERY_GROUP"]
+          files = sorted(root.rglob("*.cs")) if root.exists() else []
+          code = root / "exit-code.txt"
+          summary = {
+              "group": os.environ["RECOVERY_GROUP"],
+              "process_exit_code": int(code.read_text().strip()) if code.exists() else None,
+              "csharp_file_count": len(files),
+              "source_bytes": sum(p.stat().st_size for p in files),
+              "csharp_files": [str(p.relative_to(root)) for p in files],
+          }
+          root.mkdir(parents=True, exist_ok=True)
+          (root / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Upload CSharp and diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-fast-${{ matrix.name }}-1-62-2
+          path: recovery-fast/${{ matrix.name }}/**
+          if-no-files-found: warn
+          retention-days: 14

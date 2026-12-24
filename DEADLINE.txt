@@ -400,3 +400,16 @@ Current immediate objective:
      type mismatches, null placeholders, or default TypedReference stubs.
   5. Implement and test the config decryption only after actual ResDecryption
      method bodies are available.
+
+
+LATEST FOLLOW-UP — 2026-12-24 06:59 UTC / AFRICA-ALGIERS
+
+- Latest repository integrity run 51531286457 for commit adc7eb9311ebb60b60634b960f57e7f1cddd8562 completed SUCCESS.
+- Added .github/workflows/ffnova-network-crypto-recovery.yml (commit adc7eb9311ebb60b60634b960f57e7f1cddd8562). Run 51531286747 is active. It targets TEA methods in GCommon.NetworkCryptologyUtil, TCP session encryption/decryption, HttpManager crypto, and AES encryption methods. At last inspection MC2IL build was still in progress; no artifact yet.
+- Separate decryption-primitives run 51531213746 is active (ResDecryption + AES decrypt helpers). It duplicates the config_decrypt slice from 51529827410. Do not count it as progress until artifacts are finalized and inspected.
+- Combat damage run 51531059963 is active; MC2IL build completed and selectors for PlayerNetwork::UpdateBehavior, UpdateKinematics, PlayerReaper::TakeDamage and one associated combat method are in recovery. No artifact yet.
+- Dedicated Clash Squad logic run 51530826389 is active; MC2IL build completed; selected custom room defaults, CS map, shop weapon list, shop config and battle flag methods are in recovery. No artifact yet.
+- Fast recovery run 51529827410: csv_loader success (artifact 17744353329); skills_runtime success (artifact 17744084625); config_decrypt and weapon_runtime still active at latest check with no artifacts.
+- Backend validation run 51530919657: protocol tests succeeded and server tests succeeded; default go vet failed with copylocks warnings because Protobuf Vector3/Quaternion messages embed internal mutex state and are copied by value. Race tests and build in that duplicate workflow were skipped after vet. Canonical ffnova-backend-ci.yml uses go vet -copylocks=false; that avoids the warning but does not repair the underlying value-copy design.
+- New detailed report: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, updated at commit be250500d3b726b4a8021a5d490cbaed7330050e.
+- Still no verified Unity compile, Android APK, real authentication, original-client wire compatibility, or online two-client Clash Squad test.

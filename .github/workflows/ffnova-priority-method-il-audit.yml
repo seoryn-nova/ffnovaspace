@@ -180,6 +180,14 @@ jobs:
           echo "Non-empty decompiled type files: $(wc -l < il-audit-out/decompiled-type-files.txt)"
           python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled-types \
             --output il-audit-out/decompiled-type-quality.json || true
+          echo "Dumping raw IL for MapConfigData so stack-category annotations can be checked against the actual rebuilt assembly."
+          .tools/ilspycmd --disable-updatecheck --ilcode --type "COW.MapConfigData" "$dll" \
+            > il-audit-out/COW.MapConfigData.il 2> il-audit-out/COW.MapConfigData.il.stderr.log || true
+          echo "Dumping raw IL for RoomCreateRuleDataManager."
+          .tools/ilspycmd --disable-updatecheck --ilcode --type "COW.RoomCreateRuleDataManager" "$dll" \
+            > il-audit-out/COW.RoomCreateRuleDataManager.il 2> il-audit-out/COW.RoomCreateRuleDataManager.il.stderr.log || true
+          echo "IL dump sizes:"
+          wc -c il-audit-out/COW.MapConfigData.il il-audit-out/COW.RoomCreateRuleDataManager.il
           python3 - <<'PY'
           from pathlib import Path
           import json

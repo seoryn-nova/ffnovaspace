@@ -156,6 +156,58 @@ jobs:
           python3 Tools/RecoveryAudit/audit_recovered_method.py "$output_dir/decompiled" \
             --selector "$RECOVERY_SELECTOR" --output "$output_dir/quality-report.json"
 
+      - name: Block methods with unrecovered CIL call arguments
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_SELECTOR: ${{ matrix.selectors }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root=Path("recovery-cs")/os.environ["RECOVERY_GROUP"]
+          audit_path=root/"recovery-audit.json"
+          report_path=root/"quality-report.json"
+          if not audit_path.exists() or not report_path.exists():
+              print("CIL audit or source report missing; the separate recovery gate will reject this job.")
+              raise SystemExit(0)
+
+          selector=os.environ["RECOVERY_SELECTOR"]
+          type_name, method_name=selector.split("::",1)
+          audit=json.loads(audit_path.read_text(encoding="utf-8"))
+          matches=[
+              method for method in audit.get("Methods",[])
+              if method.get("Type")==type_name
+              and f"::{method_name}(" in method.get("Method","")
+          ]
+          report=json.loads(report_path.read_text(encoding="utf-8"))
+          if len(matches)!=1:
+              report["quality"]="BLOCKED"
+              report.setdefault("blocking_reasons",[]).append(
+                  f"Expected exactly one CIL audit entry for {selector}; found {len(matches)}.")
+              report["cil_audit_matches"]=len(matches)
+          else:
+              warnings=matches[0].get("AnalysisWarnings",[])
+              missing=[
+                  warning for warning in warnings
+                  if "Stack argument" in warning and "was not recovered" in warning
+                  or "Missing argument" in warning
+              ]
+              report["recovery_analysis_warnings"]=warnings
+              if missing:
+                  report["quality"]="BLOCKED"
+                  report.setdefault("blocking_reasons",[]).append(
+                      "CIL recovery substituted defaults for one or more call arguments.")
+                  report["unrecovered_call_arguments"]=missing
+          report_path.write_text(json.dumps(report,indent=2),encoding="utf-8")
+          print(json.dumps({
+              "selector":selector,
+              "quality":report.get("quality"),
+              "unrecovered_call_arguments":report.get("unrecovered_call_arguments",[])
+          },indent=2))
+          PY
+
       - name: Summarize recovered method
         if: always()
         shell: bash

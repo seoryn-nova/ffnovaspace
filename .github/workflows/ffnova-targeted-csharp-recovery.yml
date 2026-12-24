@@ -35,14 +35,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 11c2a73e32bac2873c963d166a1f2bece501b05e
+          ref: 3cdf645eb867ecae64b06506e480e6d4f78e3b9d
           path: mc2il
 
       - name: Verify selected MC2IL recovery revision
         shell: bash
         run: |
           set -euo pipefail
-          expected="11c2a73e32bac2873c963d166a1f2bece501b05e"
+          expected="3cdf645eb867ecae64b06506e480e6d4f78e3b9d"
           actual="$(git -C mc2il rev-parse HEAD)"
           echo "MC2IL branch: ffnova-24.1-armv7-index-xor"
           echo "MC2IL commit: $actual"

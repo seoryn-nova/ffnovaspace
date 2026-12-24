@@ -567,3 +567,12 @@ Therefore 14/14 CIL bodies generated does not mean source compilation; these fil
 
 Latest strict backend result remains PASS:
 - Run 51531846607, test/race/vet/build success.
+
+
+FNPTR ROOT CAUSE IDENTIFIED — 2026-12-24 07:06 UTC
+
+- IL2CPP_TYPE_FNPTR is tag 0x1B; upstream IL2CPP headers document it as carrying a full method signature.
+- MC2IL's enum recognizes the tag but Il2CppTypeToContext.ResolveIl2CppType lacks an explicit FNPTR branch. It falls through to the unsupported-type fallback and emits System.Object.
+- This loses function-pointer/delegate signature information in message-dispatch output. No speculative parser or IntPtr substitution was added.
+- Next step is to establish the exact 1.62.2 metadata/runtime representation of the FNPTR payload, then implement a bounded parser with tests. Until then, network serializer/delegate outputs remain diagnostic only.
+- Detailed audit updated at commit bf24c62b4eae0ff8618f295c6e027d714e782c38.

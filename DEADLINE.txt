@@ -817,3 +817,26 @@ LATEST CS FOCUSED RECOVERY RESULT — 2026-12-24 07:19 UTC
 - Detailed audit update commit: 6ab941bcc2f3e12039ee3e8640cc1edf7aad5c70.
 - Eight-client TCP integration test remains unverified because backend CI run 51534209017 remains queued.
 - TCP/UDP transport, network crypto, AES/ResDecryption, combat damage, config decrypt and weapon runtime had no additional finalized artifacts at this checkpoint.
+
+
+LATEST CLASH SQUAD + FNPTR FOLLOW-UP — 2026-12-24 07:23 UTC
+
+Focused CS results:
+- cs_first_map completed with exit 0 and artifact 17746693668, but GetFirstMapConfig was rejected after inspection: TypedReference dictionary key, ContainsKey(0f)/get_Item(0f), null pointer reads, unresolved return type.
+- cs_shop_weapon_list completed with exit 0 and artifact 17746837587, but GetCSShopWeaponList was rejected after inspection: TypedReference parameter/key, type comparisons not reconstructed, dictionary fallback get_Item(0f), explicit null-pointer read, unresolved static/list pointers.
+- Both artifacts are diagnostic only. Neither establishes working map selection or shop-weapon lookup.
+- cs_room_defaults remains in progress; cs_battle_flag_lookup remained queued at last check.
+
+FNPTR bounded-index hypothesis:
+- Corrected the earlier "outside mapped memory" conclusion: raw datapoint 0x1F1F1F0C XOR 0x1F1F1F1F = 0x13.
+- The existing pinned MC2IL function GetIl2CppTypeFromPointer supports this exact XOR decoding pattern for ARMv7/metadata 24.1 only when the decoded index is within the loaded type array. 0x13 is therefore a plausible type-table index, not a native text pointer.
+- Created diagnostic branch ffnova-fnptr-type-index-probe in MC2IL-NOVA, commit 143a7079494e5a55e81e53e3e9e6cf8f501b38e4. It logs the type-table entry only after a bounded index check; no raw pointer is dereferenced and the fallback is unchanged.
+- Consumer workflow run 51535263683 (https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535263683) was queued at checkpoint. Await result before claiming the decoded index identifies the FNPTR signature.
+- Detailed audit update commit: ae5144ab92d19bd9b7384d6151395bd107fba5f3.
+
+CS and FNPTR artifacts downloaded locally:
+- /mnt/data/ffnova-cs-first-map.zip (rejected output)
+- /mnt/data/ffnova-cs-shop-weapon-list.zip (rejected output)
+- /mnt/data/ffnova-network-message-dispatch.zip (diagnostic-only network output)
+
+No Unity compile, Android build, authenticated login, original-client protocol compatibility, or real two-client/8-client client gameplay test has passed.

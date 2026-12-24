@@ -257,7 +257,15 @@ func (h *GameplayHandler) handleRespawnRequest(player *session.PlayerState, payl
 		return
 	}
 
-	h.matchManager.RespawnPlayer(player.MatchID, player.AccountID, req.Position, req.Rotation)
+	position := protocol.Vector3{}
+	if req.Position != nil {
+		position = *req.Position
+	}
+	rotation := protocol.Quaternion{}
+	if req.Rotation != nil {
+		rotation = *req.Rotation
+	}
+	h.matchManager.RespawnPlayer(player.MatchID, player.AccountID, position, rotation)
 }
 
 func (h *GameplayHandler) sendError(sess *session.Session, code protocol.ErrorCode, message, context string) {
@@ -287,12 +295,12 @@ func (h *GameplayHandler) BroadcastMatchState(matchID string, state *protocol.Ma
 
 func (h *GameplayHandler) BroadcastZoneUpdate(matchID string, center protocol.Vector3, radius float64, phase int32, warning bool, nextCenter protocol.Vector3, nextRadius float64) {
 	update := &protocol.ZoneUpdate{
-		Center:      center,
-		Radius:      radius,
+		Center:      &center,
+		Radius:      float32(radius),
 		Phase:       phase,
 		Warning:     warning,
-		NextCenter:  nextCenter,
-		NextRadius:  nextRadius,
+		NextCenter:  &nextCenter,
+		NextRadius:  float32(nextRadius),
 	}
 	h.matchManager.BroadcastToMatch(matchID, protocol.MessageId_ZoneUpdate, update)
 }

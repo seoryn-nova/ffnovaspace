@@ -54,6 +54,24 @@ type TimestampedPosition struct {
 type PlayerMovementState int
 type PlayerStance int
 
+// These reconstructed enum values are provisional until checked against
+// the recovered 1.62.2 client enum definitions. Keep them centralized so
+// they can be replaced without changing validation logic.
+const (
+	PlayerMovementState_Idle PlayerMovementState = iota
+	PlayerMovementState_Walk
+	PlayerMovementState_Run
+	PlayerMovementState_Jump
+)
+
+const (
+	PlayerStance_Walk PlayerStance = iota
+	PlayerStance_Run
+	PlayerStance_Sprint
+	PlayerStance_Crouch
+	PlayerStance_Prone
+)
+
 func NewPositionValidator() *PositionValidator {
 	return &PositionValidator{
 		history: make(map[uint64]*PositionHistory),
@@ -92,7 +110,7 @@ func (v *PositionValidator) ValidateUpdate(accountID uint64, pos protocol.Vector
 	}
 
 	// Calculate distance moved
-	distance := pos.Distance(last.Position)
+	distance := vectorDistance(pos, last.Position)
 	maxAllowedDistance := v.getMaxSpeed(stance) * dt * 1.2 // 20% tolerance
 
 	if distance > maxAllowedDistance && distance > MaxTeleportDistance {
@@ -104,7 +122,7 @@ func (v *PositionValidator) ValidateUpdate(accountID uint64, pos protocol.Vector
 		prev := hist.positions[len(hist.positions)-2]
 		prevDt := float64(last.Timestamp-prev.Timestamp) / 1000.0
 		if prevDt > 0 {
-			lastSpeed := last.Position.Distance(prev.Position) / prevDt
+			lastSpeed := vectorDistance(last.Position, prev.Position) / prevDt
 			currentSpeed := distance / dt
 			acceleration := math.Abs(currentSpeed - lastSpeed) / dt
 			if acceleration > MaxPlayerAcceleration {
@@ -122,7 +140,7 @@ func (v *PositionValidator) ValidateUpdate(accountID uint64, pos protocol.Vector
 	}
 
 	// Validate rotation change
-	angleDiff := rot.Angle(last.Rotation)
+	angleDiff := quaternionAngle(rot, last.Rotation)
 	maxRotChange := 720.0 * dt // 720 deg/s max
 	if angleDiff > maxRotChange {
 		return false, "rotation_hack_detected"
@@ -304,7 +322,7 @@ func (v *MatchStateValidator) ValidateZoneDamage(accountID uint64, position prot
 		return 0, false
 	}
 
-	distance := position.Distance(v.zoneCenter)
+	distance := vectorDistance(position, v.zoneCenter)
 	if distance <= v.zoneRadius {
 		return 0, false // In zone
 	}
@@ -329,22 +347,22 @@ func (v *MatchStateValidator) GetRoundElapsed() float64 {
 	return float64(time.Now().UnixMilli()-v.roundStartTime) / 1000.0
 }
 
-// Protocol Vector3/Quaternion extensions
-func (v protocol.Vector3) Distance(other protocol.Vector3) float64 {
+// Geometry helpers operate on generated protobuf structs. Go forbids adding
+// methods to types defined in another package.
+func vectorDistance(v, other protocol.Vector3) float64 {
 	dx := float64(v.X - other.X)
 	dy := float64(v.Y - other.Y)
 	dz := float64(v.Z - other.Z)
 	return math.Sqrt(dx*dx + dy*dy + dz*dz)
 }
 
-func (v protocol.Vector3) Distance2D(other protocol.Vector3) float64 {
+func vectorDistance2D(v, other protocol.Vector3) float64 {
 	dx := float64(v.X - other.X)
 	dz := float64(v.Z - other.Z)
 	return math.Sqrt(dx*dx + dz*dz)
 }
 
-func (v protocol.Quaternion) Angle(other protocol.Quaternion) float64 {
-	// Simplified angle difference
+func quaternionAngle(v, other protocol.Quaternion) float64 {
 	dot := float64(v.X)*float64(other.X) + float64(v.Y)*float64(other.Y) +
 		float64(v.Z)*float64(other.Z) + float64(v.W)*float64(other.W)
 	dot = math.Max(-1.0, math.Min(1.0, dot))

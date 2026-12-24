@@ -39,6 +39,7 @@ type MatchState struct {
 
 type PlayerState struct {
 	AccountID    uint64
+	MatchID      string
 	TeamIndex    int32
 	Health       float64
 	MaxHealth    float64

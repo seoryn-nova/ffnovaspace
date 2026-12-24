@@ -1,9 +1,11 @@
 package gameplay
 
 import (
+	"strconv"
 	"testing"
 
 	"ffnova/backend/protocol"
+	"ffnova/backend/server/session"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -29,7 +31,7 @@ func (m *MockMatchManager) GetMatch(matchID string) *MatchState {
 }
 
 func (m *MockMatchManager) GetPlayerState(matchID string, accountID uint64) *PlayerState {
-	key := matchID + ":" + string(rune(accountID))
+	key := matchID + ":" + strconv.FormatUint(accountID, 10)
 	return m.players[key]
 }
 
@@ -44,7 +46,7 @@ func (m *MockMatchManager) UpdatePlayerPosition(matchID string, accountID uint64
 
 func (m *MockMatchManager) ProcessCombatEvent(matchID string, event *protocol.CombatEvent) (bool, string, float64) {
 	m.lastEvent = event
-	return true, "", event.Damage
+	return true, "", float64(event.Damage)
 }
 
 func (m *MockMatchManager) ProcessPlayerAction(matchID string, accountID uint64, action *protocol.PlayerAction) {
@@ -52,7 +54,7 @@ func (m *MockMatchManager) ProcessPlayerAction(matchID string, accountID uint64,
 }
 
 func (m *MockMatchManager) RespawnPlayer(matchID string, accountID uint64, pos protocol.Vector3, rot protocol.Quaternion) {
-	m.lastRespawn = &protocol.RespawnRequest{AccountId: accountID, Position: pos, Rotation: rot}
+	m.lastRespawn = &protocol.RespawnRequest{AccountId: accountID, Position: &pos, Rotation: &rot}
 }
 
 func (m *MockMatchManager) BroadcastToMatch(matchID string, msgID protocol.MessageId, pb proto.Message) {

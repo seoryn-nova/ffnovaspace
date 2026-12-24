@@ -840,3 +840,76 @@ CS and FNPTR artifacts downloaded locally:
 - /mnt/data/ffnova-network-message-dispatch.zip (diagnostic-only network output)
 
 No Unity compile, Android build, authenticated login, original-client protocol compatibility, or real two-client/8-client client gameplay test has passed.
+
+
+LATEST CHECKPOINT — 2026-12-24 07:28 UTC
+
+Plain-text data extracted from config archive:
+  Reports/FFNOVA/PLAIN_TEXT_CONFIG_DATA_AUDIT_20261224.md
+  20 source JSON files parse successfully (manifest is additional).
+  Examples:
+    - VehicleConfig: 10 vehicle IDs in base config, plus map/mode variants.
+    - InGameHudConfig: 48 entries (anchors, coordinates, scale, alpha, lock).
+    - PVP_Sonoran_ADS: 203 scene objects and 7 GameZoneInfo2 records.
+    - TrainingMiniGame, GraphicQualityConfig and optional AssetBundle lists.
+  These are readable JSON data; no .bytes decryption is claimed from them.
+
+Clash Squad essential method run 51533415726:
+  cs_first_map — success, artifact 17746693668; CIL 1/1.
+  cs_shop_weapon_list — success, artifact 17746837587; CIL 1/1.
+  cs_room_defaults — still in progress.
+  cs_battle_flag_lookup — still in progress.
+  Both completed artifacts failed C# quality review: TypedReference parameters,
+  0f keys, null pointer placeholders and stack type mismatch warnings. Reports:
+    - CS_FIRST_MAP_RECOVERY_AUDIT_20261224.md
+    - CS_SHOP_WEAPON_LIST_RECOVERY_AUDIT_20261224.md
+  Shop object field offsets observed in emitted source:
+    weapon dictionary offset 48; weapon list 52; item list 56.
+  These are provisional layout clues, not integration-ready code.
+
+Clash Squad rerun on FNPTR-aware MC2IL:
+  Workflow file .github/workflows/ffnova-cs-essential-methods.yml was repinned
+  to MC2IL commit c5e4c845333fb933f6ced08ea93b96a9354111e4.
+  New run 51534841913 is pending behind the previous CS run.
+  It repeats four independent CS selectors with the FNPTR storage-category fix.
+
+AESOption selector correction:
+  Initial run 51533806650 failed because selector
+  `GCommon.AES.AESOption::.ctor` did not resolve; build succeeded.
+  AESOption is nested inside GCommon.AES. Selector corrected to:
+  `GCommon.AES/AESOption::.ctor`
+  Workflow update commit f03a11d66b0fd77c5512448bf162207eee253ab9.
+  Retry run: 51535642406 (queued).
+  Do not infer password/salt values from the prior failed run.
+
+FNPTR bounded type-index diagnostic:
+  Existing diagnostic workflow .github/workflows/ffnova-fnptr-diagnostic-probe.yml
+  checks raw datapoint 0x1F1F1F0C XOR 0x1F1F1F1F against AllTypes[19].
+  Instrumented MC2IL revision: 143a7079494e5a55e81e53e3e9e6cf8f501b38e4.
+  Run 51535263683 is queued.
+  This diagnostic preserves System.Object fallback and logs the indexed type;
+  it is for research only, distinct from the tested IntPtr mapping experiment.
+  The actual FNPTR signature is still not reconstructed.
+
+PR #29 status:
+  MC2IL PR https://github.com/seoryn-nova/MC2IL-NOVA/pull/29 remains open.
+  Commit c5e4c845333fb933f6ced08ea93b96a9354111e4.
+  One full build/test check passed (51532602090); a PR-specific duplicate test
+  was still running at last check. Do not merge before it completes.
+
+Current running method groups:
+  - Config decryption 51532935566:
+      AES.DecryptText success; AES.Decrypt, ResDecryption.Decryption,
+      CreateDecryptor still in progress.
+  - Network crypto 51532862753:
+      TCPSession/HttpManager Encrypt/Decrypt success; AES network and TEA
+      packet helpers still in progress.
+  - CS 51533415726:
+      first map and shop list done; room defaults and battle flag in progress.
+  - AES setup 51533582324:
+      build passed; CreateAes/HttpManager init recovery in progress.
+  - FNPTR diagnostic 51535263683 queued; FNPTR-aware CS rerun 51534841913 pending;
+    corrected AESOption ctor retry 51535642406 queued.
+
+The short-run artifacts are useful evidence, but every completed C# body must
+pass type/operand/field-layout review before it is used in Unity.

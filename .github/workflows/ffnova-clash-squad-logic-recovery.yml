@@ -5,28 +5,50 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-clash-squad-logic-recovery.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ffnova-clash-squad-logic-recovery-1-62-2
+  group: ffnova-clash-squad-slices-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   recover-clash-squad:
-    name: Recover Clash Squad room shop and battle rules
+    name: Recover ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - name: cs_default_settings
+            selectors: "COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig"
+          - name: cs_first_map
+            selectors: "COW.RoomCreateRuleDataManager::GetFirstMapConfig"
+          - name: cs_shop_weapon_list
+            selectors: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
+          - name: tdm_shop_config_name
+            selectors: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
+          - name: tdm_shop_config_resource
+            selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes"
+          - name: cs_battle_flag_id
+            selectors: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+          - name: cs_battle_flag_link
+            selectors: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID"
+
     steps:
-      - name: Checkout APK input only
+      - name: Checkout APK and recovery audit script
         uses: actions/checkout@v4
         with:
           ref: main
           filter: blob:none
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
           sparse-checkout-cone-mode: false
 
       - name: Checkout CI-tested MC2IL
@@ -53,49 +75,94 @@ jobs:
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
-      - name: Recover critical Clash Squad methods
+      - name: Recover one Clash Squad selector
         timeout-minutes: 40
         shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_SELECTOR: ${{ matrix.selectors }}
         run: |
           set -uo pipefail
-          mkdir -p recovery-cs
+          output_dir="recovery-cs/$RECOVERY_GROUP"
+          mkdir -p "$output_dir"
           set +e
-          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig,COW.RoomCreateRuleDataManager::GetFirstMapConfig,COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName,COW.TDMLikeShopConfigDataManager::GetShopConfigRes,COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID,COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID"             --output-to recovery-cs >recovery-cs/run.log 2>&1
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "$RECOVERY_SELECTOR" \
+            --output-to "$output_dir" >"$output_dir/run.log" 2>&1
           code=$?
           set -e
-          echo "$code" > recovery-cs/exit-code.txt
-          find recovery-cs -type f -name '*.cs' | sort > recovery-cs/csharp-files.txt
-          grep -E "Generated CIL bodies:|ERROR|Exception|Failed|Writing C#|Skipping referenced PE image" recovery-cs/run.log | tail -n 120 || true
-          count="$(wc -l < recovery-cs/csharp-files.txt | tr -d ' ')"
-          echo "ExitCode=$code CSharpFiles=$count"
+          echo "$code" > "$output_dir/exit-code.txt"
+          find "$output_dir" -type f -name '*.cs' | sort > "$output_dir/csharp-files.txt"
+          count="$(wc -l < "$output_dir/csharp-files.txt" | tr -d ' ')"
+          echo "Selector=$RECOVERY_SELECTOR ExitCode=$code CSharpFiles=$count"
+          tail -n 60 "$output_dir/run.log" || true
           if [ "$count" -eq 0 ]; then exit 1; fi
 
-      - name: Summarize recovered Clash Squad methods
+      - name: Static audit recovered CSharp
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          output_dir="recovery-cs/$RECOVERY_GROUP"
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py "$output_dir" --output "$output_dir/quality-report.json"
+
+      - name: Summarize recovered method
         if: always()
         shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import json
-          root=Path("recovery-cs")
-          files=sorted(root.rglob("*.cs"))
+          import json, os
+          root=Path("recovery-cs")/os.environ["RECOVERY_GROUP"]
+          files=sorted(root.rglob("*.cs")) if root.exists() else []
           code=root/"exit-code.txt"
-          summary={
-            "group":"clash_squad",
+          quality=root/"quality-report.json"
+          data={
+            "group":os.environ["RECOVERY_GROUP"],
             "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
             "csharp_file_count":len(files),
             "source_bytes":sum(p.stat().st_size for p in files),
-            "csharp_files":[str(p.relative_to(root)) for p in files],
+            "quality":json.loads(quality.read_text()).get("quality") if quality.exists() else "NO_REPORT",
+            "files":[str(p.relative_to(root)) for p in files],
           }
-          (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
-          print(json.dumps(summary,indent=2))
+          (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
+          print(json.dumps(data,indent=2))
           PY
 
-      - name: Upload Clash Squad source and logs
+      - name: Upload source, audit report and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ffnova-clash-squad-logic-1-62-2
-          path: recovery-cs/**
+          name: ffnova-clash-squad-${{ matrix.name }}-1-62-2
+          path: recovery-cs/${{ matrix.name }}/**
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Reject unusable CSharp output
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, sys
+          root=Path("recovery-cs")/os.environ["RECOVERY_GROUP"]
+          report=root/"quality-report.json"
+          if not report.exists():
+              print("No quality report; recovery cannot be accepted.")
+              sys.exit(1)
+          quality=json.loads(report.read_text()).get("quality")
+          print(f"Recovered source quality: {quality}")
+          if quality in ("BLOCKED","NO_SOURCE"):
+              sys.exit(1)
+          PY

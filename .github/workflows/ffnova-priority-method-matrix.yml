@@ -24,16 +24,8 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          - name: player_weapon
-            selectors: "COW.GamePlay.Player::GetActiveWeapon,COW.GamePlay.Player::GetWeaponOnHand,COW.GamePlay.Player::GetWeaponType,COW.GamePlay.Player::GetCombinedWeapon,COW.GamePlay.Player::ReloadWeapon,COW.GamePlay.Player::SwapWeapon,COW.GamePlay.Player::OnWeaponReloadStarted,COW.GamePlay.Player::OnWeaponReloadFinished,COW.GamePlay.Player::CanCombineWeapon,COW.GamePlay.PlayerNetwork::SwapWeapon,COW.GamePlay.PlayerNetwork::OnWeaponReloadStarted,COW.GamePlay.PlayerNetwork::OnWeaponReloadFinished,COW.GamePlay.PlayerNetwork::SyncSecondWeaponDataStatus,COW.GamePlay.PlayerNetwork::SyncWeaponAmmoInClip,COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.CollectionDataManager::GetAllWeaponIds,COW.CollectionDataManager::FindWeaponScoreById"
-          - name: skills
-            selectors: "COW.ActiveSkillData::get_SkillID,COW.ActiveSkillData::set_SkillID,COW.AvatarSkillData::GetSkillDesc,COW.AvatarSkillData::GetColorSkillDesc,COW.AvatarSkillData::GetSpSkillDesc,COW.AvatarSkillData::get_SkillId,COW.AvatarSkillData::get_SkillType,COW.AvatarSkillData::get_SkillParameter1,COW.AvatarSkillData::get_SkillParameter2,COW.AvatarSkillDataManager::GetAvatarSkillDataByLevel,COW.AvatarSkillDataManager::GetAvatarSkillDataBySkillID,COW.AvatarSkillDataManager::GetAvatarSkillList,COW.GamePlay.ActSkillManager::CheckSkillCanCast,COW.GamePlay.ActSkillManager::TryToCastSkillByIndex,COW.GamePlay.ActSkillManager::InitSkill,COW.GamePlay.ActSkillManager::FinishSkill,COW.GamePlay.ActSkillManager::UpdateSkill,COW.PetConfigDataManager::GetPetSkillDataByPetID"
           - name: room_maps
             selectors: "COW.RoomCreateRuleDataManager::GetRoundNumConfigList,COW.RoomCreateRuleDataManager::GetInitCoinConfigList,COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType,COW.RoomCreateRuleDataManager::GetDropListConfigList,COW.RoomCreateRuleDataManager::GetHPConfigList,COW.MapConfigData::GetMapIDFromConfigID,COW.MapConfigData::GetModeIDFromConfigID,COW.MapConfigData::MakeConfigID,COW.GameConfig::ReadUrlFromLocalConfig,COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
-          - name: network_crypto
-            selectors: "GCommon.NetworkCryptologyUtil::TeaDecrypt,GCommon.NetworkCryptologyUtil::TeaDecryptECB,GCommon.NetworkCryptologyUtil::TeaEncrypt,GCommon.NetworkCryptologyUtil::TeaEncryptECB,GCommon.NetworkCryptologyUtil::TeaEncrypt_Len,GCommon.TCPSession::Decrypt,GCommon.TCPSession::Encrypt,GCommon.HttpManager::Decrypt,GCommon.HttpManager::Encrypt,GCommon.AES::Encrypt,GCommon.AES::EncryptText"
-          - name: csv_config
-            selectors: "GCommon.AES::Decrypt,GCommon.AES::DecryptText,GCommon.ResDecryption::CreateDecryptor,GCommon.ResDecryption::Decryption,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,COW.CollectionDataManager::LoadCSVData,COW.GameConfig::ReadAnnouncementInfoFromLocalCSV"
 
     steps:
       - name: Checkout APK input only
@@ -49,7 +41,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 6d41a0d54003ac57cc8d97b6d6cd6dfc8a1fd440
+          ref: dbfbc8af02b6bb3eae085c0391a0ba030d80cc7f
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -57,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="6d41a0d54003ac57cc8d97b6d6cd6dfc8a1fd440"
+          expected="dbfbc8af02b6bb3eae085c0391a0ba030d80cc7f"
           echo "MC2IL revision: $actual"
           test "$actual" = "$expected"
 

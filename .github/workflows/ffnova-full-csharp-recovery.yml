@@ -44,7 +44,7 @@ jobs:
           echo "FFNOVA input commit: $(git rev-parse HEAD)"
           actual="$(git -C mc2il rev-parse HEAD)"
           echo "MC2IL recovery commit: $actual"
-          expected="6b130f1b93df260d82a22579e0eb2524036010b6"
+          expected="8153182d495284ad26737c190a616eb4f18507b5"
           test "$actual" = "$expected"
 
       - name: Set up .NET 10

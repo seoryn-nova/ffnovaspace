@@ -412,3 +412,31 @@ Artifact [17745638919](https://github.com/seoryn-nova/ffnovaspace/actions/runs/5
 - Config-decryption slices run [51532935566](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51532935566): aes_decrypt, resource_decryption, and resource_create_decryptor still in progress at this checkpoint; only aes_decrypt_text has a completed artifact.
 
 Do not equate AES text wrapping with the encrypted binary config.zip payload; the resource path is separately handled by ResDecryption.
+
+
+## Focused CS battle-flag lookup rejected after inspection — 2026-12-24 07:33 UTC
+
+The `cs_battle_flag_lookup` job in run [51533415726](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726) completed and uploaded artifact [17748135653](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726/artifacts/17748135653).
+- Exit 0, 1/1 CIL bodies; one output file `COW/CSSharedItemDataManager.cs`, 8,208 bytes.
+- Structural evidence: `ItemType.BattleFlag = 14`; class has `m_dictIdToBattleFlagConfigData` and `m_dictLinkIdToBattleFlagConfigData` dictionaries.
+- Rejected method body: `FindBattleFlagConfigDataByID` uses `TypedReference` ID/key, literal static addresses based at zero, `object result = 0`, `TryGetValue(0f, ref *(float*)id)`, and `*(uint*)null`; result return is not connected to dictionary output.
+- No valid lookup logic or scalar key type recovered. Full audit at `Reports/FFNOVA/CS_BATTLE_FLAG_LOOKUP_RECOVERY_AUDIT_20261224.md`, commit `24116ae3706694bae32481e57d440a16e41d1be6`.
+
+The focused CS matrix currently has three completed-but-rejected method bodies (first map, CS shop weapons, battle flag); `cs_room_defaults` remained in progress at last check. These outcomes are diagnostics, not implemented gameplay logic.
+
+### Latest actual localhost TCP CI
+- Test file has been changed from `net.Pipe` to real `net.Listen("tcp", "127.0.0.1:0")`, `net.DialTimeout`, and `Accept` (commit `d3b03c68855fdcaec6f1d376e5a9a955c15e5921`).
+- Verbose focused CI step was temporarily added but workflow parsing failed on that intermediate edit; latest workflow repair commit `fae243a9e1cce121f134cdc799c5cee2ad3f1fed` restored the valid strict backend workflow.
+- Current backend CI run [51536729429](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51536729429) checks the modified real-socket test via `go test ./...`, then race, vet and build. It was in Go setup at last check; not yet passed.
+- Previous run [51534209017](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51534209017) was green but had used `net.Pipe`; it is not proof of actual localhost TCP after the new change.
+
+### FNPTR probe state
+- Previous bounded probe [51535263683](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535263683) failed from recursive type-name formatting / stack overflow in the diagnostic path.
+- Retry [51536316772](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51536316772) uses MC2IL commit `3077c7862bd5d93a990b9783252f3a986dbed7c3` and avoids calling type `ToString()`; it was still in the FNPTR probe step at last check. Do not claim table index 0x13 is identified until a completed run logs the raw index/type record without recursion.
+- Separate MC2IL PR #29 (`FNPTR -> IntPtr`) remains open and validated but unmerged. Its output improvement is bounded only.
+
+### AES current jobs
+- `AES.DecryptText` artifact 17745638919 only proves hex-string-to-byte wrapper then calls `AES.Decrypt(bytes, option)`; not binary config ZIP decryption.
+- Corrected AESOption selector retry [51535992802](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535992802) was queued at last check.
+- AES initialization run [51533582324](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533582324) remained active in selected method recovery.
+- Resource decrypt / AES decrypt run [51532935566](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51532935566) remained active; only AES DecryptText had a final artifact.

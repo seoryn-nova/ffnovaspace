@@ -804,3 +804,16 @@ Other broad recovery runs remain active:
 
 Do not wait on large method groups to infer behavior. Use completed small slices,
 audit body quality, and only then implement/test decoders and runtime behavior.
+
+
+LATEST CS FOCUSED RECOVERY RESULT — 2026-12-24 07:19 UTC
+
+- In focused run 51533415726, job cs_first_map completed and uploaded artifact 17746693668.
+- CIL process succeeded: exit 0, 1/1 body, one C# file (10,656 bytes). This is NOT a successful semantic recovery.
+- Manual inspection rejected GetFirstMapConfig output: TypedReference used for room/map key; dictionary type becomes Dictionary<TypedReference,List<TypedReference>>; ContainsKey(0f)/get_Item(0f) replaces the real key with float zero; multiple null-pointer reads and address expressions based on zero/default object; return passes through TypedReference.
+- Do not import this code or infer CS map-selection logic from it. Keep artifact only as diagnostic evidence.
+- Focused CS run state: cs_room_defaults still in progress; cs_first_map completed but rejected; cs_shop_weapon_list in progress; cs_battle_flag_lookup queued.
+- Artifact downloaded locally: /mnt/data/ffnova-cs-first-map.zip; extracted under /mnt/data/ffnova_cs_first_map.
+- Detailed audit update commit: 6ab941bcc2f3e12039ee3e8640cc1edf7aad5c70.
+- Eight-client TCP integration test remains unverified because backend CI run 51534209017 remains queued.
+- TCP/UDP transport, network crypto, AES/ResDecryption, combat damage, config decrypt and weapon runtime had no additional finalized artifacts at this checkpoint.

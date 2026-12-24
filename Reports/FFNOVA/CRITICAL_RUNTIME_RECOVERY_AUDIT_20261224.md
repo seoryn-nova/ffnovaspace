@@ -288,3 +288,17 @@ Each emitted body is only an Unsafe.Read of a list at the listed ARMv7 instance 
 Candidate source is documented separately at `Reports/FFNOVA/VERIFIED_SIMPLE_ROOM_RULE_ACCESSORS_20261224.md`, commit `62ced40c0c6e65477f88c5ffccb29295e9b99b9b`.
 
 These three methods are accepted as source-level candidates only. They have not been merged into Unity source because no tracked `Assets/Scripts` tree/dependency set exists. Other nearby methods remain rejected as corrupted or unselected.
+
+
+## LocalConfig loader candidate reconstructed — 2026-12-24 07:14 UTC
+
+The older room_maps artifact also recovered most of the control flow for `GameConfig.ReadUrlFromLocalConfig()`:
+- Builds `Application.persistentDataPath/localConfig.json`.
+- Logs the path, checks `File.Exists`, reads with `File.ReadAllText`, calls `JsonUtility.FromJson<LocalConfig>`, and logs the JSON text.
+- Missing-file branch logs a warning and returns null.
+- `LocalConfig` carries endpoint/region fields including ServerAddr, CDNAddr, VerAddr, MajorServerAddr, LogServerAddr, NetworkLogServerAddr, AppStoreAddr, ClientIP and _Country.
+- The decompiler loses the successful parse return, emitting `object result = default; return (LocalConfig)result;`.
+
+A clean candidate returning `JsonUtility.FromJson<LocalConfig>(json)` is documented in `Reports/FFNOVA/LOCAL_CONFIG_LOADER_RECONSTRUCTION_CANDIDATE_20261224.md`, commit `49e01ee390fb6a502ace870341f4d8ee1e41f4ed`.
+
+This candidate's file I/O and JSON path are directly visible, but its successful return value remains inferred until the original CIL stack/return flow is checked. It is not merged into Unity source or used as a production endpoint loader.

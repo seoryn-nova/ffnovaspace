@@ -1,0 +1,105 @@
+name: FFNOVA Map Config Native ISIL Dump
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-map-config-isil-dump.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-map-config-isil-dump-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    name: Dump native instructions for MapConfigData
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout CI-tested MC2IL type-bitfield decoder
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: c617c3a4420fb3bee9639dff57588128b73c14bb
+          path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          test "$actual" = "c617c3a4420fb3bee9639dff57588128b73c14bb"
+          echo "MC2IL revision: $actual"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Dump selected MapConfigData native disassembly and ISIL
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p map-config-isil
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as isil \
+            --recover-only "COW.MapConfigData::GetMapIDFromConfigID,COW.MapConfigData::GetModeIDFromConfigID,COW.MapConfigData::MakeConfigID" \
+            --output-to map-config-isil >map-config-isil/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > map-config-isil/exit-code.txt
+          find map-config-isil -type f -name '*.txt' ! -name run.log | sort > map-config-isil/dump-files.txt
+          cat map-config-isil/dump-files.txt
+          count="$(wc -l < map-config-isil/dump-files.txt | tr -d ' ')"
+          echo "ExitCode=$code ISILDumpFiles=$count"
+          if [ "$count" -eq 0 ]; then exit 2; fi
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+
+      - name: Summarize MapConfigData ISIL
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path("map-config-isil")
+          files=sorted(p for p in root.rglob("*.txt") if p.name not in {"run.log","dump-files.txt","exit-code.txt"})
+          data={
+              "group":"map_config_id_native_isil",
+              "process_exit_code":int((root/"exit-code.txt").read_text().strip()) if (root/"exit-code.txt").exists() else None,
+              "dump_count":len(files),
+              "files":[{"path":str(p.relative_to(root)),"bytes":p.stat().st_size} for p in files]
+          }
+          (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
+          print(json.dumps(data,indent=2))
+          PY
+
+      - name: Upload native ISIL dumps and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-map-config-native-isil-1-62-2
+          path: map-config-isil/**
+          if-no-files-found: warn
+          retention-days: 14

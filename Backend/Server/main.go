@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"crypto/tls"
+	"strings"
 	"flag"
 	"log"
 	"net"
@@ -25,8 +26,8 @@ import (
 )
 
 var (
-	addr       = flag.String("addr", ":7777", "raw TCP game address")
-	wsAddr     = flag.String("ws-addr", ":7778", "WebSocket diagnostic address")
+	addr       = flag.String("addr", "127.0.0.1:7777", "raw TCP game address")
+	wsAddr     = flag.String("ws-addr", "127.0.0.1:7778", "WebSocket diagnostic address")
 	tlsCert    = flag.String("tls-cert", "", "TLS certificate file")
 	tlsKey     = flag.String("tls-key", "", "TLS key file")
 	debug      = flag.Bool("debug", false, "enable debug logging")
@@ -40,7 +41,6 @@ const (
 )
 
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool { return true },
 	ReadBufferSize: 1024,
 	WriteBufferSize: 1024,
 }
@@ -73,9 +73,39 @@ func NewServer() *Server {
 	return s
 }
 
-func (s *Server) Run() error {
-	if (*tlsCert == "") != (*tlsKey == "") {
+
+// validateListenerSecurity prevents accidentally exposing the test backend over
+// plaintext TCP/HTTP. Loopback is allowed for local development; non-loopback
+// listeners require a certificate and key.
+func validateListenerSecurity(address, certPath, keyPath string) error {
+	if (certPath == "") != (keyPath == "") {
 		return fmt.Errorf("both -tls-cert and -tls-key must be provided together")
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("invalid listener address %q: %w", address, err)
+	}
+	public := host == "" || strings.EqualFold(host, "0.0.0.0") || host == "::"
+	if strings.EqualFold(host, "localhost") {
+		public = false
+	} else if ip := net.ParseIP(host); ip != nil {
+		public = !ip.IsLoopback()
+	} else if host != "" {
+		// Hostnames are treated as public unless they are explicitly localhost.
+		public = true
+	}
+	if public && certPath == "" {
+		return fmt.Errorf("refusing public listener %q without TLS; provide -tls-cert and -tls-key", address)
+	}
+	return nil
+}
+
+func (s *Server) Run() error {
+	if err := validateListenerSecurity(*addr, *tlsCert, *tlsKey); err != nil {
+		return fmt.Errorf("game TCP listener security check: %w", err)
+	}
+	if err := validateListenerSecurity(*wsAddr, *tlsCert, *tlsKey); err != nil {
+		return fmt.Errorf("WebSocket diagnostic listener security check: %w", err)
 	}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {

@@ -29,6 +29,7 @@ jobs:
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
             Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/audit_recovered_method.py
           sparse-checkout-cone-mode: false
 
       - name: Checkout tested MC2IL FNPTR fix
@@ -71,12 +72,45 @@ jobs:
           echo "ExitCode=$code CSharpFiles=$count"
           if [ "$count" -eq 0 ]; then exit 1; fi
 
-      - name: Static audit recovered CSharp
+      - name: Static audit each network method
         if: always()
-        continue-on-error: true
         shell: bash
         run: |
-          python3 Tools/RecoveryAudit/audit_recovered_csharp.py network-fnptr-check --output network-fnptr-check/quality-report.json
+          set -uo pipefail
+          audit_dir="network-fnptr-check/method-audits"
+          mkdir -p "$audit_dir"
+          selectors=(
+            "GCommon.NetworkMessageDispatcher::RegisterHandler"
+            "GCommon.NetworkMessageDispatcher::UnregisterHandlers"
+            "GCommon.NetworkMessageDispatcher::GetCmdType"
+            "GCommon.NetworkMessageDispatcher::Invoke"
+            "GCommon.TCPMsgPacket::Unserialize"
+            "GCommon.TCPMsgPacket::Serialize"
+          )
+          audit_status=0
+          for selector in "${selectors[@]}"; do
+            safe="${selector//[^A-Za-z0-9_.-]/_}"
+            echo "Auditing selected method: $selector"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py network-fnptr-check \
+              --selector "$selector" --output "$audit_dir/$safe.json" || audit_status=1
+          done
+          python3 - "$audit_dir" network-fnptr-check/quality-report.json "$audit_status" <<'PY'
+          from pathlib import Path
+          import json, sys
+          audit_dir, output, audit_status=Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+          reports=[json.loads(p.read_text()) for p in sorted(audit_dir.glob("*.json"))]
+          blocked=[r["selector"] for r in reports if r.get("quality") != "CLEAR_STATIC_SCREEN"]
+          payload={
+            "quality":"CLEAR_STATIC_SCREEN" if len(reports)==6 and not blocked and audit_status==0 else "BLOCKED",
+            "method_count":len(reports),
+            "clear_method_count":sum(r.get("quality")=="CLEAR_STATIC_SCREEN" for r in reports),
+            "blocked_methods":blocked,
+            "methods":reports,
+          }
+          output.write_text(json.dumps(payload,indent=2),encoding="utf-8")
+          print(json.dumps({k:v for k,v in payload.items() if k!="methods"},indent=2))
+          raise SystemExit(0 if payload["quality"]=="CLEAR_STATIC_SCREEN" else 2)
+          PY
 
       - name: Summarize FNPTR type validation
         if: always()
@@ -119,7 +153,9 @@ jobs:
               print("No CSharp quality report.")
               sys.exit(1)
           quality=json.loads(report.read_text()).get("quality")
-          print(f"Recovered source quality: {quality}")
-          if quality in ("BLOCKED","NO_SOURCE"):
+          exit_file=Path("network-fnptr-check/exit-code.txt")
+          process_exit=int(exit_file.read_text().strip()) if exit_file.exists() else None
+          print(f"Recovery process exit: {process_exit} | method-scoped quality: {quality}")
+          if process_exit != 0 or quality != "CLEAR_STATIC_SCREEN":
               sys.exit(1)
           PY

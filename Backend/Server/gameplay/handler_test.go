@@ -36,7 +36,7 @@ func (m *MockMatchManager) GetPlayerState(matchID string, accountID uint64) *Pla
 }
 
 func (m *MockMatchManager) UpdatePlayerPosition(matchID string, accountID uint64, pos protocol.Vector3, rot protocol.Quaternion, vel protocol.Vector3, state int32, stance int32) {
-	key := matchID + ":" + string(rune(accountID))
+	key := matchID + ":" + strconv.FormatUint(accountID, 10)
 	if m.players[key] == nil {
 		m.players[key] = &PlayerState{AccountID: accountID}
 	}

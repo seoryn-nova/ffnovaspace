@@ -158,3 +158,122 @@ func TestGetSceneNameForModeUsesClashSquadScenes(t *testing.T) {
 		})
 	}
 }
+
+
+func TestClashSquadRoundLifecycleEndsAtFourRounds(t *testing.T) {
+	manager := NewManager()
+	entries := make([]*QueueEntry, 8)
+	sessions := make([]*fakeQueueSession, 8)
+	for i := range entries {
+		sessions[i] = &fakeQueueSession{}
+		entries[i] = &QueueEntry{
+			AccountID:    uint64(2000 + i),
+			Name:         "round-player",
+			GameMode:     "clash_squad",
+			PreferredMap: "paradise",
+			Session:      sessions[i],
+		}
+	}
+
+	manager.formMatch(entries)
+	matchID := sessions[0].matchID
+	if matchID == "" {
+		t.Fatal("formMatch did not assign a match ID")
+	}
+	if _, err := manager.getClashSquadMatch(matchID); err != nil {
+		t.Fatalf("Clash Squad round state was not registered: %v", err)
+	}
+
+	var winningTeamID uint64
+	for round := int32(1); round <= ClashSquadRoundsToWin; round++ {
+		if err := manager.StartClashSquadRound(matchID); err != nil {
+			t.Fatalf("start round %d: %v", round, err)
+		}
+
+		for victimIndex := 4; victimIndex < 8; victimIndex++ {
+			roundEnded, err := manager.RecordClashSquadElimination(
+				matchID,
+				2000,
+				uint64(2000+victimIndex),
+				38,
+			)
+			if err != nil {
+				t.Fatalf("round %d elimination of player %d: %v", round, victimIndex, err)
+			}
+			wantEnded := victimIndex == 7
+			if roundEnded != wantEnded {
+				t.Fatalf("round %d elimination of player %d ended=%t, want %t", round, victimIndex, roundEnded, wantEnded)
+			}
+		}
+	}
+
+	if err := manager.StartClashSquadRound(matchID); err == nil {
+		t.Fatal("completed match accepted another round")
+	}
+
+	for i, sess := range sessions {
+		var roundResults []*protocol.RoundResult
+		var matchResults []*protocol.MatchResult
+		for _, sent := range sess.sent {
+			switch message := sent.(type) {
+			case *protocol.RoundResult:
+				roundResults = append(roundResults, message)
+			case *protocol.MatchResult:
+				matchResults = append(matchResults, message)
+			}
+		}
+		if len(roundResults) != int(ClashSquadRoundsToWin) {
+			t.Fatalf("player %d received %d RoundResult messages, want %d", i, len(roundResults), ClashSquadRoundsToWin)
+		}
+		if len(matchResults) != 1 {
+			t.Fatalf("player %d received %d MatchResult messages, want one", i, len(matchResults))
+		}
+		if matchResults[0].MatchId != matchID {
+			t.Fatalf("player %d received result for match %q, want %q", i, matchResults[0].MatchId, matchID)
+		}
+		if len(matchResults[0].FinalTeams) != 2 {
+			t.Fatalf("player %d final result has %d teams, want two", i, len(matchResults[0].FinalTeams))
+		}
+		if len(matchResults[0].PlayerStats) != 8 {
+			t.Fatalf("player %d final result has %d player stats, want eight", i, len(matchResults[0].PlayerStats))
+		}
+		if i == 0 {
+			winningTeamID = matchResults[0].WinningTeamId
+		} else if matchResults[0].WinningTeamId != winningTeamID {
+			t.Fatalf("player %d received winning team %d, want %d", i, matchResults[0].WinningTeamId, winningTeamID)
+		}
+		if len(roundResults[0].PlayerStats) != 8 {
+			t.Fatalf("player %d round result contains %d player stats, want eight", i, len(roundResults[0].PlayerStats))
+		}
+	}
+	if winningTeamID == 0 {
+		t.Fatal("final result has no winning team")
+	}
+}
+
+func TestClashSquadRejectsFriendlyAndRepeatedEliminations(t *testing.T) {
+	manager := NewManager()
+	entries := make([]*QueueEntry, 8)
+	for i := range entries {
+		entries[i] = &QueueEntry{
+			AccountID: uint64(3000 + i),
+			Name:      "validation-player",
+			GameMode:  "clash_squad",
+			Session:   &fakeQueueSession{},
+		}
+	}
+	manager.formMatch(entries)
+	matchID := entries[0].Session.(*fakeQueueSession).matchID
+	if err := manager.StartClashSquadRound(matchID); err != nil {
+		t.Fatalf("start round: %v", err)
+	}
+	if _, err := manager.RecordClashSquadElimination(matchID, 3000, 3001, 20); err == nil {
+		t.Fatal("friendly elimination was accepted")
+	}
+	if _, err := manager.RecordClashSquadElimination(matchID, 3000, 3004, 20); err != nil {
+		t.Fatalf("first opposing elimination failed: %v", err)
+	}
+	if _, err := manager.RecordClashSquadElimination(matchID, 3000, 3004, 20); err == nil {
+		t.Fatal("duplicate elimination of an already-dead player was accepted")
+	}
+}

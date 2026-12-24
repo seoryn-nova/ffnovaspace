@@ -951,3 +951,35 @@ Internal backend test:
 - Eight-client TCP Clash Squad test exists in Backend/Server/clash_squad_tcp_integration_test.go (commit a0862f57fcf5f1542a48e6f7b28c19651f94764c).
 - Backend CI run 51534209017 was active but no final test result yet. Test bypasses auth and validates FFNOVA custom protocol only; not original-client compatibility.
 - Detailed audit updated in Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 5dcd805d96782ce1821c3bbfb8e5cbc240ca7c3e.
+
+
+LATEST VERIFIED FOLLOW-UP — 2026-12-24 07:35 UTC / AFRICA-ALGIERS
+
+REAL LOCALHOST TCP CLASH SQUAD TEST:
+- Backend integration test now uses actual local sockets: net.Listen("tcp","127.0.0.1:0"), net.DialTimeout, Accept. It no longer uses net.Pipe.
+- Test change commit: d3b03c68855fdcaec6f1d376e5a9a955c15e5921.
+- Successful CI run: 51536729429 (https://github.com/seoryn-nova/ffnovaspace/actions/runs/51536729429), head commit fae243a9e1cce121f134cdc799c5cee2ad3f1fed.
+- Verified protocol tests/vet, server go test, go test -race, go vet, and go build all passed. This run includes the actual TCP test by commit ancestry.
+- It proves eight local clients can use FFNOVA's internal TCP/protobuf gateway and receive the same 4v4 match preparation state. Test account IDs are seeded directly in test sessions; authentication is bypassed. It does not prove original Free Fire client protocol compatibility.
+
+CLASH SQUAD FOCUSED LOOKUP:
+- cs_battle_flag_lookup in run 51533415726 uploaded artifact 17748135653 and generated 1/1 CIL body, but source audit rejects it: TypedReference ID/key, TryGetValue(0f), null pointer read, zero-based static addresses, placeholder return.
+- Structural data only: ItemType.BattleFlag = 14; dictionary fields m_dictIdToBattleFlagConfigData and m_dictLinkIdToBattleFlagConfigData.
+- Separate audit report: Reports/FFNOVA/CS_BATTLE_FLAG_LOOKUP_RECOVERY_AUDIT_20261224.md, commit 24116ae3706694bae32481e57d440a16e41d1be6.
+- First map, shop weapons and BattleFlag lookup are all process-success but semantically rejected. cs_room_defaults remained running.
+
+FNPTR:
+- Successful bounded probe run 51536316772, artifact 17747818630, 8/8 CIL bodies.
+- Raw datapoint 0x1F1F1F0C XOR 0x1F1F1F1F = 19; AllTypes[19] is IL2CPP_TYPE_GENERICINST (0x15), datapoint 0x03F770F4, byref=0.
+- This is a bounded table entry pointing to a generic-class record, but not a full function-pointer signature decode.
+- Deeper GenericClass detail probe commit 4c615d4cf8b78d15e3696ae2c86f9297cda08b77 failed build due missing using System for Exception. Fixed in MC2IL branch ffnova-fnptr-type-index-probe commit 48abbc43aa4d08f2ff591fce3be7cde1d4f4ae0c.
+- Consumer workflow update commit 2b330d1c8f2fc87b8bd6f35a048727dd264d2480; retry run 51537708549 queued. Await result before claiming generic type name/signature.
+
+AES/decryption:
+- AES.DecryptText artifact 17745638919 only demonstrates hex text -> bytes -> AES.Decrypt(bytes, AESOption). It does not establish AES settings nor binary config.zip decryption.
+- AESOption latest retry run 51537508650 was pending.
+- AES initialization run 51533582324 still in progress.
+- Resource decrypt slices run 51532935566: AES.Decrypt, ResDecryption.Decryption, ResDecryption.CreateDecryptor still active; only AES.DecryptText completed.
+- No binary config tables decrypted.
+
+Audit updated: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md at commit 51037afcba15228f49ba400f760622bddc9bd46b.

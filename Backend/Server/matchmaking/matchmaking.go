@@ -65,6 +65,13 @@ func (m *Manager) JoinQueue(accountID uint64, name, gameMode, preferredMap strin
 	SetMatchID(matchID string)
 	SetLobbyID(lobbyID string)
 }) (string, error) {
+	if accountID == 0 {
+		return "", fmt.Errorf("account ID is required")
+	}
+	if sess == nil || sess.IsClosed() {
+		return "", fmt.Errorf("session is unavailable")
+	}
+
 	minPlayers = minimumPlayersForMode(gameMode, minPlayers)
 	if minPlayers > 50 {
 		return "", fmt.Errorf("minimum player count %d exceeds queue capacity", minPlayers)
@@ -73,10 +80,10 @@ func (m *Manager) JoinQueue(accountID uint64, name, gameMode, preferredMap strin
 		partySize = 1
 	}
 	m.mu.Lock()
-	queue, ok := m.queues[gameMode]
+	queue, ok := m.queues[normalizeGameMode(gameMode)]
 	if !ok {
 		queue = &Queue{
-			gameMode:   gameMode,
+			gameMode:   normalizeGameMode(gameMode),
 			waiting:    make([]*QueueEntry, 0),
 			minPlayers: minPlayers,
 			maxPlayers: 50,
@@ -97,6 +104,12 @@ func (m *Manager) JoinQueue(accountID uint64, name, gameMode, preferredMap strin
 	}
 
 	queue.mu.Lock()
+	for _, queued := range queue.waiting {
+		if queued != nil && queued.AccountID == accountID {
+			queue.mu.Unlock()
+			return "", fmt.Errorf("player %d is already queued for %s", accountID, gameMode)
+		}
+	}
 	queue.waiting = append(queue.waiting, entry)
 	position := len(queue.waiting)
 	queue.mu.Unlock()
@@ -131,10 +144,31 @@ func (m *Manager) ProcessQueue() {
 
 	for _, queue := range queues {
 		queue.mu.Lock()
+
+		// Disconnected clients must not occupy seats in a newly formed match.
+		active := queue.waiting[:0]
+		for _, entry := range queue.waiting {
+			if entry == nil || entry.Session == nil || entry.Session.IsClosed() {
+				continue
+			}
+			active = append(active, entry)
+		}
+		for i := len(active); i < len(queue.waiting); i++ {
+			queue.waiting[i] = nil
+		}
+		queue.waiting = active
+
 		if len(queue.waiting) >= queue.minPlayers {
-			// Form a match
-			entries := queue.waiting[:queue.minPlayers]
-			queue.waiting = queue.waiting[queue.minPlayers:]
+			// Copy the selected entries and clear the consumed backing-array slots.
+			// This prevents stale session references being retained by the queue.
+			entries := append([]*QueueEntry(nil), queue.waiting[:queue.minPlayers]...)
+			oldLength := len(queue.waiting)
+			copy(queue.waiting, queue.waiting[queue.minPlayers:])
+			newLength := oldLength - queue.minPlayers
+			for i := newLength; i < oldLength; i++ {
+				queue.waiting[i] = nil
+			}
+			queue.waiting = queue.waiting[:newLength]
 			queue.mu.Unlock()
 
 			m.formMatch(entries)
@@ -238,20 +272,40 @@ func (m *Manager) formMatch(entries []*QueueEntry) {
 	}
 }
 
+func normalizeGameMode(gameMode string) string {
+	return strings.ToLower(strings.NewReplacer("_", "", "-", "", " ", "").Replace(strings.TrimSpace(gameMode)))
+}
+
 func minimumPlayersForMode(gameMode string, requested int) int {
-	normalized := strings.ToLower(strings.NewReplacer("_", "", "-", "", " ", "").Replace(gameMode))
-	if strings.Contains(normalized, "clashsquad") {
-		// Clash Squad is 4v4. Never start a smaller match because a client
-		// omitted or sent a too-small minimum-player hint.
-		if requested < 8 {
-			return 8
-		}
-		return requested
+	if strings.Contains(normalizeGameMode(gameMode), "clashsquad") {
+		// Free Fire 1.62.2 release target: Clash Squad is fixed at 4v4.
+		// A client-supplied minimum must never turn this into an uneven match.
+		return 8
 	}
 	if requested <= 0 {
 		return 2
 	}
 	return requested
+}
+
+// QueuePosition returns a 1-based position for a queued account, or zero if
+// the account has already been matched, disconnected, or left the queue.
+func (m *Manager) QueuePosition(gameMode string, accountID uint64) int {
+	m.mu.RLock()
+	queue := m.queues[normalizeGameMode(gameMode)]
+	m.mu.RUnlock()
+	if queue == nil {
+		return 0
+	}
+
+	queue.mu.Lock()
+	defer queue.mu.Unlock()
+	for i, entry := range queue.waiting {
+		if entry != nil && entry.AccountID == accountID {
+			return i + 1
+		}
+	}
+	return 0
 }
 func getSceneNameForMap(mapID string) string {
 	switch mapID {

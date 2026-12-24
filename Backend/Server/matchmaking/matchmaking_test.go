@@ -30,6 +30,7 @@ func TestMinimumPlayersForMode(t *testing.T) {
 	}{
 		{name: "Clash Squad default is 4v4", mode: "clash_squad", requested: 0, want: 8},
 		{name: "Clash Squad cannot be undersized", mode: "ClashSquad", requested: 4, want: 8},
+		{name: "Clash Squad ignores oversized client minimum", mode: "clash_squad_ranked", requested: 12, want: 8},
 		{name: "Other mode default", mode: "battle_royale", requested: 0, want: 2},
 		{name: "Other mode respects requested minimum", mode: "lone_wolf", requested: 2, want: 2},
 	}
@@ -89,6 +90,46 @@ func TestFormMatchSendsCompleteTeamsAndBindsSessions(t *testing.T) {
 			allMembers = memberCount
 		} else if memberCount != allMembers {
 			t.Fatalf("player %d received a different roster size", i)
+		}
+	}
+}
+
+func TestJoinQueueRejectsDuplicateAccount(t *testing.T) {
+	manager := NewManager()
+	sess := &fakeQueueSession{}
+	if _, err := manager.JoinQueue(42, "player", "clash_squad", "paradise", 1, 0, sess); err != nil {
+		t.Fatalf("first queue join failed: %v", err)
+	}
+	if _, err := manager.JoinQueue(42, "player", "ClashSquad", "paradise", 1, 0, sess); err == nil {
+		t.Fatal("duplicate account was accepted into the same normalized queue")
+	}
+	if got := manager.QueuePosition("clash-squad", 42); got != 1 {
+		t.Fatalf("queue position = %d, want 1", got)
+	}
+}
+
+func TestProcessQueueDropsClosedSessionsBeforeFormingMatch(t *testing.T) {
+	manager := NewManager()
+	sessions := make([]*fakeQueueSession, 9)
+	for i := range sessions {
+		sessions[i] = &fakeQueueSession{closed: i == 0}
+		_, err := manager.JoinQueue(uint64(100+i), "player", "clash_squad", "paradise", 1, 0, sessions[i])
+		if err != nil {
+			t.Fatalf("queue join %d failed: %v", i, err)
+		}
+	}
+
+	manager.ProcessQueue()
+
+	if sessions[0].matchID != "" {
+		t.Fatal("closed session was assigned to a match")
+	}
+	for i := 1; i < len(sessions); i++ {
+		if sessions[i].matchID == "" {
+			t.Fatalf("active session %d was not assigned to the completed 4v4 queue", i)
+		}
+		if len(sessions[i].sent) != 1 {
+			t.Fatalf("active session %d received %d messages, want one MatchPrepare", i, len(sessions[i].sent))
 		}
 	}
 }

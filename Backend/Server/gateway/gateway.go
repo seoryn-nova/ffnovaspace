@@ -264,28 +264,23 @@ func (g *Gateway) handleMatchmaking(sess *session.Session, payload []byte) {
 		return
 	}
 
-	go func() {
-		matchID, err := mm.JoinQueue(player.AccountID, player.Name, req.GameMode, req.PreferredMap, int(req.PartySize), int(req.MinPlayers), &sessionAdapter{sess})
-		if err != nil {
-			resp := &protocol.MatchmakingResponse{
-				Success:      false,
-				ErrorMessage: err.Error(),
-			}
-			sess.Send(protocol.MessageId_MatchmakingResponse, resp)
-			return
-		}
+	_, err := mm.JoinQueue(player.AccountID, player.Name, req.GameMode, req.PreferredMap, int(req.PartySize), int(req.MinPlayers), &sessionAdapter{sess})
+	if err != nil {
+		sess.Send(protocol.MessageId_MatchmakingResponse, &protocol.MatchmakingResponse{
+			Success:      false,
+			ErrorMessage: err.Error(),
+		})
+		return
+	}
 
-		// Match found - notify via MatchPrepare (handled by matchmaking manager)
-		_ = matchID
-	}()
-
-	// Immediate response - queued
-	resp := &protocol.MatchmakingResponse{
+	// Queue insertion is synchronous. Return one authoritative response instead
+	// of racing a goroutine's error response against an unconditional success.
+	position := mm.QueuePosition(req.GameMode, player.AccountID)
+	sess.Send(protocol.MessageId_MatchmakingResponse, &protocol.MatchmakingResponse{
 		Success:              true,
 		EstimatedWaitSeconds: 30,
-		QueuePosition:        1,
-	}
-	sess.Send(protocol.MessageId_MatchmakingResponse, resp)
+		QueuePosition:        int32(position),
+	})
 }
 
 func (g *Gateway) handleHeartbeat(sess *session.Session, payload []byte) {

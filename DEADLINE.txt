@@ -100,7 +100,7 @@ Validated index/metadata fix branch:
 
 Current CSharp resolver patch branch:
   ffnova-csharp-resolver-oversized-pe
-  Commit: 96c86b04eba3e8a67422fc57fc4771071576e0cb
+  Commit: e3a836b6664c80fd050de7f7470db410acdc523b
   Changed:
     MC2IL.ILanguageDecompiler/CSharpOutputFormat.cs
   Patch wraps ILSpy UniversalAssemblyResolver. It pre-checks candidate file sizes
@@ -148,7 +148,7 @@ Other old matrix groups:
 
 Targeted recovery workflow updated to MC2IL resolver patch:
   FFNOVA commit: 58a9ea50071e45a7ae88819ddeb3873e196a7590
-  Pin: MC2IL 96c86b04eba3e8a67422fc57fc4771071576e0cb
+  Pin: MC2IL e3a836b6664c80fd050de7f7470db410acdc523b
   Run: 51528347062
   https://github.com/seoryn-nova/ffnovaspace/actions/runs/51528347062
   Status last checked: pending.
@@ -157,7 +157,7 @@ Fast isolated room_maps proof:
   FFNOVA commit: 03883188a2fd2f75974ebf926d0bfb298bf369ca
   Workflow: .github/workflows/ffnova-priority-method-matrix.yml
   Temporarily limited to room_maps (10 selectors) only.
-  MC2IL pin: 96c86b04eba3e8a67422fc57fc4771071576e0cb
+  MC2IL pin: e3a836b6664c80fd050de7f7470db410acdc523b
   Run: 51528454226
   https://github.com/seoryn-nova/ffnovaspace/actions/runs/51528454226
   Status last checked: job in progress; checking out MC2IL patch branch.
@@ -205,8 +205,16 @@ method recovery throughput. Do not switch priority back to asset organization.
 
 LATEST FOLLOW-UP (2026-12-24 06:41 UTC)
 - First resolver-wrapper CI compile failed only due ambiguous IAssemblyResolver between AsmResolver and ILSpy. Corrected by fully qualifying ICSharpCode.Decompiler.Metadata.IAssemblyResolver and matching [NotNullWhen(true)] on IsSharedAssembly.
-- Corrected MC2IL commit: 96c86b04eba3e8a67422fc57fc4771071576e0cb.
+- Corrected MC2IL commit: e3a836b6664c80fd050de7f7470db410acdc523b.
 - FFNOVA targeted workflow pin update commit: c0d9e722705457f5a69963621bea745eba80994c.
 - FFNOVA isolated room_maps workflow pin update commit: 191999060ce3e0ae90c0c4c4a1658c70668ffd82.
 - The failed build at dbfbc8a is superseded; do not use it for recovery.
 - Re-test on 96c86b0; only then treat the resolver patch as validated.
+
+
+LATEST FOLLOW-UP (2026-12-24 06:43 UTC)
+- Resolver build at 96c86b0 failed for netstandard2.0 because NotNullWhenAttribute was inaccessible there.
+- Removed the IsSharedAssembly override; SafeAssemblyResolver now keeps the base AssemblyReferenceClassifier behavior for framework classification. Commit: e3a836b6664c80fd050de7f7470db410acdc523b.
+- Targeted recovery workflow repinned: commit e62aae073d01bbb34d7cc1e5390016462b16d9ab.
+- Isolated room_maps workflow repinned: commit 05ea09229633accbb169ed710dd87cb8cb82beb1.
+- Rebuild and tests on e3a836b are required. Runs using 96c86b0 are obsolete and should not be used for recovery.

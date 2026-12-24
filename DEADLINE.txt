@@ -476,3 +476,21 @@ The repository now has active parallel paths for:
   5) TCP/UDP message transport,
   6) network crypto/session negotiation,
   7) Go backend integrity.
+
+
+LATEST FOLLOW-UP — 2026-12-24 07:01 UTC
+
+Backend gameplay state correction:
+- PR #1 merged: https://github.com/seoryn-nova/ffnovaspace/pull/1
+- Merge commit: 6fb53f07eab14d2838a66a616d4c9a5208947a79.
+- Gameplay-owned Vector3 and Quaternion structs now hold server state; protobuf values are converted at message ingress/egress. This avoids copying generated protobuf MessageState mutexes by value.
+- PR CI run 51531542623 completed SUCCESS (tests, configured vet, and builds).
+- The first post-merge run 51531739044 was cancelled after a newer workflow update superseded it; cancellation is not a failed test result.
+
+Strict backend CI:
+- Updated .github/workflows/ffnova-backend-ci.yml in commit afe92c7fdb62bee181c9b667565834adcbd7a7c1.
+- It now runs default go vet ./... (including copylocks) and go test -race ./... before build.
+- Strict workflow run 51531846607 is active; it had not yet begun package tests at last inspection.
+- Audit updated: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 055fbccde0a068bf5d4372b7ce2c3b2ae0de02c2.
+
+The gameplay-domain correction is merged and pre-merge CI passed. Strict default vet/race/build still require post-merge success. None of these backend results prove original Free Fire 1.62.2 protocol compatibility or authenticated login.

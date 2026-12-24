@@ -494,3 +494,27 @@ Strict backend CI:
 - Audit updated: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 055fbccde0a068bf5d4372b7ce2c3b2ae0de02c2.
 
 The gameplay-domain correction is merged and pre-merge CI passed. Strict default vet/race/build still require post-merge success. None of these backend results prove original Free Fire 1.62.2 protocol compatibility or authenticated login.
+
+
+LATEST CHECKPOINT — 2026-12-24 07:03 UTC
+
+Active recovery state:
+  51529827410 — csv_loader and skills_runtime complete; config_decrypt and
+  weapon_runtime still in recovery step.
+  51530826389 — Clash Squad room/shop rules still in recovery step.
+  51531059963 — combat damage/player network still in recovery step.
+  51531213746 — res_decryption and aes_helpers still in recovery step.
+  51531286747 — network crypto methods still in recovery step.
+  51531624615 — UDP transport, TCP/session and message dispatch jobs active;
+  each had completed source checkout and was building the pinned MC2IL revision.
+  51531846607 — strict post-merge backend CI active.
+
+CSV loader and skills artifacts are available in GitHub Actions (14-day retention):
+  - ffnova-fast-csv_loader-1-62-2, artifact 17744353329.
+  - ffnova-fast-skills_runtime-1-62-2, artifact 17744084625.
+  Quality and limitations are documented in
+  Reports/FFNOVA/CSV_SKILLS_RECOVERY_AUDIT_20261224.md.
+
+Do not integrate degraded C# output directly into Unity. Continue to prioritize
+actual AES/ResDecryption, weapon/skill logic, Clash Squad shop/round/map rules,
+combat damage, and authenticated network transport/crypto.

@@ -340,3 +340,13 @@ Evidence package created in this work session:
 - /mnt/data/FFNOVA_RECOVERY_EVIDENCE_2026-12-24.zip
 - SHA-256: 7c37f8220163b854c024571c0daaca4d2f96d27dc7887e3671d6a62196a62056
 - 1,430 files; includes completed scoped C# artifacts, logs, config audit, and extracted encrypted payloads.
+
+
+LATEST ADDENDUM — 2026-12-24 06:56 UTC
+
+- Added backend compatibility findings to Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md.
+- Dedicated Clash Squad recovery run 51530826389 is active. It targets custom-room defaults, first CS map selection, CS shop weapons, shop config resources, and battle-flag lookup methods. At last check, MC2IL build was still running; no C# output artifact was finalized.
+- Backend source review found gateway.handleClientHello generates a timestamp-derived session token and synthetic account ID; real authentication is explicitly a TODO in the source. The current server's TCP framing/protobuf envelope is FFNOVA-defined, not proven compatible with the original Free Fire 1.62.2 client.
+- Existing .github/workflows/ffnova-backend-ci.yml already runs Go tests, vet, and build. A duplicate workflow created during this work was removed.
+- Latest verified project commit before this addendum: c4783468041065fb16db8142a9165ef2d6c76752.
+- No claim of authenticated original-client networking, Unity compilation, Android build, or playable Clash Squad is made.

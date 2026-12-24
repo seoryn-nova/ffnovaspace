@@ -413,3 +413,18 @@ LATEST FOLLOW-UP — 2026-12-24 06:59 UTC / AFRICA-ALGIERS
 - Backend validation run 51530919657: protocol tests succeeded and server tests succeeded; default go vet failed with copylocks warnings because Protobuf Vector3/Quaternion messages embed internal mutex state and are copied by value. Race tests and build in that duplicate workflow were skipped after vet. Canonical ffnova-backend-ci.yml uses go vet -copylocks=false; that avoids the warning but does not repair the underlying value-copy design.
 - New detailed report: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, updated at commit be250500d3b726b4a8021a5d490cbaed7330050e.
 - Still no verified Unity compile, Android APK, real authentication, original-client wire compatibility, or online two-client Clash Squad test.
+
+
+LATEST FOLLOW-UP — 2026-12-24 07:00 UTC / AFRICA-ALGIERS
+
+- Added network transport recovery matrix: .github/workflows/ffnova-network-transport-recovery.yml.
+- Commit: 37672c0f48f0436be4eb58d27e67a2ffcf07dc53.
+- Run: 51531624615. Three jobs entered method recovery:
+  * tcp_session_transport: NetworkClient, NetworkSession, NetworkByteStream, TCPSession.
+  * message_dispatch: NetworkMessageDispatcher, NetworkMessageHandlerPair, TCPClientMessageUtil, TCPMsgPacket.
+  * udp_transport: UDPSession, UDPMsgPacket, UDPMsgPacketResendInfo, UDPMsgPacketTrackingData.
+- No transport artifacts had been finalized at last check.
+- The dedicated network crypto run 51531286747, decryption primitive run 51531213746, combat recovery run 51531059963, and Clash Squad logic run 51530826389 all had their selected method recovery step active; no final artifact available at latest check.
+- Fast recovery run 51529827410 still had config_decrypt and weapon_runtime active; csv_loader and skills_runtime are complete and their artifacts are verified.
+- Detailed audit updated in Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 41fecea47d124646e72a9013ac6268b6b498f130.
+- Network transport source is analysis-only until method bodies/types are audited. No claim of compatible packet framing, authenticated login, Unity compilation or live Clash Squad is yet made.

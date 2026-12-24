@@ -30,8 +30,8 @@ PATTERNS = {
     "stack_category_mismatches": re.compile(
         r"//\s*IL_[^\n]*Expected\s+(?:Obj|Ref|VT|I4|F4|I8|F8|I|ByRef)", re.I
     ),
-    "unsafe_read_calls": re.compile(r"\bUnsafe\.Read\s*(?:<[^>]*>)?\s*\("),
-    "unsafe_write_calls": re.compile(r"\bUnsafe\.Write\s*\("),
+    "unsafe_read_calls": re.compile(r"\b(?:System\.Runtime\.CompilerServices\.)?Unsafe\.Read\s*(?:<[^>]*>)?\s*\("),
+    "unsafe_write_calls": re.compile(r"\b(?:System\.Runtime\.CompilerServices\.)?Unsafe\.Write\s*\("),
     "null_pointer_dereferences": re.compile(
         r"\*\s*\([^\n;]*?\*\s*\)\s*null"
     ),

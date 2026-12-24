@@ -185,3 +185,15 @@ Backend CI was strengthened in commit `afe92c7fdb62bee181c9b667565834adcbd7a7c1`
 - Strict post-fix run [51531846607](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531846607) is active; at last check it was still in Go setup and had not yet started protocol/server tests.
 
 The source-level fix is merged, but strict post-merge vet, race tests, and final build remain pending. It improves the FFNOVA backend code quality; it does not establish original Free Fire client protocol compatibility or real authentication.
+
+
+## Strict backend CI passed — 2026-12-24 07:02 UTC
+
+The post-fix strict backend run completed successfully:
+- Run: [51531846607](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531846607)
+- Workflow commit: `afe92c7fdb62bee181c9b667565834adcbd7a7c1`.
+- Commands verified from job log:
+  - `Backend/protocol`: `go test ./...`, `go vet ./...`.
+  - `Backend/Server`: `go test ./...`, `go test -race ./...`, `go vet ./...`, `go build ./...`.
+- Both protocol and server test packages passed; gameplay/matchmaking/session race tests passed; no default vet copylocks warnings; final server build completed.
+- This closes the specific Protobuf-by-value/copylocks issue. It validates the Go backend build and unit/race tests only. It does not establish authentication, original Free Fire 1.62.2 wire compatibility, deployment, or live gameplay.

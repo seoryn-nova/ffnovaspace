@@ -440,3 +440,41 @@ The focused CS matrix currently has three completed-but-rejected method bodies (
 - Corrected AESOption selector retry [51535992802](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535992802) was queued at last check.
 - AES initialization run [51533582324](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533582324) remained active in selected method recovery.
 - Resource decrypt / AES decrypt run [51532935566](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51532935566) remained active; only AES DecryptText had a final artifact.
+
+
+## Real localhost TCP 4v4 server test verified — 2026-12-24 07:34 UTC
+
+- Test implementation changed from in-memory `net.Pipe` to eight real OS TCP connections using `net.Listen("tcp", "127.0.0.1:0")`, `net.DialTimeout`, and `Accept`. Commit: `d3b03c68855fdcaec6f1d376e5a9a955c15e5921`.
+- The test implementation is included in the successful CI head because the ancestry is:
+  `fae243a9e1cce121f134cdc799c5cee2ad3f1fed` -> `9b964a7a549b84412d411a76c8b6ede6f5462f08` -> `3a96727cd21a44cf189e932a4abb4415f07e23ef` -> `d3b03c68855fdcaec6f1d376e5a9a955c15e5921`.
+- Final run: [51536729429](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51536729429) — SUCCESS.
+- Job log confirms protocol tests/vet and server `go test ./...`, `go test -race ./...`, `go vet ./...`, and `go build ./...` succeeded.
+- Server package passed; gameplay, matchmaking, and session race tests passed.
+- This confirms FFNOVA's own four-byte big-endian length-prefixed protobuf gateway can queue eight local TCP clients and deliver identical 4v4 MatchPrepare state. Test seeds synthetic accounts directly in session memory and bypasses authentication; it is not evidence for original Free Fire 1.62.2 protocol compatibility.
+
+## Focused BattleFlag lookup output rejected
+
+- Job `cs_battle_flag_lookup` in run [51533415726](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726) completed process success and artifact [17748135653](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726/artifacts/17748135653).
+- Structural evidence: `ItemType.BattleFlag = 14`; `m_dictIdToBattleFlagConfigData` and `m_dictLinkIdToBattleFlagConfigData` fields exist.
+- `FindBattleFlagConfigDataByID` remains corrupt: `TypedReference` argument/key, `TryGetValue(0f,...)`, null pointer read, static addresses based at zero, result not connected to dictionary output.
+- Full audit at `Reports/FFNOVA/CS_BATTLE_FLAG_LOOKUP_RECOVERY_AUDIT_20261224.md`, commit `24116ae3706694bae32481e57d440a16e41d1be6`. Do not import or infer the real lookup ID from it.
+
+## FNPTR type-table probe advanced
+
+Run [51536316772](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51536316772) SUCCESS; artifact [17747818630](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51536316772/artifacts/17747818630).
+- 8/8 CIL bodies, no analysis/codegen failures.
+- Raw `0x1F1F1F0C` XOR `0x1F1F1F1F` = type table index 19.
+- `AllTypes[19]` is `IL2CPP_TYPE_GENERICINST (0x15)`, raw datapoint `0x03F770F4`, byref 0.
+- This is a bounded type-table entry that then points to a generic class record; it is not proof of a fully decoded FNPTR signature.
+- A deeper probe in MC2IL was added in commit `4c615d4cf8b78d15e3696ae2c86f9297cda08b77` to read GenericClass type definition name/token and generic argument counts. That attempt failed at MC2IL build because the diagnostic omitted `using System;` for `Exception`.
+- The missing namespace import is fixed in MC2IL branch `ffnova-fnptr-type-index-probe`, commit `48abbc43aa4d08f2ff591fce3be7cde1d4f4ae0c`.
+- Updated consumer workflow commit `2b330d1c8f2fc87b8bd6f35a048727dd264d2480`; retry [51537708549](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51537708549) queued. No generic class type name is claimed until its artifact/log is inspected.
+
+## Latest state of other long-running jobs
+
+At this update:
+- AESOption recovery [51535992802](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51535992802) failed; it used CLR nested-type selector `GCommon.AES+AESOption::.ctor`, but no successful result confirmed yet. A newer retry [51537508650](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51537508650) was queued.
+- AES initialization [51533582324](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533582324) still in recovery.
+- Resource/AES slices [51532935566](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51532935566): only `AES.DecryptText` finalized; `AES.Decrypt`, `ResDecryption.Decryption`, and `ResDecryption.CreateDecryptor` remain active.
+- CS room defaults [51533415726] still in progress; first-map, shop-weapon and BattleFlag lookup completed but all failed source-quality review.
+- No config tables decrypted or Unity-ready gameplay scripts produced at this checkpoint.

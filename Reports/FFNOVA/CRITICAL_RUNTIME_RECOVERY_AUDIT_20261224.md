@@ -115,3 +115,33 @@ Consequences:
 
 - The handover file `DEADLINE.txt` has been updated with this recovery snapshot.
 - The duplicate CI workflow was removed; keep the existing `ffnova-backend-ci.yml`.
+
+
+## Latest CI checkpoint — 2026-12-24 06:59 UTC
+
+### Workflow integrity
+The latest integrity check for commit `adc7eb9311ebb60b60634b960f57e7f1cddd8562` passed:
+- [Repository Integrity run 51531286457](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531286457) — success.
+
+### Active recovery jobs at this check
+The following runs had no final outcome or downloadable artifacts yet:
+- [Network crypto recovery 51531286747](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531286747): MC2IL build in progress; targeted recovery not yet started at the last step inspection.
+- [Decryption primitives recovery 51531213746](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531213746): two independent jobs (ResDecryption and AES decrypt helpers); MC2IL builds in progress. This overlaps the config_decrypt group in run 51529827410, so treat the outputs as duplicate evidence rather than separate implementation progress.
+- [Combat damage recovery 51531059963](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51531059963): MC2IL build succeeded; targeted recovery step for PlayerNetwork behavior/kinematics and PlayerReaper damage methods was running.
+- [Clash Squad logic recovery 51530826389](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51530826389): MC2IL build succeeded; targeted room/shop/battle-rule recovery step was running.
+- [Fast critical recovery 51529827410](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51529827410): csv_loader and skills_runtime completed with artifacts; config_decrypt and weapon_runtime still running without final artifacts.
+
+No output from an in-progress job should be counted as recovered until its job completes and an artifact is inspected.
+
+### Backend validation result
+A short-lived duplicate backend validation workflow run [51530919657](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51530919657) produced:
+- Protocol module tests: success.
+- Server module tests: success.
+- Default `go vet`: failure on the `copylocks` analyzer because generated Protobuf `Vector3` and `Quaternion` messages, which embed `protoimpl.MessageState` / a mutex, are copied or passed by value in gameplay code and tests.
+- Race tests and final server build in that duplicate workflow were skipped after vet failed.
+- The canonical `ffnova-backend-ci.yml` uses `go vet -copylocks=false`, so this particular duplicate run is not proof that the canonical workflow fails. The copy-by-value warning remains a real design concern: use pointer semantics or separate plain domain structs before treating the backend as production-ready.
+
+### Current interpretation
+- There are real successful recovery outputs for room/map, CSV loader, and skill selectors.
+- No network crypto, decryption, weapon runtime, or dedicated Clash Squad artifact had been finalized at this checkpoint.
+- No Unity compile, Android APK build, real authentication, original-client protocol compatibility, or two-client Clash Squad session is verified.

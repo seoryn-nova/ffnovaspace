@@ -134,6 +134,17 @@ jobs:
           print(json.dumps(summary, indent=2))
           PY
 
+      - name: Prune oversized reference PE images before ILSpy
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d il-audit-out ]; then
+            find il-audit-out -maxdepth 1 -type f -name '*.dll' -size +100M -print -delete
+          fi
+          test -s il-audit-out/Assembly-CSharp.dll
+          echo "Oversized reference PE images removed; recovered Assembly-CSharp.dll retained."
+
       - name: Decompile only CIL-audited method tokens with ILSpy
         if: always()
         continue-on-error: true
@@ -175,16 +186,6 @@ jobs:
           echo "Non-empty member outputs: $(wc -l < il-audit-out/decompiled-member-files.txt)"
           python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled-members \
             --output il-audit-out/decompiled-member-quality.json || true
-
-      - name: Prune oversized reference PE images
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -d il-audit-out ]; then
-            find il-audit-out -type f -name '*.dll' -size +100M -print -delete
-          fi
-          echo "Retained recovered Assembly-CSharp.dll and small reference assemblies."
 
       - name: Upload IL audit, recovered DLLs and logs
         if: always()

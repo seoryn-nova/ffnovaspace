@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  recover-priority-types:
-    name: Recover priority 1.62.2 types in isolated processes
+  recover-priority-method-groups:
+    name: Recover priority 1.62.2 methods in isolated groups
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -29,12 +29,21 @@ jobs:
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
           sparse-checkout-cone-mode: false
 
-      - name: Checkout fixed MC2IL recovery branch
+      - name: Checkout tested MC2IL recovery revision
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
           ref: 0ce4fa7762464358335c70c8bae7d7d298c27057
           path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="0ce4fa7762464358335c70c8bae7d7d298c27057"
+          echo "MC2IL revision: $actual"
+          test "$actual" = "$expected"
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -44,49 +53,45 @@ jobs:
       - name: Build MC2IL once
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
-      - name: Recover priority types separately
+      - name: Recover only selected gameplay methods in isolated groups
         shell: bash
         run: |
           set -uo pipefail
           mkdir -p recovery-sliced-out
-          targets=(
-            "GCommon.ConfigDataManager"
-            "COW.ActiveSkillData"
-            "COW.AvatarSkillData"
-            "COW.AvatarSkillDataManager"
-            "COW.CollectionDataManager"
-            "COW.GamePlay.Player"
-            "COW.GamePlay.PlayerNetwork"
-            "COW.MapConfigData"
-            "COW.RoomCreateRuleDataManager"
-            "COW.GameConfig"
-            "COW.CSSharedAvatarDataManager"
-            "COW.CSSharedItemDataManager"
+          game="free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk"
+
+          groups=(
+            "player_weapon|COW.GamePlay.Player::GetActiveWeapon,COW.GamePlay.Player::GetWeaponOnHand,COW.GamePlay.Player::GetWeaponType,COW.GamePlay.Player::GetCombinedWeapon,COW.GamePlay.Player::ReloadWeapon,COW.GamePlay.Player::SwapWeapon,COW.GamePlay.Player::OnWeaponReloadStarted,COW.GamePlay.Player::OnWeaponReloadFinished,COW.GamePlay.Player::CanCombineWeapon,COW.GamePlay.PlayerNetwork::SwapWeapon,COW.GamePlay.PlayerNetwork::OnWeaponReloadStarted,COW.GamePlay.PlayerNetwork::OnWeaponReloadFinished,COW.GamePlay.PlayerNetwork::SyncSecondWeaponDataStatus,COW.GamePlay.PlayerNetwork::SyncWeaponAmmoInClip,COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.CollectionDataManager::GetAllWeaponIds,COW.CollectionDataManager::FindWeaponScoreById"
+            "skills|COW.ActiveSkillData::get_SkillID,COW.ActiveSkillData::set_SkillID,COW.AvatarSkillData::GetSkillDesc,COW.AvatarSkillData::GetColorSkillDesc,COW.AvatarSkillData::GetSpSkillDesc,COW.AvatarSkillData::get_SkillId,COW.AvatarSkillData::get_SkillType,COW.AvatarSkillData::get_SkillParameter1,COW.AvatarSkillData::get_SkillParameter2,COW.AvatarSkillDataManager::GetAvatarSkillDataByLevel,COW.AvatarSkillDataManager::GetAvatarSkillDataBySkillID,COW.AvatarSkillDataManager::GetAvatarSkillList,COW.GamePlay.ActSkillManager::CheckSkillCanCast,COW.GamePlay.ActSkillManager::TryToCastSkillByIndex,COW.GamePlay.ActSkillManager::InitSkill,COW.GamePlay.ActSkillManager::FinishSkill,COW.GamePlay.ActSkillManager::UpdateSkill,COW.PetConfigDataManager::GetPetSkillDataByPetID"
+            "room_maps|COW.RoomCreateRuleDataManager::GetRoundNumConfigList,COW.RoomCreateRuleDataManager::GetInitCoinConfigList,COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType,COW.RoomCreateRuleDataManager::GetDropListConfigList,COW.RoomCreateRuleDataManager::GetHPConfigList,COW.MapConfigData::GetMapIDFromConfigID,COW.MapConfigData::GetModeIDFromConfigID,COW.MapConfigData::MakeConfigID,COW.GameConfig::ReadUrlFromLocalConfig,COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+            "csv_config|GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,COW.CollectionDataManager::LoadCSVData,COW.GameConfig::ReadAnnouncementInfoFromLocalCSV"
           )
-          for type_name in "${targets[@]}"; do
-            safe_name="${type_name//./_}"
-            output_dir="recovery-sliced-out/$safe_name"
+
+          for group in "${groups[@]}"; do
+            group_name="${group%%|*}"
+            selectors="${group#*|}"
+            output_dir="recovery-sliced-out/$group_name"
             mkdir -p "$output_dir"
-            echo "::group::Recover $type_name"
+            echo "::group::Recover method group $group_name"
             set +e
             dotnet run --no-build --configuration Release \
               --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
               --low-memory-mode \
-              --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+              --game-path "$game" \
               --output-as csharp \
               --csharp-assemblies Assembly-CSharp \
-              --recover-only "$type_name" \
+              --recover-only "$selectors" \
               --output-to "$output_dir" >"$output_dir/run.log" 2>&1
             exit_code=$?
             set -e
             echo "$exit_code" > "$output_dir/exit-code.txt"
             cs_count="$(find "$output_dir" -type f -name '*.cs' | wc -l | tr -d ' ')"
-            echo "Type: $type_name | exit: $exit_code | C# files: $cs_count"
-            tail -n 80 "$output_dir/run.log" || true
+            echo "Group: $group_name | exit: $exit_code | C# files: $cs_count"
+            tail -n 60 "$output_dir/run.log" || true
             echo "::endgroup::"
           done
 
-      - name: Summarize isolated recovery results
+      - name: Summarize grouped recovery
         shell: bash
         run: |
           set -euo pipefail
@@ -94,36 +99,36 @@ jobs:
           from pathlib import Path
           import json
           root = Path("recovery-sliced-out")
-          rows = []
+          groups = []
           for folder in sorted(p for p in root.iterdir() if p.is_dir()):
               code_path = folder / "exit-code.txt"
               code = int(code_path.read_text().strip()) if code_path.exists() else -1
               files = sorted(folder.rglob("*.cs"))
-              rows.append({
-                  "target": folder.name.replace("_", "."),
+              groups.append({
+                  "group": folder.name,
                   "exit_code": code,
                   "csharp_file_count": len(files),
                   "source_bytes": sum(p.stat().st_size for p in files),
                   "files": [str(p.relative_to(folder)) for p in files],
               })
           summary = {
-              "target_count": len(rows),
-              "successful_targets": sum(1 for row in rows if row["exit_code"] == 0 and row["csharp_file_count"] > 0),
-              "recovered_csharp_file_count": sum(row["csharp_file_count"] for row in rows),
-              "total_source_bytes": sum(row["source_bytes"] for row in rows),
-              "targets": rows,
+              "group_count": len(groups),
+              "successful_groups": sum(1 for g in groups if g["exit_code"] == 0 and g["csharp_file_count"] > 0),
+              "recovered_csharp_file_count": sum(g["csharp_file_count"] for g in groups),
+              "total_source_bytes": sum(g["source_bytes"] for g in groups),
+              "groups": groups,
           }
           (root / "recovery-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-          print(json.dumps({k: summary[k] for k in ("target_count", "successful_targets", "recovered_csharp_file_count", "total_source_bytes")}, indent=2))
+          print(json.dumps(summary, indent=2))
           if summary["recovered_csharp_file_count"] == 0:
-              raise SystemExit("No C# files were recovered in any isolated process.")
+              raise SystemExit("No priority C# methods were recovered.")
           PY
 
-      - name: Upload sliced recovery artifact
+      - name: Upload grouped recovery and diagnostic logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ffnova-priority-types-sliced-csharp-1-62-2
+          name: ffnova-priority-method-groups-csharp-1-62-2
           path: recovery-sliced-out/**
           if-no-files-found: warn
           retention-days: 14

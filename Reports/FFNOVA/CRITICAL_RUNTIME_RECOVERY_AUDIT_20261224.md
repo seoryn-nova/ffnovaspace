@@ -321,3 +321,30 @@ CI runs triggered by this commit:
 - [Backend Build and Tests 51534209017](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51534209017) — queued.
 
 This is a server-internal compatibility test for FFNOVA's own 4-byte length-prefixed protobuf protocol. The test seeds test account IDs directly in session state and intentionally bypasses login/authentication. It does NOT prove original Free Fire client protocol compatibility or authenticated matchmaking. No test result is claimed until CI completes.
+
+
+## Focused CS first-map selector rejected after source inspection — 2026-12-24 07:19 UTC
+
+The first finished job from the focused matrix:
+- Run: [51533415726](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726)
+- Job: `cs_first_map` — completed successfully as a process.
+- Artifact: [17746693668](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726/artifacts/17746693668)
+- Process exit: 0; one C# file, 10,656 bytes; selected CIL body count 1/1, no analysis/codegen failure.
+
+Manual inspection of `GetFirstMapConfig` rejects it as a valid recovered method:
+- Signature was emitted as `TypedReference` instead of the expected room-type/map configuration types.
+- Local dictionary becomes `Dictionary<TypedReference, List<TypedReference>>`.
+- Method tests `ContainsKey(0f)`, and `get_Item(0f)`; float zero is not a trustworthy reconstruction of the original room-type key.
+- Several native address expressions resolve from a null/default object, with explicit `*(uint*)null` reads and literal addresses represented as offsets from zero.
+- Return is cast through `TypedReference`; the returned list element is not type-resolved.
+- This is not safe code and does not reveal the CS map-selection rule. Keep the artifact as diagnostic evidence only.
+
+Focused matrix at the latest check:
+- `cs_room_defaults`: still in recovery.
+- `cs_first_map`: completed with rejected/invalid C# output above.
+- `cs_shop_weapon_list`: in recovery.
+- `cs_battle_flag_lookup`: queued.
+
+Other active recovery groups still have no new finalized artifacts at this checkpoint: TCP/UDP transport, network crypto, AES/ResDecryption, combat damage, config decrypt, and weapon runtime.
+
+Backend integration test run [51534209017](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51534209017) remained queued; no result yet for the new eight-client TCP Clash Squad internal test.

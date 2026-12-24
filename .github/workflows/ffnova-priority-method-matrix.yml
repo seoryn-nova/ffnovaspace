@@ -1,0 +1,132 @@
+name: FFNOVA Priority Method Recovery Matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-priority-method-matrix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-priority-method-matrix-1-62-2-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - name: player_weapon
+            selectors: "COW.GamePlay.Player::GetActiveWeapon,COW.GamePlay.Player::GetWeaponOnHand,COW.GamePlay.Player::GetWeaponType,COW.GamePlay.Player::GetCombinedWeapon,COW.GamePlay.Player::ReloadWeapon,COW.GamePlay.Player::SwapWeapon,COW.GamePlay.Player::OnWeaponReloadStarted,COW.GamePlay.Player::OnWeaponReloadFinished,COW.GamePlay.Player::CanCombineWeapon,COW.GamePlay.PlayerNetwork::SwapWeapon,COW.GamePlay.PlayerNetwork::OnWeaponReloadStarted,COW.GamePlay.PlayerNetwork::OnWeaponReloadFinished,COW.GamePlay.PlayerNetwork::SyncSecondWeaponDataStatus,COW.GamePlay.PlayerNetwork::SyncWeaponAmmoInClip,COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.CollectionDataManager::GetAllWeaponIds,COW.CollectionDataManager::FindWeaponScoreById"
+          - name: skills
+            selectors: "COW.ActiveSkillData::get_SkillID,COW.ActiveSkillData::set_SkillID,COW.AvatarSkillData::GetSkillDesc,COW.AvatarSkillData::GetColorSkillDesc,COW.AvatarSkillData::GetSpSkillDesc,COW.AvatarSkillData::get_SkillId,COW.AvatarSkillData::get_SkillType,COW.AvatarSkillData::get_SkillParameter1,COW.AvatarSkillData::get_SkillParameter2,COW.AvatarSkillDataManager::GetAvatarSkillDataByLevel,COW.AvatarSkillDataManager::GetAvatarSkillDataBySkillID,COW.AvatarSkillDataManager::GetAvatarSkillList,COW.GamePlay.ActSkillManager::CheckSkillCanCast,COW.GamePlay.ActSkillManager::TryToCastSkillByIndex,COW.GamePlay.ActSkillManager::InitSkill,COW.GamePlay.ActSkillManager::FinishSkill,COW.GamePlay.ActSkillManager::UpdateSkill,COW.PetConfigDataManager::GetPetSkillDataByPetID"
+          - name: room_maps
+            selectors: "COW.RoomCreateRuleDataManager::GetRoundNumConfigList,COW.RoomCreateRuleDataManager::GetInitCoinConfigList,COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType,COW.RoomCreateRuleDataManager::GetDropListConfigList,COW.RoomCreateRuleDataManager::GetHPConfigList,COW.MapConfigData::GetMapIDFromConfigID,COW.MapConfigData::GetModeIDFromConfigID,COW.MapConfigData::MakeConfigID,COW.GameConfig::ReadUrlFromLocalConfig,COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+          - name: network_crypto
+            selectors: "GCommon.NetworkCryptologyUtil::TeaDecrypt,GCommon.NetworkCryptologyUtil::TeaDecryptECB,GCommon.NetworkCryptologyUtil::TeaEncrypt,GCommon.NetworkCryptologyUtil::TeaEncryptECB,GCommon.NetworkCryptologyUtil::TeaEncrypt_Len,GCommon.TCPSession::Decrypt,GCommon.TCPSession::Encrypt,GCommon.HttpManager::Decrypt,GCommon.HttpManager::Encrypt,GCommon.AES::Encrypt,GCommon.AES::EncryptText"
+          - name: csv_config
+            selectors: "GCommon.AES::Decrypt,GCommon.AES::DecryptText,GCommon.ResDecryption::CreateDecryptor,GCommon.ResDecryption::Decryption,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,COW.CollectionDataManager::LoadCSVData,COW.GameConfig::ReadAnnouncementInfoFromLocalCSV"
+
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout CI-tested MC2IL revision
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 6d41a0d54003ac57cc8d97b6d6cd6dfc8a1fd440
+          path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="6d41a0d54003ac57cc8d97b6d6cd6dfc8a1fd440"
+          echo "MC2IL revision: $actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover selected methods
+        timeout-minutes: 60
+        shell: bash
+        env:
+          RECOVERY_SELECTORS: ${{ matrix.selectors }}
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          set -uo pipefail
+          output_dir="recovery-out/$RECOVERY_GROUP"
+          mkdir -p "$output_dir"
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "$RECOVERY_SELECTORS" \
+            --output-to "$output_dir" >"$output_dir/run.log" 2>&1
+          exit_code=$?
+          set -e
+          echo "$exit_code" > "$output_dir/exit-code.txt"
+          cs_count="$(find "$output_dir" -type f -name '*.cs' | wc -l | tr -d ' ')"
+          echo "Group: $RECOVERY_GROUP | process exit: $exit_code | C# files: $cs_count"
+          tail -n 100 "$output_dir/run.log" || true
+          if [ "$cs_count" -eq 0 ]; then
+            exit 1
+          fi
+
+      - name: Summarize method group
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root = Path("recovery-out") / os.environ["RECOVERY_GROUP"]
+          files = sorted(root.rglob("*.cs")) if root.exists() else []
+          code_file = root / "exit-code.txt"
+          summary = {
+              "group": os.environ["RECOVERY_GROUP"],
+              "process_exit_code": int(code_file.read_text().strip()) if code_file.exists() else None,
+              "recovered_csharp_file_count": len(files),
+              "source_bytes": sum(p.stat().st_size for p in files),
+              "files": [str(p.relative_to(root)) for p in files],
+          }
+          (root / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Upload this method group's CSharp and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-${{ matrix.name }}-csharp-1-62-2
+          path: recovery-out/${{ matrix.name }}/**
+          if-no-files-found: warn
+          retention-days: 14

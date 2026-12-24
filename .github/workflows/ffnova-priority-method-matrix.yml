@@ -92,14 +92,42 @@ jobs:
             exit 1
           fi
 
-      - name: Static audit recovered CSharp
+      - name: Static audit each selected recovered method
         if: always()
         shell: bash
         env:
           RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_SELECTORS: ${{ matrix.selectors }}
         run: |
+          set -uo pipefail
           output_dir="recovery-out/$RECOVERY_GROUP"
-          python3 Tools/RecoveryAudit/audit_recovered_csharp.py "$output_dir" --output "$output_dir/quality-report.json"
+          audit_dir="$output_dir/method-audits"
+          mkdir -p "$audit_dir"
+          IFS=',' read -r -a selectors <<< "$RECOVERY_SELECTORS"
+          audit_status=0
+          for selector in "${selectors[@]}"; do
+            safe="${selector//[^A-Za-z0-9_.-]/_}"
+            echo "Auditing selected method: $selector"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py "$output_dir" \
+              --selector "$selector" --output "$audit_dir/$safe.json" || audit_status=1
+          done
+          python3 - "$audit_dir" "$output_dir/quality-report.json" "$audit_status" <<'PY'
+          from pathlib import Path
+          import json, sys
+          audit_dir, output, audit_status = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+          reports=[json.loads(p.read_text()) for p in sorted(audit_dir.glob("*.json"))]
+          blocked=[r["selector"] for r in reports if r.get("quality") != "CLEAR_STATIC_SCREEN"]
+          payload={
+            "quality":"CLEAR_STATIC_SCREEN" if reports and not blocked and audit_status == 0 else "BLOCKED",
+            "method_count":len(reports),
+            "clear_method_count":sum(r.get("quality") == "CLEAR_STATIC_SCREEN" for r in reports),
+            "blocked_methods":blocked,
+            "methods":reports,
+          }
+          output.write_text(json.dumps(payload,indent=2),encoding="utf-8")
+          print(json.dumps({k:v for k,v in payload.items() if k != "methods"},indent=2))
+          raise SystemExit(0 if payload["quality"] == "CLEAR_STATIC_SCREEN" else 2)
+          PY
 
       - name: Summarize method group
         if: always()

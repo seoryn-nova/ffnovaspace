@@ -59,7 +59,12 @@ def audit(source_dir: Path) -> dict:
             "counts": counts,
         })
 
+    empty_files = [path for path in files if path.stat().st_size == 0]
+    non_empty_files = [path for path in files if path.stat().st_size > 0]
+
     blockers = []
+    if empty_files:
+        blockers.append(f"{len(empty_files)} C# source file(s) are empty; file presence alone is not recovered output.")
     if totals["void_generic_arguments"]:
         blockers.append("A generic type uses void as a type argument; this is invalid C#.")
     if totals["typedreference_generic_arguments"]:
@@ -77,7 +82,7 @@ def audit(source_dir: Path) -> dict:
     if totals["null_pointer_dereferences"]:
         blockers.append("Generated source contains null-pointer dereferences.")
 
-    if not files:
+    if not non_empty_files:
         quality = "NO_SOURCE"
     elif blockers:
         quality = "BLOCKED"
@@ -87,6 +92,8 @@ def audit(source_dir: Path) -> dict:
     return {
         "quality": quality,
         "source_file_count": len(files),
+        "non_empty_source_file_count": len(non_empty_files),
+        "empty_source_files": [str(path.relative_to(source_dir)) for path in empty_files],
         "source_bytes": sum(path.stat().st_size for path in files),
         "totals": totals,
         "blocking_reasons": blockers,

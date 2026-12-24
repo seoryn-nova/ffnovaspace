@@ -44,6 +44,46 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+      - name: Discover exact nested constructor selector from metadata
+        id: selector
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --find-method ".ctor" > aes-option/constructor-catalog.log 2>&1
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          lines=Path("aes-option/constructor-catalog.log").read_text(errors="replace").splitlines()
+          blocks=[]
+          current=[]
+          for line in lines:
+              if line.startswith("ASSEMBLY:") and current:
+                  blocks.append(current)
+                  current=[]
+              current.append(line)
+          if current:
+              blocks.append(current)
+          found=[]
+          for block in blocks:
+              text="\\n".join(block)
+              if "AESOption" not in text:
+                  continue
+              for line in block:
+                  if line.startswith("RECOVERY_SELECTOR:"):
+                      found.append(line.split(":",1)[1].strip())
+          if len(found)!=1:
+              print("AESOption constructor selector candidates:")
+              print("\\n".join(found) if found else "none")
+              raise SystemExit(f"Expected exactly one AESOption constructor selector, found {len(found)}")
+          selector=found[0]
+          print("Discovered exact selector:",selector)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("selector="+selector+"\\n")
+          PY
+
       - name: Recover AES option setup
         timeout-minutes: 25
         shell: bash

@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 6ce767961136bcf8c03e4ab667396919742425b2
+          ref: 6ce767961136bcf8c03a4ab667396919742425b2
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="6ce767961136bcf8c03e4ab667396919742425b2"
+          expected="6ce767961136bcf8c03a4ab667396919742425b2"
           test "$actual" = "$expected"
           echo "Using field-offset diagnostic MC2IL $actual"
 

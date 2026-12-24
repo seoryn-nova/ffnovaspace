@@ -1,0 +1,126 @@
+name: FFNOVA Clash Squad Essential Methods
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-cs-essential-methods.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-cs-essential-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - name: cs_room_defaults
+            selector: "COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig"
+          - name: cs_first_map
+            selector: "COW.RoomCreateRuleDataManager::GetFirstMapConfig"
+          - name: cs_shop_weapon_list
+            selector: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
+          - name: cs_battle_flag_lookup
+            selector: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout pinned MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: e3a836b6664c80fd050de7f7470db410acdc523b
+          path: mc2il
+
+      - name: Verify MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C mc2il rev-parse HEAD)" = "e3a836b6664c80fd050de7f7470db410acdc523b"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover one essential CS method
+        timeout-minutes: 25
+        shell: bash
+        env:
+          SELECTOR: ${{ matrix.selector }}
+          GROUP_NAME: ${{ matrix.name }}
+        run: |
+          set -uo pipefail
+          out="cs-essential/$GROUP_NAME"
+          mkdir -p "$out"
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "$SELECTOR" \
+            --output-to "$out" >"$out/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$out/exit-code.txt"
+          find "$out" -type f -name '*.cs' | sort > "$out/csharp-files.txt"
+          grep -E "Generated CIL bodies:|ERROR|Exception|Failed|Unsupported IL2CPP type tag" "$out/run.log" | tail -n 100 || true
+          count="$(wc -l < "$out/csharp-files.txt" | tr -d ' ')"
+          echo "Group=$GROUP_NAME Exit=$code CSharpFiles=$count"
+          if [ "$code" -ne 0 ] || [ "$count" -eq 0 ]; then exit 1; fi
+
+      - name: Summarize output
+        if: always()
+        shell: bash
+        env:
+          GROUP_NAME: ${{ matrix.name }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path("cs-essential")/os.environ["GROUP_NAME"]
+          files=sorted(root.rglob("*.cs")) if root.exists() else []
+          code=root/"exit-code.txt"
+          data={
+            "group":os.environ["GROUP_NAME"],
+            "exit_code":int(code.read_text().strip()) if code.exists() else None,
+            "csharp_file_count":len(files),
+            "source_bytes":sum(p.stat().st_size for p in files),
+            "files":[str(p.relative_to(root)) for p in files],
+          }
+          root.mkdir(parents=True,exist_ok=True)
+          (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
+          print(json.dumps(data,indent=2))
+          PY
+
+      - name: Upload essential CS output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-${{ matrix.name }}-1-62-2
+          path: cs-essential/${{ matrix.name }}/**
+          if-no-files-found: warn
+          retention-days: 14

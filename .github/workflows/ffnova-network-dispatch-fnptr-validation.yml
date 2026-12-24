@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-network-dispatch-fnptr-validation.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
   workflow_dispatch:
 
 permissions:
@@ -69,6 +70,13 @@ jobs:
           echo "ExitCode=$code CSharpFiles=$count"
           if [ "$count" -eq 0 ]; then exit 1; fi
 
+      - name: Static audit recovered CSharp
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py network-fnptr-check --output network-fnptr-check/quality-report.json
+
       - name: Summarize FNPTR type validation
         if: always()
         shell: bash
@@ -83,6 +91,7 @@ jobs:
                 "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
                 "csharp_file_count":len(files),
                 "source_bytes":sum(p.stat().st_size for p in files),
+                "quality":json.loads((root/"quality-report.json").read_text()).get("quality") if (root/"quality-report.json").exists() else "NO_REPORT",
                 "files":[str(p.relative_to(root)) for p in files]}
           (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
           print(json.dumps(data,indent=2))
@@ -96,3 +105,20 @@ jobs:
           path: network-fnptr-check/**
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Reject unusable CSharp output
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          from pathlib import Path
+          report=Path("network-fnptr-check/quality-report.json")
+          if not report.exists():
+              print("No CSharp quality report.")
+              sys.exit(1)
+          quality=json.loads(report.read_text()).get("quality")
+          print(f"Recovered source quality: {quality}")
+          if quality in ("BLOCKED","NO_SOURCE"):
+              sys.exit(1)
+          PY

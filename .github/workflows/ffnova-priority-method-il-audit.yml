@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-priority-method-il-audit.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
   workflow_dispatch:
 
 permissions:
@@ -27,6 +28,7 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
           sparse-checkout-cone-mode: false
 
       - name: Checkout CI-tested MC2IL type-bitfield decoder
@@ -96,24 +98,32 @@ jobs:
               raise SystemExit(0)
           raw = json.loads(audit_path.read_text(encoding="utf-8"))
           methods = raw.get("Methods", [])
-          selected = [m for m in methods if m.get("IsMetadataDefinition")]
+          selected = [
+              m for m in methods
+              if m.get("IsMetadataDefinition")
+              and m.get("Status") in ("Generated", "GeneratedWithNotImplemented", "GeneratedWithWarnings")
+          ]
           summary = {
               "group": "network_room_clash_squad_cil_quality",
               "process_exit_code": int(exit_path.read_text().strip()) if exit_path.exists() else None,
               "target": raw.get("Target"),
               "totals": raw.get("Totals"),
               "status_counts": raw.get("StatusCounts"),
-              "metadata_method_count": len(selected),
+              "metadata_method_count": len([m for m in methods if m.get("IsMetadataDefinition")]),
+              "generated_metadata_method_count": len(selected),
               "methods": [
                   {
                       "assembly": m.get("Assembly"),
                       "type": m.get("Type"),
                       "method": m.get("Method"),
                       "status": m.get("Status"),
+                      "metadata_token": m.get("MetadataToken"),
+                      "native_pointer": m.get("NativePointer"),
+                      "raw_machine_code_bytes": m.get("RawMachineCodeBytes"),
                       "cil_stack_audit_failed": m.get("CilStackAuditFailed"),
                       "not_implemented_instruction_count": m.get("NotImplementedInstructionCount"),
                       "isil_instruction_count": m.get("IsilInstructionCount"),
-                      "cil_instruction_count": m.get("FinalCilInstructionCount"),
+                      "cil_instruction_count": m.get("CilInstructionCount"),
                       "warnings": m.get("AnalysisWarnings"),
                       "detail": m.get("Detail"),
                   }
@@ -123,6 +133,51 @@ jobs:
           (root / "quality-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
           print(json.dumps(summary, indent=2))
           PY
+
+      - name: Decompile recovered priority types with ILSpy
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          dll="il-audit-out/Assembly-CSharp.dll"
+          if [ ! -s "$dll" ]; then
+            echo "Recovered Assembly-CSharp.dll is missing; ILSpy decompilation skipped."
+            exit 0
+          fi
+          mkdir -p il-audit-out/decompiled
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          types=(
+            "COW.UIModelCustomRoom"
+            "COW.RoomCreateRuleDataManager"
+            "COW.MapConfigData"
+            "COW.TDMLikeShopConfigDataManager"
+            "GCommon.NetworkMessageDispatcher"
+            "GCommon.TCPMsgPacket"
+          )
+          for type in "${types[@]}"; do
+            safe="${type//./_}"
+            out="il-audit-out/decompiled/$safe"
+            mkdir -p "$out"
+            echo "Decompiling $type"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "$out" "$dll" >"$out/decompile.stdout.log" 2>"$out/decompile.stderr.log" || true
+          done
+          find il-audit-out/decompiled -type f -name '*.cs' | sort > il-audit-out/decompiled-files.txt
+          echo "ILSpy CSharp files: $(wc -l < il-audit-out/decompiled-files.txt)"
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled \
+            --output il-audit-out/decompiled-quality.json || true
+
+      - name: Prune oversized reference PE images
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d il-audit-out ]; then
+            find il-audit-out -type f -name '*.dll' -size +100M -print -delete
+          fi
+          echo "Retained recovered Assembly-CSharp.dll and small reference assemblies."
 
       - name: Upload IL audit, recovered DLLs and logs
         if: always()

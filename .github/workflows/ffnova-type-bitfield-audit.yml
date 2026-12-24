@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 684ebc6b6270cbef9ef3cbda58e4ba1e470b687e
+          ref: c617c3a4420fb3bee9639dff57588128b73c14bb
           path: mc2il
 
       - name: Verify exact MC2IL audit revision
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="684ebc6b6270cbef9ef3cbda58e4ba1e470b687e"
+          expected="c617c3a4420fb3bee9639dff57588128b73c14bb"
           echo "MC2IL audit revision: $actual"
           test "$actual" = "$expected"
 

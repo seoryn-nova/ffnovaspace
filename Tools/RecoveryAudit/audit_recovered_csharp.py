@@ -66,13 +66,21 @@ def audit(source_dir: Path) -> dict:
         blockers.append("System.TypedReference is used as a generic type argument; this cannot be integrated as an ordinary C# generic.")
     if totals["typedreference_fields"]:
         blockers.append("System.TypedReference is emitted as a field; this is not a valid ordinary C# field declaration.")
+    if totals["typedreference_return_types"]:
+        blockers.append("System.TypedReference is emitted as a method return type; validate the IL type mapping before integration.")
+    if totals["missing_static_data_placeholders"]:
+        blockers.append("Static data contains unsupported placeholders; required field values are not recovered.")
+    if totals["stack_category_mismatch_comments"]:
+        blockers.append("Generated CIL contains unresolved evaluation-stack category mismatches.")
+    if totals["unsafe_read_calls"]:
+        blockers.append("Generated source contains raw Unsafe.Read operations; field/type layout requires IL-level verification.")
+    if totals["null_pointer_dereferences"]:
+        blockers.append("Generated source contains null-pointer dereferences.")
 
     if not files:
         quality = "NO_SOURCE"
     elif blockers:
         quality = "BLOCKED"
-    elif totals["stack_category_mismatch_comments"] or totals["unsafe_read_calls"] or totals["null_pointer_dereferences"]:
-        quality = "REVIEW_REQUIRED"
     else:
         quality = "INSPECT_MANUALLY"
 

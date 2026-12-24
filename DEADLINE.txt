@@ -641,3 +641,17 @@ FNPTR DATAPOINT SANITY CHECK — 2026-12-24 07:09 UTC
 - This value is outside the previously verified ARMv7 executable/text ranges and is not established as a valid pointer.
 - Do not dereference it or implement a function-signature parser assuming it is a pointer. It may be a sentinel, obfuscated value, or loader artifact; a raw type-table/mapping cross-check is needed.
 - Detailed audit updated at commit 05e5f238ad81e767fa02a757c26911a8b7030a95.
+
+
+CLASH SQUAD RECOVERY SPLIT — 2026-12-24 07:11 UTC
+
+- Added .github/workflows/ffnova-cs-essential-methods.yml in commit 2d0dc205df8820d1cd71e93e4216c64064ac2a62.
+- Run 51533415726 was queued at checkpoint.
+- Four isolated method jobs:
+  * COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig
+  * COW.RoomCreateRuleDataManager::GetFirstMapConfig
+  * COW.RoomCreateRuleDataManager::GetCSShopWeaponList
+  * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID
+- Purpose: bypass a slow broad six-selector group and identify whether one specific CS selector is blocking progress. Each job outputs a separate artifact and has a 25-minute recovery timeout.
+- This duplicates selected methods from broader run 51530826389 intentionally. Do not count as recovered until per-job artifact and C# source quality are checked.
+- Audit updated at commit 0a9c5eea84ed47c0cb40ebdc800ab5808126e9b8.

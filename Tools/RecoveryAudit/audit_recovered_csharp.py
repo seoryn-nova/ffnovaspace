@@ -19,7 +19,7 @@ PATTERNS = {
     ),
     "typedreference_fields": re.compile(
         r"(?m)^\s*(?:public|private|protected|internal)\s+"
-        r"(?:(?:static|readonly|unsafe|volatile)\s+)*TypedReference(?:\s*\[\])?\s+"
+        r"(?:(?:static|readonly|unsafe|volatile|const)\s+)*TypedReference(?:\s*\[\])?\s+"
         r"[A-Za-z_][\w]*\s*(?:=\s*[^;]+)?;"
     ),
     "typedreference_return_types": re.compile(

@@ -655,3 +655,16 @@ CLASH SQUAD RECOVERY SPLIT — 2026-12-24 07:11 UTC
 - Purpose: bypass a slow broad six-selector group and identify whether one specific CS selector is blocking progress. Each job outputs a separate artifact and has a 25-minute recovery timeout.
 - This duplicates selected methods from broader run 51530826389 intentionally. Do not count as recovered until per-job artifact and C# source quality are checked.
 - Audit updated at commit 0a9c5eea84ed47c0cb40ebdc800ab5808126e9b8.
+
+
+VERIFIED ROOM-RULE ACCESSORS — 2026-12-24 07:13 UTC
+
+- Reviewed the earlier room_maps C# output directly.
+- Reconstructed three high-confidence direct getters:
+  * GetHPConfigList() => m_HPConfigList (ARMv7 instance offset 16).
+  * GetRoundNumConfigList() => m_RoundNumConfigList (offset 40).
+  * GetInitCoinConfigList() => m_InitCoinConfigList (offset 44).
+- The generated bodies were direct Unsafe.Read operations whose offsets and generic list types match fields already declared in RoomCreateRuleDataManager. Normal C# candidates are documented at Reports/FFNOVA/VERIFIED_SIMPLE_ROOM_RULE_ACCESSORS_20261224.md.
+- Candidate report commit: 62ced40c0c6e65477f88c5ffccb29295e9b99b9b.
+- Main audit update: db1b28bc8fca443e930c254ce0df3106a058084c.
+- These three getters are verified source-level candidates only. They are not integrated/compiled in Unity. GetFirstMapConfig, GetCSShopWeaponList, MakeConfigID, GetModeIDFromConfigID, GetMapConfigIDListByRoomType and FindBattleFlagConfigDataByID remain unrecovered or rejected due malformed output.

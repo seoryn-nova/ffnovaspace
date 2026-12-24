@@ -68,9 +68,23 @@ func (g *Gateway) HandleMessage(sessionID string, msgID protocol.MessageId, payl
 		return
 	}
 
-	switch msgID {
-	case protocol.MessageId_ClientHello:
+	// ClientHello is the only message permitted before a guest session is
+	// established. Repeated handshakes must not rotate identities or leak stale
+	// account-to-session mappings.
+	if msgID == protocol.MessageId_ClientHello {
+		if sess.Player().AccountID != 0 {
+			g.sendError(sess, protocol.ErrorCode_AuthenticationFailed, "Session is already initialized", "duplicate_client_hello")
+			return
+		}
 		g.handleClientHello(sess, payload)
+		return
+	}
+	if sess.Player().AccountID == 0 {
+		g.sendError(sess, protocol.ErrorCode_AuthenticationFailed, "ClientHello is required before session operations", "hello_required")
+		return
+	}
+
+	switch msgID {
 	case protocol.MessageId_TestSessionRequest:
 		g.handleTestSession(sess, payload)
 	case protocol.MessageId_JoinLobbyRequest:

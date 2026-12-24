@@ -4,8 +4,6 @@ import (
 	"log"
 	"math"
 	"time"
-
-	"ffnova/backend/protocol"
 )
 
 const (
@@ -42,10 +40,26 @@ type PositionHistory struct {
 	maxSize   int
 }
 
+// Vector3 and Quaternion are lightweight gameplay-domain values. Never store or
+// pass generated protobuf messages by value because protobuf messages contain
+// internal synchronization state and must be treated as pointer-owned objects.
+type Vector3 struct {
+	X float32
+	Y float32
+	Z float32
+}
+
+type Quaternion struct {
+	X float32
+	Y float32
+	Z float32
+	W float32
+}
+
 type TimestampedPosition struct {
-	Position  protocol.Vector3
-	Rotation  protocol.Quaternion
-	Velocity  protocol.Vector3
+	Position  Vector3
+	Rotation  Quaternion
+	Velocity  Vector3
 	Timestamp int64 // Unix millis
 	State     PlayerMovementState
 	Stance    PlayerStance
@@ -78,7 +92,7 @@ func NewPositionValidator() *PositionValidator {
 	}
 }
 
-func (v *PositionValidator) ValidateUpdate(accountID uint64, pos protocol.Vector3, rot protocol.Quaternion, vel protocol.Vector3, state PlayerMovementState, stance PlayerStance) (bool, string) {
+func (v *PositionValidator) ValidateUpdate(accountID uint64, pos Vector3, rot Quaternion, vel Vector3, state PlayerMovementState, stance PlayerStance) (bool, string) {
 	hist, exists := v.history[accountID]
 	if !exists {
 		hist = &PositionHistory{
@@ -231,7 +245,7 @@ func (v *CombatValidator) registerDefaultWeapons() {
 	}
 }
 
-func (v *CombatValidator) ValidateShot(accountID uint64, weaponID string, hit protocol.Vector3, damage float64, isHeadshot bool, distance float64) (bool, string, float64) {
+func (v *CombatValidator) ValidateShot(accountID uint64, weaponID string, hit Vector3, damage float64, isHeadshot bool, distance float64) (bool, string, float64) {
 	data, ok := v.weaponData[weaponID]
 	if !ok {
 		// Unknown weapon - allow but log
@@ -277,7 +291,7 @@ func (v *CombatValidator) ValidateShot(accountID uint64, weaponID string, hit pr
 	return true, "", damage
 }
 
-func (v *CombatValidator) ValidateHit(accountID uint64, targetID uint64, weaponID string, hitPos protocol.Vector3, hitNormal protocol.Vector3, isHeadshot bool) (bool, string) {
+func (v *CombatValidator) ValidateHit(accountID uint64, targetID uint64, weaponID string, hitPos Vector3, hitNormal Vector3, isHeadshot bool) (bool, string) {
 	// Could add additional validation:
 	// - Line of sight check (would need map data)
 	// - Hit angle validation
@@ -294,7 +308,7 @@ func (v *CombatValidator) Cleanup(accountID uint64) {
 type MatchStateValidator struct {
 	matchStartTime int64
 	roundStartTime int64
-	zoneCenter     protocol.Vector3
+	zoneCenter     Vector3
 	zoneRadius     float64
 	zoneDamage     float64
 }
@@ -311,13 +325,13 @@ func (v *MatchStateValidator) SetRoundStart(timestamp int64) {
 	v.roundStartTime = timestamp
 }
 
-func (v *MatchStateValidator) SetZone(center protocol.Vector3, radius, damage float64) {
+func (v *MatchStateValidator) SetZone(center Vector3, radius, damage float64) {
 	v.zoneCenter = center
 	v.zoneRadius = radius
 	v.zoneDamage = damage
 }
 
-func (v *MatchStateValidator) ValidateZoneDamage(accountID uint64, position protocol.Vector3) (float64, bool) {
+func (v *MatchStateValidator) ValidateZoneDamage(accountID uint64, position Vector3) (float64, bool) {
 	if v.zoneRadius <= 0 {
 		return 0, false
 	}
@@ -349,20 +363,20 @@ func (v *MatchStateValidator) GetRoundElapsed() float64 {
 
 // Geometry helpers operate on generated protobuf structs. Go forbids adding
 // methods to types defined in another package.
-func vectorDistance(v, other protocol.Vector3) float64 {
+func vectorDistance(v, other Vector3) float64 {
 	dx := float64(v.X - other.X)
 	dy := float64(v.Y - other.Y)
 	dz := float64(v.Z - other.Z)
 	return math.Sqrt(dx*dx + dy*dy + dz*dz)
 }
 
-func vectorDistance2D(v, other protocol.Vector3) float64 {
+func vectorDistance2D(v, other Vector3) float64 {
 	dx := float64(v.X - other.X)
 	dz := float64(v.Z - other.Z)
 	return math.Sqrt(dx*dx + dz*dz)
 }
 
-func quaternionAngle(v, other protocol.Quaternion) float64 {
+func quaternionAngle(v, other Quaternion) float64 {
 	dot := float64(v.X)*float64(other.X) + float64(v.Y)*float64(other.Y) +
 		float64(v.Z)*float64(other.Z) + float64(v.W)*float64(other.W)
 	dot = math.Max(-1.0, math.Min(1.0, dot))

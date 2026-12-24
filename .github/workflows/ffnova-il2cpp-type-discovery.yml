@@ -44,25 +44,43 @@ jobs:
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
-      - name: Find exact methods for priority systems
+      - name: Discover assemblies and priority methods without losing partial logs
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p discovery-out
-          for query in Weapon Skill Config Csv ResDecryption; do
-            log="discovery-out/$query.txt"
+          game="free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk"
+          run_query() {
+            name="$1"
+            shift
+            log="discovery-out/$name.txt"
+            echo "::group::Discovery $name"
+            set +e
             dotnet run --no-build --configuration Release \
               --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
-              --low-memory-mode \
-              --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
-              --find-method "$query" > "$log" 2>&1
-            echo "$query: $(grep -c '^RECOVERY_SELECTOR:' "$log" || true) method selectors"
-          done
+              --low-memory-mode --game-path "$game" "$@" >"$log" 2>&1
+            code=$?
+            set -e
+            echo "$code" >"discovery-out/$name.exit-code.txt"
+            count="$(grep -c '^RECOVERY_SELECTOR:' "$log" 2>/dev/null || true)"
+            echo "Query: $name | exit: $code | selector count: $count"
+            tail -n 30 "$log" || true
+            echo "::endgroup::"
+          }
+          set +e
+          run_query "assemblies" --list-assemblies
+          run_query "Weapon" --find-method Weapon
+          run_query "Skill" --find-method Skill
+          run_query "Config" --find-method Config
+          run_query "Csv" --find-method Csv
+          run_query "ResDecryption" --find-method ResDecryption
+          set -e
 
       - name: Upload selector discovery report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ffnova-il2cpp-priority-selector-discovery
           path: discovery-out/**
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14

@@ -38,7 +38,7 @@ PATTERNS = {
     "raw_pointer_dereferences": re.compile(
         r"\*\s*\([^\n;]*?\*\s*\)\s*(?!null\b)"
     ),
-    "native_static_fallbacks": re.compile(r"\(0uL\s*\+\s*\d+uL\)"),
+    "native_static_fallbacks": re.compile(r"\(0uL\s*\+\s*\d+uL\)|\(nuint\)0u\s*\+\s*\(nuint\)\d+u"),
     "missing_static_data_placeholders": re.compile(r"Not supported:\s*data\(\)"),
     "excluded_method_bodies": re.compile(
         r'NotSupportedException\(\s*"Method body excluded by --recover-only\."\s*\)'

@@ -145,7 +145,7 @@ jobs:
           test -s il-audit-out/Assembly-CSharp.dll
           echo "Oversized reference PE images removed; recovered Assembly-CSharp.dll retained."
 
-      - name: Decompile only CIL-audited method tokens with ILSpy
+      - name: Decompile selected types by full name with ILSpy
         if: always()
         continue-on-error: true
         shell: bash
@@ -154,38 +154,54 @@ jobs:
           dll="il-audit-out/Assembly-CSharp.dll"
           summary="il-audit-out/quality-summary.json"
           if [ ! -s "$dll" ] || [ ! -s "$summary" ]; then
-            echo "Recovered assembly or quality summary is missing; member decompilation skipped."
+            echo "Recovered assembly or quality summary is missing; type decompilation skipped."
             exit 0
           fi
-          mkdir -p il-audit-out/decompiled-members
+          mkdir -p il-audit-out/decompiled-types
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
-          python3 - <<'PY' > il-audit-out/decompiled-members/methods.tsv
-          import json, re
-          from pathlib import Path
-          data=json.loads(Path("il-audit-out/quality-summary.json").read_text())
-          for item in data.get("methods", []):
-              token=item.get("metadata_token")
-              if token is None:
-                  continue
-              identity=f"{item.get('type','type')} {item.get('method','method')}"
-              safe=re.sub(r"[^A-Za-z0-9_.-]+","_",identity).strip("_")[:140]
-              print(f"{int(token):08X}\t{safe}")
-          PY
-          count=0
-          while IFS=$'\t' read -r token safe; do
-            [ -n "$token" ] || continue
-            out="il-audit-out/decompiled-members/${token}_${safe}.cs"
-            echo "Decompiling MethodDef 0x$token: $safe"
+          types=(
+            "COW.MapConfigData"
+            "COW.RoomCreateRuleDataManager"
+            "COW.UIModelCustomRoom"
+            "COW.TDMLikeShopConfigDataManager"
+            "GCommon.NetworkMessageDispatcher"
+            "GCommon.TCPMsgPacket"
+          )
+          for type in "${types[@]}"; do
+            safe="${type//./_}"
+            out="il-audit-out/decompiled-types/$safe"
+            mkdir -p "$out"
+            echo "Decompiling type $type by full name"
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-              --member "0x$token" --languageversion CSharp7_3 "$dll" \
-              >"$out" 2>"$out.stderr.log" || true
-            count=$((count + 1))
-          done < il-audit-out/decompiled-members/methods.tsv
-          find il-audit-out/decompiled-members -type f -name '*.cs' -size +0c | sort > il-audit-out/decompiled-member-files.txt
-          echo "Attempted member decompilations: $count"
-          echo "Non-empty member outputs: $(wc -l < il-audit-out/decompiled-member-files.txt)"
-          python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled-members \
-            --output il-audit-out/decompiled-member-quality.json || true
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "$out" "$dll" >"$out/decompile.stdout.log" 2>"$out/decompile.stderr.log" || true
+          done
+          find il-audit-out/decompiled-types -type f -name '*.cs' -size +0c | sort > il-audit-out/decompiled-type-files.txt
+          echo "Non-empty decompiled type files: $(wc -l < il-audit-out/decompiled-type-files.txt)"
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled-types \
+            --output il-audit-out/decompiled-type-quality.json || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path("il-audit-out/decompiled-types")
+          needles=[
+            "MakeConfigID","GetMapIDFromConfigID","GetModeIDFromConfigID",
+            "GetFirstMapConfig","GetCSShopWeaponList","InitDefaultCSSettingFromConfig",
+            "GetDropListConfigList","RegisterHandler","UnregisterHandlers","GetCmdType",
+            "Invoke","Unserialize","Serialize",
+          ]
+          rows=[]
+          for path in sorted(root.rglob("*.cs")):
+              if path.stat().st_size==0: continue
+              text=path.read_text(encoding="utf-8",errors="replace")
+              for needle in needles:
+                  if needle in text:
+                      rows.append({"file":str(path.relative_to(root)),"symbol":needle,
+                                   "occurrences":text.count(needle)})
+          Path("il-audit-out/decompiled-type-symbols.json").write_text(
+              json.dumps(rows,indent=2),encoding="utf-8")
+          print(json.dumps(rows,indent=2))
+          PY
 
       - name: Upload IL audit, recovered DLLs and logs
         if: always()

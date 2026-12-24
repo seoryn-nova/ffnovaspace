@@ -237,3 +237,14 @@ A token-level audit over the four recovered files found:
 - Two `NetworkMessageHandler<void>` uses; `void` cannot be used as a generic type argument in C#.
 
 Thus the 14/14 CIL success is not a C# compilation result. The output is visibly not compilable as Unity 2018 C# 7.3 and must remain a diagnostic artifact.
+
+
+### Root cause isolated for the dispatcher FNPTR warnings
+
+The enum value is not an arbitrary unknown tag:
+- IL2CPP defines `IL2CPP_TYPE_FNPTR = 0x1B` and documents its payload as a full method signature.
+- In the pinned MC2IL source, `Il2CppTypeEnum` includes `IL2CPP_TYPE_FNPTR`, but `Il2CppTypeToContext.ResolveIl2CppType` has no explicit FNPTR branch.
+- Therefore FNPTR reaches the generic unsupported-type fallback, where it is emitted as `System.Object`.
+- This loses the native function-pointer signature and can corrupt delegate / calli-related method signatures.
+
+No unsafe guessed parser was added. The actual 1.62.2 encoding and how the FNPTR payload is represented in the ARMv7 runtime metadata still need to be established before implementing a faithful reader. A blanket IntPtr or Object fallback may keep analysis alive but cannot be described as a recovered function signature.

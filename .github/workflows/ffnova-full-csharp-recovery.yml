@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 9dc9d4838c5ef398f06788c6251f6a9e43b42519
+          ref: e914736b2c2c509d2748a69ed5e97377a52c9beb
           path: mc2il
 
       - name: Record exact source revisions
@@ -44,7 +44,7 @@ jobs:
           echo "FFNOVA input commit: $(git rev-parse HEAD)"
           actual="$(git -C mc2il rev-parse HEAD)"
           echo "MC2IL recovery commit: $actual"
-          expected="9dc9d4838c5ef398f06788c6251f6a9e43b42519"
+          expected="e914736b2c2c509d2748a69ed5e97377a52c9beb"
           test "$actual" = "$expected"
 
       - name: Set up .NET 10

@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"crypto/tls"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -22,106 +25,154 @@ import (
 )
 
 var (
-	addr        = flag.String("addr", ":7777", "server address")
-	tlsCert     = flag.String("tls-cert", "", "TLS certificate file")
-	tlsKey      = flag.String("tls-key", "", "TLS key file")
-	debug       = flag.Bool("debug", false, "enable debug logging")
+	addr       = flag.String("addr", ":7777", "raw TCP game address")
+	wsAddr     = flag.String("ws-addr", ":7778", "WebSocket diagnostic address")
+	tlsCert    = flag.String("tls-cert", "", "TLS certificate file")
+	tlsKey     = flag.String("tls-key", "", "TLS key file")
+	debug      = flag.Bool("debug", false, "enable debug logging")
 )
 
 const (
 	ProtocolVersion = 1
-	ServerID        = "ffnova-1.62.2-server"
+	ServerID = "ffnova-1.62.2-server"
 	HeartbeatInterval = 15 * time.Second
-	ClientTimeout   = 45 * time.Second
+	ClientTimeout = 45 * time.Second
 )
 
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool { return true },
-	ReadBufferSize:  1024,
+	ReadBufferSize: 1024,
 	WriteBufferSize: 1024,
 }
 
 type Server struct {
-	mu            sync.RWMutex
-	sessions      map[string]*session.Session
-	lobbies       *lobby.Manager
-	matchmaking   *matchmaking.Manager
-	gateway       *gateway.Gateway
-	shutdownChan  chan struct{}
-	wg            sync.WaitGroup
+	mu sync.RWMutex
+	sessions map[string]*session.Session
+	lobbies *lobby.Manager
+	matchmaking *matchmaking.Manager
+	gateway *gateway.Gateway
+	shutdownChan chan struct{}
+	wg sync.WaitGroup
+	tcpListener net.Listener
+	httpServer *http.Server
 }
 
 func NewServer() *Server {
 	s := &Server{
-		sessions:     make(map[string]*session.Session),
-		lobbies:      lobby.NewManager(),
-		matchmaking:  matchmaking.NewManager(),
-		gateway:      gateway.NewGateway(),
+		sessions: make(map[string]*session.Session),
+		lobbies: lobby.NewManager(),
+		matchmaking: matchmaking.NewManager(),
+		gateway: gateway.NewGateway(),
 		shutdownChan: make(chan struct{}),
 	}
-
 	s.gateway.SetLobbyManager(s.lobbies)
 	s.gateway.SetMatchmakingManager(s.matchmaking)
+	s.lobbies.SetGateway(s.gateway)
 	s.matchmaking.SetLobbyManager(s.lobbies)
-
+	s.matchmaking.SetGateway(s.gateway)
 	return s
 }
 
 func (s *Server) Run() error {
-	// HTTP handler for WebSocket upgrades
-	http.HandleFunc("/ws", s.handleWebSocket)
+	if (*tlsCert == "") != (*tlsKey == "") {
+		return fmt.Errorf("both -tls-cert and -tls-key must be provided together")
+	}
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return fmt.Errorf("listen for game TCP on %s: %w", *addr, err)
+	}
+	if *tlsCert != "" {
+		certificate, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
+		if err != nil {
+			_ = listener.Close()
+			return fmt.Errorf("load TCP TLS certificate: %w", err)
+		}
+		listener = tls.NewListener(listener, &tls.Config{
+			Certificates: []tls.Certificate{certificate},
+			MinVersion: tls.VersionTLS12,
+		})
+	}
+	s.tcpListener = listener
 
-	// Health check
-	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ws", s.handleWebSocket)
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("OK"))
+		_, _ = w.Write([]byte("OK"))
 	})
-
-	server := &http.Server{
-		Addr:         *addr,
-		ReadTimeout:  30 * time.Second,
+	s.httpServer = &http.Server{
+		Addr: *wsAddr,
+		Handler: mux,
+		ReadTimeout: 30 * time.Second,
 		WriteTimeout: 30 * time.Second,
 	}
 
-	// Start cleanup goroutine
-	s.wg.Add(1)
+	s.wg.Add(3)
 	go s.cleanupLoop()
-
-	// Start matchmaking loop
-	s.wg.Add(1)
 	go s.matchmakingLoop()
+	go s.acceptTCP(listener)
 
-	// Start server
 	go func() {
 		var err error
-		if *tlsCert != "" && *tlsKey != "" {
-			log.Printf("Starting HTTPS server on %s", *addr)
-			err = server.ListenAndServeTLS(*tlsCert, *tlsKey)
+		if *tlsCert != "" {
+			log.Printf("Starting WebSocket diagnostics on HTTPS %s", *wsAddr)
+			err = s.httpServer.ListenAndServeTLS(*tlsCert, *tlsKey)
 		} else {
-			log.Printf("Starting HTTP server on %s", *addr)
-			err = server.ListenAndServe()
+			log.Printf("Starting WebSocket diagnostics on HTTP %s", *wsAddr)
+			err = s.httpServer.ListenAndServe()
 		}
 		if err != nil && err != http.ErrServerClosed {
-			log.Printf("Server error: %v", err)
+			log.Printf("WebSocket diagnostics server error: %v", err)
 		}
 	}()
 
-	// Wait for shutdown signal
+	log.Printf("FFNOVA 1.62.2 TCP server listening on %s", *addr)
+	log.Printf("Protocol version: %d; server ID: %s", ProtocolVersion, ServerID)
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	<-sigChan
+	signal.Stop(sigChan)
 
 	log.Println("Shutting down...")
 	close(s.shutdownChan)
+	_ = listener.Close()
 
-	// Graceful shutdown
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	server.Shutdown(ctx)
+	if err := s.httpServer.Shutdown(ctx); err != nil {
+		log.Printf("HTTP shutdown: %v", err)
+	}
+
+	s.mu.RLock()
+	active := make([]*session.Session, 0, len(s.sessions))
+	for _, sess := range s.sessions {
+		active = append(active, sess)
+	}
+	s.mu.RUnlock()
+	for _, sess := range active {
+		sess.Close()
+	}
 
 	s.wg.Wait()
 	log.Println("Server stopped")
 	return nil
+}
+
+func (s *Server) acceptTCP(listener net.Listener) {
+	defer s.wg.Done()
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			select {
+			case <-s.shutdownChan:
+				return
+			default:
+				log.Printf("TCP accept error: %v", err)
+				continue
+			}
+		}
+		s.startSession(session.NewTCPSession(conn, s.gateway))
+	}
 }
 
 func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
@@ -130,15 +181,16 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		log.Printf("WebSocket upgrade failed: %v", err)
 		return
 	}
+	s.startSession(session.NewSession(conn, s.gateway))
+}
 
-	clientSession := session.NewSession(conn, s.gateway)
-	s.addSession(clientSession)
-
+func (s *Server) startSession(sess *session.Session) {
+	s.addSession(sess)
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		clientSession.Run()
-		s.removeSession(clientSession.ID())
+		sess.Run()
+		s.removeSession(sess.ID())
 	}()
 }
 
@@ -179,7 +231,6 @@ func (s *Server) cleanupLoop() {
 	defer s.wg.Done()
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
-
 	for {
 		select {
 		case <-s.shutdownChan:
@@ -193,7 +244,6 @@ func (s *Server) cleanupLoop() {
 func (s *Server) cleanupStaleSessions() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	now := time.Now()
 	for id, sess := range s.sessions {
 		if now.Sub(sess.LastActivity()) > ClientTimeout {
@@ -206,9 +256,8 @@ func (s *Server) cleanupStaleSessions() {
 
 func (s *Server) matchmakingLoop() {
 	defer s.wg.Done()
-	ticker := time.NewTicker(1 * time.Second)
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-
 	for {
 		select {
 		case <-s.shutdownChan:
@@ -221,15 +270,9 @@ func (s *Server) matchmakingLoop() {
 
 func main() {
 	flag.Parse()
-
 	if *debug {
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 	}
-
-	log.Printf("FFNOVA 1.62.2 Server starting...")
-	log.Printf("Protocol version: %d", ProtocolVersion)
-	log.Printf("Server ID: %s", ServerID)
-
 	server := NewServer()
 	if err := server.Run(); err != nil {
 		log.Fatalf("Server failed: %v", err)

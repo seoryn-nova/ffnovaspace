@@ -28,6 +28,20 @@ func NewGateway() *Gateway {
 	}
 }
 
+// RegisterSession makes a newly accepted transport session routable before
+// its first ClientHello arrives. HandleMessage needs this map entry to dispatch
+// ClientHello, so registration cannot be deferred until inside that handler.
+func (g *Gateway) RegisterSession(sessionID string, candidate interface{}) {
+	sess, ok := candidate.(*session.Session)
+	if !ok || sess == nil || sessionID == "" {
+		return
+	}
+	g.mu.Lock()
+	g.sessions[sessionID] = sess
+	g.mu.Unlock()
+}
+
+
 func (g *Gateway) SetLobbyManager(mgr *lobby.Manager) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

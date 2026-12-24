@@ -258,3 +258,19 @@ A fresh count over the complete message-dispatch recovery log found:
 - This value is outside the previously verified ARMv7 executable/text mapping ranges and does not resemble a valid mapped pointer in the input image.
 - Therefore the current evidence does NOT establish that `Il2CppType.Data.Dummy` for these entries is a directly dereferenceable pointer to a method signature. It may be a sentinel, protected/encoded representation, or an artifact of how the type records are loaded.
 - Do not dereference `0x1F1F1F0C` or implement a method-signature parser based on that value. A raw type-table diagnostic and cross-check against native image mappings is required first.
+
+
+## Focused Clash Squad recovery matrix added — 2026-12-24 07:11 UTC
+
+To avoid waiting on the broader six-method job alone, a narrower four-job workflow was added:
+- Workflow: `.github/workflows/ffnova-cs-essential-methods.yml`
+- Commit: `2d0dc205df8820d1cd71e93e4216c64064ac2a62`
+- Run: [51533415726](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51533415726) — queued at the time this checkpoint was written.
+- Isolated one-selector jobs:
+  1. `COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig`
+  2. `COW.RoomCreateRuleDataManager::GetFirstMapConfig`
+  3. `COW.RoomCreateRuleDataManager::GetCSShopWeaponList`
+  4. `COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID`
+- Each job has a 25-minute method-recovery timeout, uses the exact pinned MC2IL commit, and uploads separate source/log artifacts.
+- This duplicates a subset of the wider Clash Squad run `51530826389` intentionally, to isolate any slow/failing selector and retrieve the most critical methods first.
+- No result is claimed until each job completes and its artifact passes source-quality inspection.

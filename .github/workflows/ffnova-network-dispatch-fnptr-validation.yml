@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 343290095cc40280ae9b628f809c6398b7cdc073
+          ref: 12d3392b48ab632b68dd215169d9a768720567f3
           path: mc2il
 
       - name: Verify exact MC2IL commit
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="343290095cc40280ae9b628f809c6398b7cdc073"
+          expected="12d3392b48ab632b68dd215169d9a768720567f3"
           test "$actual" = "$expected"
 
       - name: Set up .NET 10

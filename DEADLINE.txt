@@ -428,3 +428,51 @@ LATEST FOLLOW-UP — 2026-12-24 07:00 UTC / AFRICA-ALGIERS
 - Fast recovery run 51529827410 still had config_decrypt and weapon_runtime active; csv_loader and skills_runtime are complete and their artifacts are verified.
 - Detailed audit updated in Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 41fecea47d124646e72a9013ac6268b6b498f130.
 - Network transport source is analysis-only until method bodies/types are audited. No claim of compatible packet framing, authenticated login, Unity compilation or live Clash Squad is yet made.
+
+
+LATEST CHECKPOINT — 2026-12-24 07:01 UTC
+
+Backend copylock correction:
+  PR #1: https://github.com/seoryn-nova/ffnovaspace/pull/1
+  Merged commit: 6fb53f07eab14d2838a66a616d4c9a5208947a79
+  Change:
+    - Introduced gameplay-owned Vector3 and Quaternion value structs.
+    - Convert protobuf objects at network ingress/egress.
+    - Gameplay state, validators, interfaces and test mocks no longer copy
+      generated protobuf MessageState mutexes by value.
+  Pre-merge PR run 51531542623 — success (protocol tests/vet/build and
+  server tests/vet/build all completed successfully).
+  Post-merge Backend CI run 51531739044 — in progress at last check.
+
+More network recovery workflows currently active:
+  - Network Transport Recovery run 51531624615:
+      udp_transport, tcp_session_transport, message_dispatch jobs.
+      All had completed checkout/revision verification and were building
+      the pinned MC2IL tool at last check.
+  - Network Crypto Recovery run 51531286747:
+      MC2IL build passed; network crypto recovery step in progress.
+  These runs are relevant to authenticated session and transport behavior.
+
+Current active recovery runs at this checkpoint:
+  - Fast Critical Logic 51529827410:
+      csv_loader and skills_runtime succeeded; config_decrypt and
+      weapon_runtime still recovering.
+  - Clash Squad Logic 51530826389:
+      MC2IL build passed; CS room/shop/battle rules recovery running.
+  - Combat Damage 51531059963:
+      MC2IL build passed; core damage/player network recovery running.
+  - Decryption Primitives 51531213746:
+      MC2IL build passed in both aes_helpers and res_decryption jobs;
+      both recovery steps running.
+  - Backend CI after merge 51531739044 — in progress.
+  - Transport Recovery 51531624615 — in progress.
+  - Network Crypto Recovery 51531286747 — in progress.
+
+The repository now has active parallel paths for:
+  1) CSV/config decryption,
+  2) weapon and skill logic,
+  3) Clash Squad room/shop rules,
+  4) combat damage/player networking,
+  5) TCP/UDP message transport,
+  6) network crypto/session negotiation,
+  7) Go backend integrity.

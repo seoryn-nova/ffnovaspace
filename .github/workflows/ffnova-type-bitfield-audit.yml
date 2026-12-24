@@ -1,0 +1,109 @@
+name: FFNOVA ARMv7 IL2CPP Type Bitfield Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-type-bitfield-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-type-bitfield-audit-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit raw IL2CPP type bitfields
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout read-only MC2IL type audit
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 62d1ea5c24a1c752eb8e86d875603a8cb92cd08c
+          path: mc2il
+
+      - name: Verify exact MC2IL audit revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="62d1ea5c24a1c752eb8e86d875603a8cb92cd08c"
+          echo "MC2IL audit revision: $actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build audited MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Audit game type bitfields without method recovery
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p type-bitfield-audit
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --list-assemblies >type-bitfield-audit/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > type-bitfield-audit/exit-code.txt
+          grep -F "[FFNOVA_TYPEBIT_AUDIT]" type-bitfield-audit/run.log | tee type-bitfield-audit/type-bitfield-audit.txt || true
+          echo "Audit exit code: $code"
+          if ! grep -Fq "[FFNOVA_TYPEBIT_AUDIT] count=" type-bitfield-audit/run.log; then
+            echo "Required type-bitfield audit marker was not produced."
+            exit 2
+          fi
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+
+      - name: Summarize raw type audit
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("type-bitfield-audit")
+          log = root / "run.log"
+          lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+          audit = [line for line in lines if "[FFNOVA_TYPEBIT_AUDIT]" in line]
+          exit_file = root / "exit-code.txt"
+          data = {
+              "group": "armv7_metadata_24_1_type_bitfield_audit",
+              "process_exit_code": int(exit_file.read_text().strip()) if exit_file.exists() else None,
+              "audit_marker_count": len(audit),
+              "audit_summary": next((line for line in audit if "count=" in line), None),
+              "audit_lines": audit,
+          }
+          (root / "summary.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+          print(json.dumps(data, indent=2))
+          PY
+
+      - name: Upload raw type-bitfield diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-type-bitfield-audit-1-62-2
+          path: type-bitfield-audit/**
+          if-no-files-found: warn
+          retention-days: 14

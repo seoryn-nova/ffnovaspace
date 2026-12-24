@@ -60,21 +60,21 @@ jobs:
             Tools/RecoveryAudit/audit_recovered_method.py
           sparse-checkout-cone-mode: false
 
-      - name: Checkout CI-tested MC2IL
+      - name: Checkout current ARMv7 stack-argument fix
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: b6a33513ce5700741ae8d7c0210a756553fbd9c2
+          ref: eee2e11c825eaf0d345ba9ee03fcd757c9be4295
           path: mc2il
 
-      - name: Verify source revision
+      - name: Verify MC2IL revision
         shell: bash
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="b6a33513ce5700741ae8d7c0210a756553fbd9c2"
+          expected="eee2e11c825eaf0d345ba9ee03fcd757c9be4295"
           test "$actual" = "$expected"
-          echo "Using CI-tested MC2IL $actual"
+          echo "Using ARMv7 stack-argument fix $actual"
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4

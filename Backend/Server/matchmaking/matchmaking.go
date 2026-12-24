@@ -15,10 +15,11 @@ import (
 )
 
 type Manager struct {
-	mu       sync.RWMutex
-	queues   map[string]*Queue // gameMode -> queue
-	lobbyMgr *lobby.Manager
-	gateway  shared.GatewayInterface
+	mu            sync.RWMutex
+	queues        map[string]*Queue // gameMode -> queue
+	activeMatches map[string]*clashSquadMatch
+	lobbyMgr      *lobby.Manager
+	gateway       shared.GatewayInterface
 }
 
 type Queue struct {
@@ -47,7 +48,8 @@ type QueueEntry struct {
 
 func NewManager() *Manager {
 	return &Manager{
-		queues: make(map[string]*Queue),
+		queues:        make(map[string]*Queue),
+		activeMatches: make(map[string]*clashSquadMatch),
 	}
 }
 
@@ -221,6 +223,21 @@ func (m *Manager) formMatch(entries []*QueueEntry) {
 			teams = append(teams, team)
 		}
 		team.MemberIds = append(team.MemberIds, entry.AccountID)
+	}
+
+	// Register server-authoritative round state before clients receive MatchPrepare.
+	// If the 4v4 roster is incomplete, do not send a match that cannot progress.
+	if err := m.registerClashSquadMatch(matchID, mapID, teams, entries); err != nil {
+		log.Printf("Matchmaking: cannot initialize Clash Squad round state for %s: %v", matchID, err)
+		for _, entry := range entries {
+			if entry != nil && entry.Session != nil && !entry.Session.IsClosed() {
+				entry.Session.Send(protocol.MessageId_MatchmakingResponse, &protocol.MatchmakingResponse{
+					Success:      false,
+					ErrorMessage: "Could not initialize Clash Squad match",
+				})
+			}
+		}
+		return
 	}
 
 	// Bind every accepted session to the match before delivering MatchPrepare.

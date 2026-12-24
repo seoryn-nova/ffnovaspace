@@ -750,3 +750,57 @@ INTERNAL CLASH SQUAD TCP INTEGRATION TEST — 2026-12-24 07:15 UTC
   * Backend Build and Tests run 51534209017 — queued.
 - Test explicitly seeds synthetic test account IDs directly into session state and bypasses auth. It validates FFNOVA's internal TCP/protobuf/matchmaking flow only; it does not prove authenticated login or original Free Fire 1.62.2 wire compatibility.
 - Detailed audit updated at commit 0828c38ff23de9406ec5978ca11d732ac7b9cdb9.
+
+
+LATEST CHECKPOINT — 2026-12-24 07:20 UTC
+
+FNPTR type recovery validation:
+  MC2IL branch: ffnova-fnptr-nativeint
+  Commit: c5e4c845333fb933f6ced08ea93b96a9354111e4
+  PR #29: https://github.com/seoryn-nova/MC2IL-NOVA/pull/29
+  Base: ffnova-24.1-armv7-index-xor
+  MC2IL full build/tests: run 51532602090 — success.
+  FFNOVA targeted run 51533347789 — success.
+  Artifact ID 17746836400:
+    CIL bodies 6/6; empty 0; analysis/codegen failures 0.
+    Files: NetworkMessageDispatcher.cs, TCPMsgPacket.cs.
+  Compared with prior dispatcher artifact:
+    TypedReference: 48 -> 29.
+    0f placeholders: 33 -> 24.
+    raw null pointer placeholders: 14 -> 7.
+    Expected Obj mismatch comments: 16 -> 15.
+  This confirms a bounded improvement from mapping FNPTR storage to IntPtr.
+  It does NOT fix delegate signatures, command dictionary keys, or TCP packet
+  constants/framing. PR #29 is open, not merged; generated C# is not safe to
+  integrate. Audit:
+    Reports/FFNOVA/FNPTR_TYPE_RECOVERY_VALIDATION_20261224.md
+    Commit ef68d00220e12986e63ee97d6c4d3d9cf33889ef.
+
+AES text wrapper audit:
+  AES.DecryptText parses text in two-character hexadecimal pairs and calls
+  AES.Decrypt(byte[], AESOption). It is not proven to be the binary .bytes
+  table path.
+  Audit:
+    Reports/FFNOVA/AES_TEXT_WRAPPER_RECOVERY_AUDIT_20261224.md
+    Commit e2fb2cab7e132e21b6f6af5c3d97f4cbfb618dac.
+
+Latest active recovery status around 07:20 UTC:
+  - Config Decryption Slices run 51532935566:
+      aes_decrypt_text success (artifact 17745638919).
+      aes_decrypt, resource_decryption, resource_create_decryptor in progress.
+  - Network Crypto Slices run 51532862753:
+      tcp_http_session_crypto success (artifact 17745829957).
+      aes_network_encrypt and tea_packet_crypto in progress.
+  - Clash Squad Essential Methods run 51533415726:
+      cs_room_defaults and cs_first_map recovering; shop/battle flag queued.
+  - AES Configuration Init run 51533582324 — queued.
+  - AESOption ctor/Password/Salt run 51533806650 — queued.
+  - Network Dispatch FNPTR validation run 51533347789 — success.
+  - Strict Backend CI run 51531846607 — success.
+Other broad recovery runs remain active:
+  51529827410 fast critical logic; 51530826389 grouped Clash Squad;
+  51531059963 combat damage; 51531213746 decryption; 51531286747 network crypto;
+  51531624615 network transport (message_dispatch succeeded, UDP/TCP remain active).
+
+Do not wait on large method groups to infer behavior. Use completed small slices,
+audit body quality, and only then implement/test decoders and runtime behavior.

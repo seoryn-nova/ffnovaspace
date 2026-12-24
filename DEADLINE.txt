@@ -532,3 +532,23 @@ Strict backend CI passed:
 - Detailed report updated: Reports/FFNOVA/CRITICAL_RUNTIME_RECOVERY_AUDIT_20261224.md, commit 9656959dc0ad1f1bcc7373b1ea594b83c4eedca8.
 
 At this checkpoint, recovery of original client network transport/crypto, AES/ResDecryption, combat damage, weapon runtime, config decrypt, and dedicated Clash Squad rules remained active with no finalized artifacts except previously completed room_maps, csv_loader and skills groups.
+
+
+LATEST RECOVERED NETWORK OUTPUT — 2026-12-24 07:03 UTC
+
+Network Transport Recovery run 51531624615:
+- message_dispatch job completed SUCCESS; artifact ID 17746176207.
+- Process exit 0; 14/14 targeted CIL bodies; no empty/unavailable bodies and no analysis/codegen failures.
+- Four output files, 23,603 total source bytes: NetworkMessageDispatcher.cs (12,872), NetworkMessageHandlerPair.cs (688), TCPClientMessageUtil.cs (6,435), TCPMsgPacket.cs (3,608).
+- Manual inspection found extensive nuint, unsafe pointers, TypedReference, and unsupported data() field placeholders; logs repeatedly show IL2CPP type tag 0x1B (FNPTR) mapped to System.Object.
+- TCPMsgPacket exposes Cmd, Region, Length and Data fields, but its Serialize/Unserialize output is too corrupted to trust for packet framing. TCPClientMessageUtil shows protobuf and JSON serialization branches, but the discriminator/metadata path is not reconstructed reliably.
+- These four files are analysis-only and must not be imported into Unity.
+- Artifact downloaded locally as /mnt/data/ffnova-network-message-dispatch.zip and extracted to /mnt/data/ffnova_network_message_dispatch.
+- Audit update commit: 6c4926e45464cfb5c4c09e59b29d7c26a5ee4771.
+
+Strict Backend CI:
+- Run 51531846607 completed SUCCESS after local gameplay-domain Vector3/Quaternion correction.
+- Verified protocol tests, server tests, server race tests, default go vet, and Go build all passed.
+- Backend validation does not imply compatibility with original client networking/authentication.
+
+Other network/decryption/combat/CS/weapon groups remain in progress until separately verified.

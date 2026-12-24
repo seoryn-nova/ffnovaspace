@@ -1,0 +1,68 @@
+name: FFNOVA IL2CPP Type Discovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-il2cpp-type-discovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-il2cpp-type-discovery-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  discover-priority-methods:
+    name: Discover exact 1.62.2 method and type selectors
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout fixed MC2IL recovery branch
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 4eac79235a273c68f2d5cd38fb57152bb5cb1208
+          path: mc2il
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Find exact methods for priority systems
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p discovery-out
+          for query in Weapon Skill Config Csv ResDecryption; do
+            log="discovery-out/$query.txt"
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode \
+              --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+              --find-method "$query" > "$log" 2>&1
+            echo "$query: $(grep -c '^RECOVERY_SELECTOR:' "$log" || true) method selectors"
+          done
+
+      - name: Upload selector discovery report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-il2cpp-priority-selector-discovery
+          path: discovery-out/**
+          if-no-files-found: error
+          retention-days: 14

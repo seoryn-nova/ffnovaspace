@@ -350,3 +350,53 @@ LATEST ADDENDUM — 2026-12-24 06:56 UTC
 - Existing .github/workflows/ffnova-backend-ci.yml already runs Go tests, vet, and build. A duplicate workflow created during this work was removed.
 - Latest verified project commit before this addendum: c4783468041065fb16db8142a9165ef2d6c76752.
 - No claim of authenticated original-client networking, Unity compilation, Android build, or playable Clash Squad is made.
+
+
+LATEST CHECKPOINT — 2026-12-24 06:56 UTC
+
+CSV / Skills audit committed:
+  Reports/FFNOVA/CSV_SKILLS_RECOVERY_AUDIT_20261224.md
+  Commit: e00dd97c74735314b91f50dc85f18a45225f618b
+  CSV loader artifact:
+    ffnova-fast-csv_loader-1-62-2 / ID 17744353329
+    1 source file ConfigDataManager.cs; process exit 0; CIL 9/9.
+    LoadCsvText shows two branches:
+      ResDecryption.Decryption(byte[], out byte[])
+      CreateDecryptor(out blockSize) + Decryption(ICryptoTransform, blockSize, byte[], ref sharedBuffer)
+    Decrypted bytes are wrapped in MemoryStream and read by StreamReader with UTF-8.
+    ParseCSV bodies and LoadCsvText are still type-degraded; do not integrate.
+  Skills artifact:
+    ffnova-fast-skills_runtime-1-62-2 / ID 17744084625
+    1 source file ActSkillManager.cs; process exit 0; CIL 5/5.
+    FinishSkill -> OnSkillFinished() is clear.
+    UpdateSkill is partial; InitSkill/TryToCastSkillByIndex/CheckSkillCanCast are degraded.
+    Do not integrate yet.
+
+Additional focused workflows added:
+  - .github/workflows/ffnova-clash-squad-logic-recovery.yml
+    Commit: 46c49f9afc57286fe3c86d5cdb035bc7444371ec
+    Run: 51530826389
+    Status at checkpoint: MC2IL build in progress.
+    Targets default CS room setup, first map, room CS shop weapon list,
+    TDM-like shop resource/name, and battle-flag lookup methods.
+  - .github/workflows/ffnova-combat-damage-recovery.yml
+    Commit: 79ac43d8581f33dd0a66852c4a4944a6e435a269
+    Run: 51531059963
+    Status at checkpoint: queued.
+    Targets main damage calculation, PlayerNetwork.UpdateBehavior,
+    PlayerNetwork.UpdateKinematics, PlayerReaper.TakeDamage.
+
+Fast critical recovery run 51529827410:
+  - csv_loader: success; artifact above.
+  - skills_runtime: success; artifact above.
+  - config_decrypt: still recovering at last check; no artifact yet.
+  - weapon_runtime: still recovering at last check; no artifact yet.
+
+Current immediate objective:
+  1. Finish and inspect config_decrypt (AES/ResDecryption bodies).
+  2. Finish and inspect weapon_runtime.
+  3. Finish Clash Squad room/shop rules and combat damage runs.
+  4. Audit generated CIL/C# quality; only integrate bodies that do not contain
+     type mismatches, null placeholders, or default TypedReference stubs.
+  5. Implement and test the config decryption only after actual ResDecryption
+     method bodies are available.

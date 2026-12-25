@@ -139,6 +139,50 @@ def extract_method_bodies(source: str, method_name: str) -> list[tuple[str, str]
     return found
 
 
+def extract_property_accessor_bodies(source: str, property_name: str, accessor_name: str) -> list[tuple[str, str]]:
+    """Find block- or expression-bodied C# property accessors.
+
+    ILSpy emits property getters/setters as accessors, not methods. This keeps
+    static screening useful for selectors such as get_IsArabic or set_spriteResize.
+    Auto-properties are represented by an empty, safe body and clearly labelled.
+    """
+    token = re.compile(r"\\b" + re.escape(property_name) + r"\\s*\\{")
+    found: list[tuple[str, str]] = []
+    for match in token.finditer(source):
+        line_start = source.rfind("\\n", 0, match.start()) + 1
+        prefix = source[line_start:match.start()]
+        if not MODIFIERS.search(prefix):
+            continue
+        opening = source.find("{", match.start())
+        end = balanced_end(source, opening, "{", "}")
+        if end is None:
+            continue
+        block = source[opening:end]
+        accessor = re.search(r"\\b" + re.escape(accessor_name) + r"\\b", block)
+        if accessor is None:
+            continue
+        cursor = accessor.end()
+        while cursor < len(block) and block[cursor].isspace():
+            cursor += 1
+        if cursor < len(block) and block[cursor] == "{":
+            accessor_end = balanced_end(block, cursor, "{", "}")
+            if accessor_end is None:
+                continue
+            body = block[cursor:accessor_end]
+        elif block.startswith("=>", cursor):
+            semi = block.find(";", cursor)
+            if semi < 0:
+                continue
+            body = "{ " + block[cursor + 2:semi].strip() + "; }"
+        elif cursor < len(block) and block[cursor] == ";":
+            body = "{ /* auto-property accessor */ }"
+        else:
+            continue
+        signature = (prefix + source[match.start():opening]).strip() + " " + accessor_name
+        found.append((signature, body))
+    return found
+
+
 def find_type_files(root: Path, full_type_name: str) -> list[Path]:
     simple_name = full_type_name.rsplit(".", 1)[-1]
     candidates = []
@@ -164,9 +208,20 @@ def audit(root: Path, selector: str) -> dict:
     files = find_type_files(root, type_name)
 
     extracted = []
+    property_accessor = None
+    property_name = None
+    if method_name.startswith("get_"):
+        property_accessor, property_name = "get", method_name[4:]
+    elif method_name.startswith("set_"):
+        property_accessor, property_name = "set", method_name[4:]
+
     for path in files:
         source = path.read_text(encoding="utf-8", errors="replace")
-        for signature, body in extract_method_bodies(source, method_name):
+        if property_accessor is not None:
+            matches = extract_property_accessor_bodies(source, property_name, property_accessor)
+        else:
+            matches = extract_method_bodies(source, method_name)
+        for signature, body in matches:
             extracted.append((path, signature, body))
 
     if not extracted:

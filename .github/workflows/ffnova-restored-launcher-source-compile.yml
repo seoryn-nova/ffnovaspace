@@ -73,8 +73,9 @@ jobs:
               "../Assets/Scripts/COW/GlobalUIEditorHelper.cs",
           ]
           for p in source_paths:
-              if not Path(p).is_file():
-                  raise SystemExit(f"Missing source file: {p}")
+              repo_path=p.removeprefix("../")
+              if not Path(repo_path).is_file():
+                  raise SystemExit(f"Missing source file: {repo_path}")
           project="""<Project Sdk="Microsoft.NET.Sdk">
             <PropertyGroup>
               <TargetFramework>net471</TargetFramework>

@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-clash-squad-logic-recovery.yml'
+      - 'MC2IL_Input/libil2cpp.so'
+      - 'MC2IL_Input/global-metadata.dat'
       - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
       - 'Tools/RecoveryAudit/audit_recovered_method.py'
   workflow_dispatch:
@@ -56,8 +58,8 @@ jobs:
           lfs: true
           filter: blob:none
           sparse-checkout: |
-            free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so
-            free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_csharp.py
             Tools/RecoveryAudit/audit_recovered_method.py
           sparse-checkout-cone-mode: false
@@ -66,9 +68,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          root="free-fire-battlegrounds-1-62-2/com.dts.freefireth"
-          so="$root/lib/armeabi-v7a/libil2cpp.so"
-          meta="$root/assets/bin/Data/Managed/Metadata/global-metadata.dat"
+          so="MC2IL_Input/libil2cpp.so"
+          meta="MC2IL_Input/global-metadata.dat"
           test -s "$so"
           test -s "$meta"
           if head -c 128 "$so" | grep -q "version https://git-lfs"; then
@@ -79,11 +80,11 @@ jobs:
             echo "global-metadata.dat is an LFS pointer, not the binary object."
             exit 1
           fi
-          echo "Expected libil2cpp.so SHA256: a9e906ffc9076272f9a7b885fcccb1c3f4cc83c6245a90b04a7db6b3fbb96f35"
+          echo "Expected libil2cpp.so SHA256: a7adebb15848da7fc0b5f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2"
           echo "Expected global-metadata.dat SHA256: 072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69"
           echo "Computed input hashes:"
           sha256sum "$so" "$meta"
-          echo "a9e906ffc9076272f9a7b885fcccb1c3f4cc83c6245a90b04a7db6b3fbb96f35  $so" | sha256sum -c -
+          echo "a7adebb15848da7fc0b5f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $so" | sha256sum -c -
           echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
           file "$so" "$meta"
           ls -lh "$so" "$meta"
@@ -125,8 +126,8 @@ jobs:
           dotnet run --no-build --configuration Release \
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
-            --force-binary-path free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so \
-            --force-metadata-path free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
             --force-unity-version 2018.4.11f1 \
             --output-as dll_il_recovery \
             --recover-only "$RECOVERY_SELECTOR" \

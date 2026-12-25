@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-launcher-single-method-recovery.yml'
+      - 'MC2IL_Input/libil2cpp.so'
+      - 'MC2IL_Input/global-metadata.dat'
+      - 'Tools/RecoveryAudit/audit_recovered_method.py'
   workflow_dispatch:
 
 permissions:
@@ -12,13 +15,13 @@ permissions:
 
 concurrency:
   group: ffnova-launcher-single-method-recovery
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   recover:
-    name: Recover ${{ matrix.key }}
+    name: Recover \${{ matrix.key }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -26,30 +29,51 @@ jobs:
         include:
           - key: startup_awake
             selector: "COW.GameStartup::Awake"
+            type: "COW.GameStartup"
           - key: startup_start
             selector: "COW.GameStartup::Start"
+            type: "COW.GameStartup"
           - key: startup_start_game
             selector: "COW.GameStartup::StartGame"
+            type: "COW.GameStartup"
           - key: startup_start_launcher
             selector: "COW.GameStartup::StartLauncher"
+            type: "COW.GameStartup"
           - key: startup_launch_game
             selector: "COW.GameStartup::LaunchGame"
+            type: "COW.GameStartup"
           - key: sdk_awake
             selector: "COW.SDKManager::Awake"
+            type: "COW.SDKManager"
           - key: sdk_init
             selector: "COW.SDKManager::InitSDK"
+            type: "COW.SDKManager"
           - key: sdk_bind
             selector: "COW.SDKManager::InitBindSDK"
+            type: "COW.SDKManager"
 
     steps:
-      - name: Checkout APK input only
+      - name: Checkout exact FFNOVA ARMv7 inputs and audit script
         uses: actions/checkout@v4
         with:
           ref: main
           filter: blob:none
           sparse-checkout: |
-            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_method.py
           sparse-checkout-cone-mode: false
+
+      - name: Verify exact 1.62.2 native inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="MC2IL_Input/libil2cpp.so"
+          meta="MC2IL_Input/global-metadata.dat"
+          echo "Computed input hashes:"
+          sha256sum "$so" "$meta"
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5af6dccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  $meta" | sha256sum -c -
 
       - name: Checkout validated MC2IL
         uses: actions/checkout@v4
@@ -58,7 +82,7 @@ jobs:
           ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
           path: mc2il
 
-      - name: Verify source revision
+      - name: Verify MC2IL source revision
         shell: bash
         run: |
           set -euo pipefail
@@ -75,12 +99,12 @@ jobs:
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
-      - name: Recover exactly one launcher method
+      - name: Recover exactly one launcher method to CIL-backed DLL
         timeout-minutes: 20
         shell: bash
         env:
-          RECOVERY_KEY: ${{ matrix.key }}
-          RECOVERY_SELECTOR: ${{ matrix.selector }}
+          RECOVERY_KEY: \${{ matrix.key }}
+          RECOVERY_SELECTOR: \${{ matrix.selector }}
         run: |
           set -uo pipefail
           output="launcher-recovery/$RECOVERY_KEY"
@@ -90,48 +114,191 @@ jobs:
             dotnet run --no-build --configuration Release \
               --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
               --low-memory-mode \
-              --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
-              --output-as csharp \
-              --csharp-assemblies Assembly-CSharp \
+              --verbose \
+              --force-binary-path MC2IL_Input/libil2cpp.so \
+              --force-metadata-path MC2IL_Input/global-metadata.dat \
+              --force-unity-version 2018.4.11f1 \
+              --output-as dll_il_recovery \
               --recover-only "$RECOVERY_SELECTOR" \
               --output-to "$output" >"$output/run.log" 2>&1
           code=$?
           set -e
           echo "$code" > "$output/exit-code.txt"
-          python3 - "$output" "$RECOVERY_SELECTOR" "$code" <<'PY'
+          echo "Selector=$RECOVERY_SELECTOR ExitCode=$code"
+          tail -n 60 "$output/run.log" || true
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          if [ ! -s "$output/Assembly-CSharp.dll" ]; then
+            echo "CIL-backed Assembly-CSharp.dll is missing or empty."
+            exit 1
+          fi
+
+      - name: Prune oversized reference PE images before ILSpy
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: \${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          output="launcher-recovery/$RECOVERY_KEY"
+          if [ ! -s "$output/Assembly-CSharp.dll" ]; then
+            echo "No CIL-backed assembly to decompile."
+            exit 0
+          fi
+          find "$output" -maxdepth 1 -type f -name '*.dll' -size +100M \
+            ! -name 'Assembly-CSharp.dll' -print -delete
+          test -s "$output/Assembly-CSharp.dll"
+          echo "Oversized references removed; recovered Assembly-CSharp.dll retained."
+
+      - name: Decompile only the selected launcher type
+        if: always()
+        timeout-minutes: 10
+        shell: bash
+        env:
+          RECOVERY_KEY: \${{ matrix.key }}
+          RECOVERY_TYPE: \${{ matrix.type }}
+        run: |
+          set -euo pipefail
+          output="launcher-recovery/$RECOVERY_KEY"
+          if [ ! -s "$output/Assembly-CSharp.dll" ]; then
+            echo "No CIL-backed assembly; skipping ILSpy."
+            exit 0
+          fi
+          decomp="$output/decompiled"
+          mkdir -p "$decomp"
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "$RECOVERY_TYPE" --languageversion CSharp7_3 \
+            --outputdir "$decomp" "$output/Assembly-CSharp.dll" \
+            >"$output/ilspy.stdout.log" 2>"$output/ilspy.stderr.log"
+          find "$decomp" -type f -name '*.cs' -size +0c | sort > "$output/csharp-files.txt"
+          count="$(wc -l < "$output/csharp-files.txt" | tr -d ' ')"
+          echo "Type=$RECOVERY_TYPE CSharpFiles=$count"
+          if [ "$count" -eq 0 ]; then
+            echo "ILSpy emitted no C# source for $RECOVERY_TYPE."
+            exit 1
+          fi
+
+      - name: Audit the selected method body
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: \${{ matrix.key }}
+          RECOVERY_SELECTOR: \${{ matrix.selector }}
+        run: |
+          set -euo pipefail
+          output="launcher-recovery/$RECOVERY_KEY"
+          if [ ! -d "$output/decompiled" ]; then
+            echo "No decompiled source directory; cannot audit."
+            exit 1
+          fi
+          python3 Tools/RecoveryAudit/audit_recovered_method.py \
+            "$output/decompiled" --selector "$RECOVERY_SELECTOR" \
+            --output "$output/quality-report.json"
+
+      - name: Block methods with unresolved CIL call arguments
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: \${{ matrix.key }}
+          RECOVERY_SELECTOR: \${{ matrix.selector }}
+        run: |
+          python3 - <<'PY'
           from pathlib import Path
-          import json, sys
-          root=Path(sys.argv[1])
-          files=sorted(root.rglob("*.cs"))
-          rows=[]
-          for p in files:
-              s=p.read_text(encoding="utf-8",errors="replace")
-              rows.append({
-                  "file":str(p.relative_to(root)),
-                  "bytes":p.stat().st_size,
-                  "method_exclusion_stubs":s.count('Method body excluded by --recover-only.'),
-                  "stack_mismatch_comments":s.count("Expected Obj, but got") + s.count("Expected I4, but got"),
-                  "unsafe_read_calls":s.count("Unsafe.Read<"),
-                  "native_pointer_literals":s.count("(nuint)0u +"),
-                  "unsupported_static_data":s.count("Not supported: data()"),
-              })
+          import json, os
+          root=Path("launcher-recovery")/os.environ["RECOVERY_KEY"]
+          audit_path=root/"recovery-audit.json"
+          report_path=root/"quality-report.json"
+          if not report_path.exists():
+              print("Method source audit missing; output cannot be accepted.")
+              raise SystemExit(1)
+          report=json.loads(report_path.read_text(encoding="utf-8"))
+          if not audit_path.exists():
+              report["quality"]="BLOCKED"
+              report.setdefault("blocking_reasons",[]).append(
+                  "CIL recovery-audit.json missing; method call arguments cannot be verified.")
+          else:
+              selector=os.environ["RECOVERY_SELECTOR"]
+              type_name,method_name=selector.split("::",1)
+              audit=json.loads(audit_path.read_text(encoding="utf-8"))
+              matches=[
+                  method for method in audit.get("Methods",[])
+                  if method.get("Type")==type_name
+                  and f"::{method_name}(" in method.get("Method","")
+              ]
+              if len(matches)!=1:
+                  report["quality"]="BLOCKED"
+                  report.setdefault("blocking_reasons",[]).append(
+                      f"Expected one CIL audit record for {selector}; found {len(matches)}.")
+              else:
+                  warnings=matches[0].get("AnalysisWarnings",[])
+                  missing=[
+                      warning for warning in warnings
+                      if ("Stack argument" in warning and "was not recovered" in warning)
+                      or "Missing argument" in warning
+                  ]
+                  report["recovery_analysis_warnings"]=warnings
+                  if missing:
+                      report["quality"]="BLOCKED"
+                      report.setdefault("blocking_reasons",[]).append(
+                          "CIL recovery substituted defaults for one or more call arguments.")
+                      report["unrecovered_call_arguments"]=missing
+          report_path.write_text(json.dumps(report,indent=2),encoding="utf-8")
+          print(json.dumps({
+              "selector":os.environ["RECOVERY_SELECTOR"],
+              "quality":report.get("quality"),
+              "blocking_reasons":report.get("blocking_reasons",[])
+          },indent=2))
+          PY
+
+      - name: Summarize recovered source
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: \${{ matrix.key }}
+          RECOVERY_SELECTOR: \${{ matrix.selector }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root=Path("launcher-recovery")/os.environ["RECOVERY_KEY"]
+          files=sorted((root/"decompiled").rglob("*.cs")) if (root/"decompiled").exists() else []
+          exit_file=root/"exit-code.txt"
+          quality=root/"quality-report.json"
           summary={
-              "selector":sys.argv[2],
-              "process_exit_code":int(sys.argv[3]),
-              "source_file_count":len(files),
-              "source_bytes":sum(x["bytes"] for x in rows),
-              "files":rows,
-              "log_tail":(root/"run.log").read_text(encoding="utf-8",errors="replace").splitlines()[-35:],
+              "selector":os.environ["RECOVERY_SELECTOR"],
+              "process_exit_code":int(exit_file.read_text().strip()) if exit_file.exists() else None,
+              "csharp_file_count":len(files),
+              "source_bytes":sum(p.stat().st_size for p in files),
+              "quality":json.loads(quality.read_text()).get("quality") if quality.exists() else "NO_REPORT",
+              "blocking_reasons":json.loads(quality.read_text()).get("blocking_reasons",[]) if quality.exists() else ["NO_REPORT"],
+              "files":[str(p.relative_to(root)) for p in files],
           }
+          root.mkdir(parents=True,exist_ok=True)
           (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
           print(json.dumps(summary,indent=2))
           PY
 
-      - name: Upload source and diagnostic report
+      - name: Upload CIL, source and audit artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ffnova-launcher-${{ matrix.key }}-1-62-2
-          path: launcher-recovery/${{ matrix.key }}/**
+          name: ffnova-launcher-\${{ matrix.key }}-1-62-2
+          path: launcher-recovery/\${{ matrix.key }}/**
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Reject unusable launcher method
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: \${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          report="launcher-recovery/$RECOVERY_KEY/quality-report.json"
+          if [ ! -s "$report" ]; then
+            echo "No static method audit was produced."
+            exit 1
+          fi
+          quality="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("quality","NO_REPORT"))' "$report")"
+          echo "Launcher method static quality: $quality"
+          test "$quality" = "CLEAR_STATIC_SCREEN"

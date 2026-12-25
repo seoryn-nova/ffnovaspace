@@ -146,6 +146,11 @@ public class UIPanel : UIRect
 	/// List of draw calls created by this panel. Do not attempt to modify this list yourself.
 	/// </summary>
 
+	// Free Fire 1.62.2 panel hierarchy and render-effect tracking.
+	[System.NonSerialized] public List<UIPanel> childPanels;
+	[System.NonSerialized] public List<UIEffectWidget> effectWidgets;
+	[System.NonSerialized] public int effectQueueOffset;
+
 	[System.NonSerialized]
 	public List<UIDrawCall> drawCalls = new List<UIDrawCall>();
 

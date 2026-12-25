@@ -1,0 +1,137 @@
+name: FFNOVA Launcher Single-Method Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-launcher-single-method-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-launcher-single-method-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - key: startup_awake
+            selector: "COW.GameStartup::Awake"
+          - key: startup_start
+            selector: "COW.GameStartup::Start"
+          - key: startup_start_game
+            selector: "COW.GameStartup::StartGame"
+          - key: startup_start_launcher
+            selector: "COW.GameStartup::StartLauncher"
+          - key: startup_launch_game
+            selector: "COW.GameStartup::LaunchGame"
+          - key: sdk_awake
+            selector: "COW.SDKManager::Awake"
+          - key: sdk_init
+            selector: "COW.SDKManager::InitSDK"
+          - key: sdk_bind
+            selector: "COW.SDKManager::InitBindSDK"
+
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout validated MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+
+      - name: Verify source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="5a35682c647e82ddb1104e3c0f36912b987c0899"
+          echo "MC2IL=$actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover exactly one launcher method
+        timeout-minutes: 20
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_SELECTOR: ${{ matrix.selector }}
+        run: |
+          set -uo pipefail
+          output="launcher-recovery/$RECOVERY_KEY"
+          mkdir -p "$output"
+          set +e
+          timeout --signal=TERM --kill-after=30s 18m \
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode \
+              --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+              --output-as csharp \
+              --csharp-assemblies Assembly-CSharp \
+              --recover-only "$RECOVERY_SELECTOR" \
+              --output-to "$output" >"$output/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$output/exit-code.txt"
+          python3 - "$output" "$RECOVERY_SELECTOR" "$code" <<'PY'
+          from pathlib import Path
+          import json, sys
+          root=Path(sys.argv[1])
+          files=sorted(root.rglob("*.cs"))
+          rows=[]
+          for p in files:
+              s=p.read_text(encoding="utf-8",errors="replace")
+              rows.append({
+                  "file":str(p.relative_to(root)),
+                  "bytes":p.stat().st_size,
+                  "method_exclusion_stubs":s.count('Method body excluded by --recover-only.'),
+                  "stack_mismatch_comments":s.count("Expected Obj, but got") + s.count("Expected I4, but got"),
+                  "unsafe_read_calls":s.count("Unsafe.Read<"),
+                  "native_pointer_literals":s.count("(nuint)0u +"),
+                  "unsupported_static_data":s.count("Not supported: data()"),
+              })
+          summary={
+              "selector":sys.argv[2],
+              "process_exit_code":int(sys.argv[3]),
+              "source_file_count":len(files),
+              "source_bytes":sum(x["bytes"] for x in rows),
+              "files":rows,
+              "log_tail":(root/"run.log").read_text(encoding="utf-8",errors="replace").splitlines()[-35:],
+          }
+          (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
+          print(json.dumps(summary,indent=2))
+          PY
+
+      - name: Upload source and diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-launcher-${{ matrix.key }}-1-62-2
+          path: launcher-recovery/${{ matrix.key }}/**
+          if-no-files-found: warn
+          retention-days: 14

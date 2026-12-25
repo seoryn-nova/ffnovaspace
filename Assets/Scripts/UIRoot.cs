@@ -21,6 +21,9 @@ public class UIRoot : MonoBehaviour
 
 	static public List<UIRoot> list = new List<UIRoot>();
 
+	// Free Fire 1.62.2 exposes this callback from UIRoot metadata.
+	public static System.Action<UIRoot> OnAwake;
+
 	[DoNotObfuscateNGUI] public enum Scaling
 	{
 		Flexible,
@@ -198,6 +201,14 @@ public class UIRoot : MonoBehaviour
 		}
 	}
 
+ 	/// <summary>
+	/// Active width used by the original Free Fire 1.62.2 UI layout.
+	/// Defaults to the configured manual width until a runtime width is available.
+	/// </summary>
+	public int activeWidth { get { return mActiveWidth > 0 ? mActiveWidth : manualWidth; } }
+
+	private int mActiveWidth;
+
 	/// <summary>
 	/// Pixel size adjustment. Most of the time it's at 1, unless the scaling style is set to FixedSize.
 	/// </summary>
@@ -252,7 +263,12 @@ public class UIRoot : MonoBehaviour
 
 	Transform mTrans;
 
-	protected virtual void Awake () { mTrans = transform; }
+protected virtual void Awake ()
+	{
+		mTrans = transform;
+		System.Action<UIRoot> callback = OnAwake;
+		if (callback != null) callback(this);
+	}
 	protected virtual void OnEnable () { list.Add(this); }
 	protected virtual void OnDisable () { list.Remove(this); }
 

@@ -24,6 +24,16 @@ public class UIRoot : MonoBehaviour
 
 	static public List<UIRoot> list = new List<UIRoot>();
 
+	// Original Free Fire 1.62.2 active-size cache fields.
+	// Native IL2CPP object-header writes from the recovered constructor are not
+	// reproduced here; Unity initializes the managed UnityEngine.Object base.
+	private float m_aspect;
+	private int mActiveHeight;
+	private int mActiveWidth;
+	private int mSizeFrame = -1;
+	private int mEnableFrame = -1;
+
+
 	[DoNotObfuscateNGUI] public enum Scaling
 	{
 		Flexible,

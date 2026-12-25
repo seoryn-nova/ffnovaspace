@@ -19,6 +19,36 @@ jobs:
       max-parallel: 4
       matrix:
         include:
+          - key: UIEffectWidget_ctor
+            selector: 'UIEffectWidget::.ctor'
+            type: UIEffectWidget
+          - key: UIRoot_ctor
+            selector: 'UIRoot::.ctor'
+            type: UIRoot
+          - key: UIPanel_ctor
+            selector: 'UIPanel::.ctor'
+            type: UIPanel
+          - key: UIPanel_OnInit
+            selector: 'UIPanel::OnInit'
+            type: UIPanel
+          - key: UILabel_ctor
+            selector: 'UILabel::.ctor'
+            type: UILabel
+          - key: UILabel_OnInit
+            selector: 'UILabel::OnInit'
+            type: UILabel
+          - key: LocComponent_ctor
+            selector: 'GCommon.LocComponent::.ctor'
+            type: GCommon.LocComponent
+          - key: LocComponent_Awake
+            selector: 'GCommon.LocComponent::Awake'
+            type: GCommon.LocComponent
+          - key: UIRoot_ctor_end
+            selector: 'UIRoot::OnEnable'
+            type: UIRoot
+          - key: UIRoot_Update
+            selector: 'UIRoot::Update'
+            type: UIRoot
           - key: UIEffectWidget_SetRenderQueue
             selector: 'UIEffectWidget::SetRenderQueue'
             type: UIEffectWidget

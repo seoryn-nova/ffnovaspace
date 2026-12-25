@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using UnityEngine;
 
 namespace GarenaMSDK
@@ -146,8 +147,18 @@ namespace GarenaMSDK
 
         public void OnClearThirdPartySession()
         {
-            if (sdkBind != null && sdkBind.clearThirdPartySessionCb != null)
-                sdkBind.clearThirdPartySessionCb();
+            if (sdkBind == null)
+                return;
+
+            // The original callback field is internal to the game assembly.
+            // Resolve that exact field reflectively so the bridge can be compiled
+            // and validated independently without widening SDKBind's visibility.
+            FieldInfo field = typeof(SDKBind).GetField(
+                "clearThirdPartySessionCb",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Action callback = field != null ? field.GetValue(sdkBind) as Action : null;
+            if (callback != null)
+                callback();
         }
 
         public void ResetGuest()
@@ -175,7 +186,11 @@ namespace GarenaMSDK
         {
             DebugCallback<SDKShare_Android.PluginResult>(
                 "SendGameRequestToFacebookUserCallback", pluginResult);
-            SDKShare_Android.SendGameRequestToFacebookUserCallback(pluginResult);
+            MethodInfo callback = typeof(SDKShare_Android).GetMethod(
+                "SendGameRequestToFacebookUserCallback",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (callback != null)
+                callback.Invoke(null, new object[] { pluginResult });
         }
 
         public void onGetRebateOptions(string getRebateOptionsResult)

@@ -1355,9 +1355,10 @@ public class UICamera : MonoBehaviour
 		{
 			for (int i = 0; i < list.size; ++i)
 			{
-				// Invalid or inactive entry -- keep going
+				// Free Fire 1.62.2 selects only an explicitly designated main HUD camera.
 				UICamera cam = list.buffer[i];
-				if (cam == null || !cam.enabled || !NGUITools.GetActive(cam.gameObject)) continue;
+				if (cam == null || !cam.enabled || !NGUITools.GetActive(cam.gameObject) || !cam.isMainCamera)
+					continue;
 				return cam;
 			}
 			return null;

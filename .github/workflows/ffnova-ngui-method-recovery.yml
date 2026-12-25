@@ -22,75 +22,99 @@ jobs:
           - key: UIEffectWidget_ctor
             selector: 'UIEffectWidget::.ctor'
             type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIRoot_ctor
             selector: 'UIRoot::.ctor'
             type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIPanel_ctor
             selector: 'UIPanel::.ctor'
             type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIPanel_OnInit
             selector: 'UIPanel::OnInit'
             type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_ctor
             selector: 'UILabel::.ctor'
             type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_OnInit
             selector: 'UILabel::OnInit'
             type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: LocComponent_ctor
             selector: 'GCommon.LocComponent::.ctor'
             type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
           - key: LocComponent_Awake
             selector: 'GCommon.LocComponent::Awake'
             type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
           - key: UIRoot_ctor_end
             selector: 'UIRoot::OnEnable'
             type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIRoot_Update
             selector: 'UIRoot::Update'
             type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UICamera_mainCamera
             selector: 'UICamera::get_mainCamera'
             type: UICamera
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UICamera_eventHandler
             selector: 'UICamera::get_eventHandler'
             type: UICamera
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIEffectWidget_SetRenderQueue
             selector: 'UIEffectWidget::SetRenderQueue'
             type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIEffectWidget_GetActiveTrailMaterial
             selector: 'UIEffectWidget::GetActiveTrailMaterial'
             type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIRoot_calcActiveHeight
             selector: 'UIRoot::calcActiveHeight'
             type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIRoot_UpdateScale
             selector: 'UIRoot::UpdateScale'
             type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIPanel_CheckAlphaUpdate
             selector: 'UIPanel::CheckAlphaUpdate'
             type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIPanel_AddPanel
             selector: 'UIPanel::AddPanel'
             type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_LocComponentCheck
             selector: 'UILabel::LocComponentCheck'
             type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_SetLabelStyleByLocLanguage
             selector: 'UILabel::SetLabelStyleByLocLanguage'
             type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_AddSpriteTexture
             selector: 'UILabel::AddSpriteTexture'
             type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_PrintSpriteInText
             selector: 'UILabel::PrintSpriteInText'
             type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: LocComponent_ProcessUILabel
             selector: 'GCommon.LocComponent::ProcessUILabel'
             type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
           - key: LocComponent_ProcessUISprite
             selector: 'GCommon.LocComponent::ProcessUISprite'
             type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
     steps:
       - name: Checkout branch source and recovery auditor
         uses: actions/checkout@v4
@@ -135,6 +159,7 @@ jobs:
         env:
           SELECTOR: ${{ matrix.selector }}
           KEY: ${{ matrix.key }}
+          ASSEMBLY_NAME: ${{ matrix.assembly }}
         run: |
           set -uo pipefail
           out="method-recovery/$KEY"
@@ -144,20 +169,21 @@ jobs:
           code=$?
           set -e
           echo "$code" > "$out/exit-code.txt"
-          if [ "$code" -ne 0 ] || [ ! -s "$out/Assembly-CSharp.dll" ]; then tail -n 100 "$out/run.log"; exit 1; fi
+          if [ "$code" -ne 0 ] || [ ! -s "$out/$ASSEMBLY_NAME" ]; then tail -n 100 "$out/run.log"; exit 1; fi
       - name: Decompile selected type
         if: always()
         shell: bash
         env:
           TYPE_NAME: ${{ matrix.type }}
           KEY: ${{ matrix.key }}
+          ASSEMBLY_NAME: ${{ matrix.assembly }}
         run: |
           set -euo pipefail
           out="method-recovery/$KEY"
-          test -s "$out/Assembly-CSharp.dll"
+          test -s "$out/$ASSEMBLY_NAME"
           mkdir -p "$out/decompiled"
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
-          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors --type "$TYPE_NAME" --languageversion CSharp7_3 --outputdir "$out/decompiled" "$out/Assembly-CSharp.dll"
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors --type "$TYPE_NAME" --languageversion CSharp7_3 --outputdir "$out/decompiled" "$out/$ASSEMBLY_NAME"
       - name: Audit method
         if: always()
         shell: bash

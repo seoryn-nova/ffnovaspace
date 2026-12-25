@@ -89,6 +89,56 @@ jobs:
               lines.append(f"VA=0x{va:X} FILE_OFF=0x{raw:X} SECTION={secnames}")
               lines.append("  RAW="+ " ".join(words))
               lines.append("  XOR_1F1F1F1F="+ " ".join(decoded))
+          meta_path = pathlib.Path("MC2IL_Input/global-metadata.dat")
+          m = meta_path.read_bytes()
+          mu32 = lambda o: struct.unpack_from("<I", m, o)[0]
+          assert mu32(0) == 0xFAB11BAF, "Unexpected global-metadata magic"
+          version = mu32(4)
+          names = ["stringLiteral","stringLiteralData","string","events","properties","methods",
+                   "parameterDefaultValues","fieldDefaultValues","fieldAndParameterDefaultValueData",
+                   "fieldMarshaledSizes","parameters","fields","genericParameters",
+                   "genericParameterConstraints","genericContainers","nestedTypes","interfaces",
+                   "vtableMethods","interfaceOffsets","typeDefinitions"]
+          if version <= 24:
+              names += ["rgctxEntries"]
+          names += ["images","assemblies"]
+          if version < 27:
+              names += ["metadataUsageLists","metadataUsagePairs"]
+          names += ["fieldRefs","referencedAssemblies"]
+          if version < 29:
+              names += ["attributesInfo","attributeTypes"]
+          names += ["unresolvedVirtualCallParameterTypes","unresolvedVirtualCallParameterRanges",
+                    "windowsRuntimeTypeNames"]
+          if version >= 24:
+              names += ["exportedTypeDefinitions"]
+          sections_meta={}
+          cursor=8
+          for name in names:
+              off,size=struct.unpack_from("<ii",m,cursor)
+              cursor += 8
+              sections_meta[name]=(off,size)
+          lines.append(f"METADATA_SHA256={hashlib.sha256(m).hexdigest()} SIZE={len(m)} VERSION={version} HEADER_BYTES={cursor}")
+          lines.append("METADATA_SECTIONS:")
+          for name,(off,size) in sections_meta.items():
+              lines.append(f"  {name}: offset=0x{off:X} size=0x{size:X}")
+          lines.append("CANDIDATE_INDEX_TESTS:")
+          for value in [0x8CEC,0x8CED,0x8CEE,0x8CEF,0x8CF0,0xDE84,0xDE85,0xDE86,0xDE87]:
+              absolute=[name for name,(off,size) in sections_meta.items() if off <= value < off+size]
+              relative=[name for name,(off,size) in sections_meta.items() if 0 <= value < size]
+              lines.append(f"  value=0x{value:X} file_sections={absolute} relative_sections={relative}")
+              off,size=sections_meta.get("string",(0,0))
+              pos=off+value
+              if off <= pos < off+size:
+                  end=m.find(bytes([0]),pos,min(off+size,pos+96))
+                  snippet=m[pos:end if end>=0 else min(off+size,pos+96)]
+                  lines.append(f"    string+value bytes={snippet!r}")
+              if off <= value < off+size:
+                  end=m.find(bytes([0]),value,min(off+size,value+96))
+                  snippet=m[value:end if end>=0 else min(off+size,value+96)]
+                  lines.append(f"    absolute-string bytes={snippet!r}")
+          lines.append("ELF_SECTIONS:")
+          for name,typ,va,off,size in sections:
+              lines.append(f"  {name}: type={typ} va=0x{va:X} off=0x{off:X} size=0x{size:X}")
           pathlib.Path("layout-probe.txt").write_text(chr(10).join(lines)+chr(10))
           print(chr(10).join(lines))
           PY

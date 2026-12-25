@@ -1,0 +1,89 @@
+name: FFNOVA COW UIUtils Recovery
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-cow-uiutils-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Checkout exact 1.62.2 native inputs
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+          sparse-checkout-cone-mode: false
+
+      - name: Verify native inputs
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Checkout validated MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover COW.UIUtils
+        timeout-minutes: 55
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode --verbose \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as dll_il_recovery \
+            --recover-only "COW.UIUtils" \
+            --output-to recovery >recovery/run.log 2>&1
+          test -s recovery/Assembly-CSharp.dll
+          test -s recovery/recovery-audit.json
+          grep -E "Generated CIL bodies:|analysis/codegen failures:|CIL_STACK_AUDIT" recovery/run.log | tail -n 50 || true
+
+      - name: Decompile UIUtils
+        shell: bash
+        run: |
+          set -euo pipefail
+          find recovery -maxdepth 1 -type f -name '*.dll' -size +100M \
+            ! -name 'Assembly-CSharp.dll' -print -delete
+          mkdir -p recovery/decompiled
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type COW.UIUtils --languageversion CSharp7_3 \
+            --outputdir recovery/decompiled recovery/Assembly-CSharp.dll
+          test -s recovery/decompiled/COW.UIUtils.decompiled.cs
+          cat recovery/decompiled/COW.UIUtils.decompiled.cs
+
+      - name: Upload recovered UIUtils and audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cow-uiutils-recovered
+          path: recovery/**
+          if-no-files-found: warn
+          retention-days: 14

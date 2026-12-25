@@ -1021,3 +1021,44 @@ Latest audit update:
 
 Still not verified:
 - Unity 2018.4.11f1 compile, Android APK build, source/prefab/scene binding, genuine original-client authentication/protocol, original-client online Clash Squad, real OBB payload, decrypted config tables.
+
+
+============================================================
+CHECKPOINT 33 — 2026-12-25 — UNITY EDITOR OPENING TRIAGE
+============================================================
+Confirmed from the current public main branch:
+  ProjectSettings/ProjectVersion.txt declares Unity 2018.4.11f1.
+  Packages/manifest.json exists and parses as valid JSON.
+  Assets/, ProjectSettings/, and Packages/ are present.
+  Assets/Scenes/Launcher.unity exists and is referenced by
+  ProjectSettings/EditorBuildSettings.asset.
+  Loading.unity, FrontEnd.unity, and
+  PVP_Paradise_Mode_CS.unity are also referenced as build scenes.
+  These are repository-level checks, not proof that Unity opened.
+
+Change made:
+  Added FFNOVA_OPEN_UNITY.ps1 at the repository root.
+  It checks required project files, parses the package manifest,
+  checks build-settings scene paths, writes a preflight report and
+  launches the installed Unity Editor against C:\\FFNOVA by default.
+  Script does not modify assets or scenes.
+
+Not completed / not claimed:
+  Unity Editor has NOT been remotely opened on the user's PC.
+  No editor import/compile result or Unity Console log has yet
+  been captured in this session.
+  Launcher scene has NOT been entered into Play mode.
+  Clash Squad gameplay and backend integration remain untested.
+  The latest MC2IL recovery CI failure is not a Unity Editor test.
+
+Immediate next action:
+  Run powershell -ExecutionPolicy Bypass -File
+  C:\\FFNOVA\\FFNOVA_OPEN_UNITY.ps1 on the Windows PC.
+  Open Assets/Scenes/Launcher.unity in the Editor and press Play
+  after import finishes. Return FFNOVA_Diagnostics preflight and
+  editor logs; fix the first blocking Unity import/compile error
+  before resuming broader decompilation work.
+
+Release risk:
+  The 2026-12-31 target is at high risk until an Editor launch,
+  scene load, Play-mode smoke test, and device build are verified.

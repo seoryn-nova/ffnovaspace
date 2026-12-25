@@ -32,6 +32,8 @@ jobs:
             selectors: "COW.GamePlay.ActSkillManager::CheckSkillCanCast,COW.GamePlay.ActSkillManager::TryToCastSkillByIndex,COW.GamePlay.ActSkillManager::InitSkill,COW.GamePlay.ActSkillManager::FinishSkill,COW.GamePlay.ActSkillManager::UpdateSkill"
           - name: weapon_runtime
             selectors: "COW.GamePlay.Player::GetActiveWeapon,COW.GamePlay.Player::GetWeaponOnHand,COW.GamePlay.Player::ReloadWeapon,COW.GamePlay.Player::SwapWeapon,COW.GamePlay.Player::CanCombineWeapon"
+          - name: launcher_bootstrap
+            selectors: "COW.GameStartup::Awake,COW.GameStartup::Start,COW.GameStartup::StartGame,COW.GameStartup::StartLauncher,COW.GameStartup::LaunchGame,COW.GameStartup::GetConfigServerData,COW.GameStartup::CheckAndAdjustLanguage,COW.GameStartup::Restart,COW.GameStartup::Quit,COW.GameStartup::CloseLauncher,COW.SDKManager::Awake,COW.SDKManager::InitBindSDK,COW.SDKManager::InitSDK,COW.SDKManager::LogoutSDK,COW.SDKManager::LoadPlatformType,COW.SDKManager::GetSDKType,COW.SDKManager::IsSupported,COW.SDKManager::SavePlatformType,COW.AppsFlyerObject::Awake,COW.AppsFlyerObject::Start,COW.GlobalUIEditorHelper::OnEnable"
 
     steps:
       - name: Checkout APK input only
@@ -47,7 +49,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: ecb39228a028326e491c59eeaa45fbee5d40aa3d
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
           path: mc2il
 
       - name: Verify exact MC2IL source
@@ -55,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="ecb39228a028326e491c59eeaa45fbee5d40aa3d"
+          expected="5a35682c647e82ddb1104e3c0f36912b987c0899"
           echo "MC2IL source: $actual"
           test "$actual" = "$expected"
 

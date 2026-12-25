@@ -73,7 +73,7 @@ jobs:
           echo "Computed input hashes:"
           sha256sum "$so" "$meta"
           echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $so" | sha256sum -c -
-          echo "072b7ce38b12a6d6f5af6dccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  $meta" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  $meta" | sha256sum -c -
 
       - name: Checkout validated MC2IL
         uses: actions/checkout@v4

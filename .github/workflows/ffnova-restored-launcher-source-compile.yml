@@ -1,8 +1,8 @@
-name: FFNOVA Restored Launcher Source Compile Check
+name: FFNOVA Unity 2018.4 Compatible NGUI and Launcher Compile Check
 
 on:
   push:
-    branches: [main]
+    branches: [ffnova-ngui-unity2018-compat]
     paths:
       - '.github/workflows/ffnova-restored-launcher-source-compile.yml'
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
       - name: Checkout restored source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ffnova-ngui-unity2018-compat
           filter: blob:none
           sparse-checkout: |
             Assets/Scripts

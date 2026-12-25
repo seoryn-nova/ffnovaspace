@@ -1,0 +1,101 @@
+name: FFNOVA ARMv7 Native Layout Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-armv7-layout-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-layout:
+    name: Inspect ARMv7 ELF class-pointer candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact 1.62.2 native inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+          sparse-checkout-cone-mode: false
+
+      - name: Verify inputs and inspect ELF virtual-address mappings
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Expected SHA256:"
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+          python3 - <<'PY'
+          import hashlib, pathlib, struct
+          p = pathlib.Path("MC2IL_Input/libil2cpp.so")
+          b = p.read_bytes()
+          u16 = lambda o: struct.unpack_from("<H", b, o)[0]
+          u32 = lambda o: struct.unpack_from("<I", b, o)[0]
+          assert b[:4] == b"\\x7fELF" and b[4] == 1 and b[5] == 1, "Expected ELF32 little-endian"
+          phoff, shoff = u32(28), u32(32)
+          phentsize, phnum = u16(42), u16(44)
+          shentsize, shnum, shstrndx = u16(46), u16(48), u16(50)
+          segments=[]
+          for i in range(phnum):
+              o=phoff+i*phentsize
+              typ, off, va, pa, filesz, memsz, flags, align=struct.unpack_from("<IIIIIIII",b,o)
+              if typ == 1:
+                  segments.append((off,va,filesz,memsz,flags))
+          shstr_o, shstr_n = 0, 0
+          if shstrndx < shnum:
+              so=shoff+shstrndx*shentsize
+              shstr_o,shstr_n=u32(so+16),u32(so+20)
+          shnames=b[shstr_o:shstr_o+shstr_n]
+          sections=[]
+          for i in range(shnum):
+              o=shoff+i*shentsize
+              namei,typ,flags,va,off,size,link,info,align,entsize=struct.unpack_from("<IIIIIIIIII",b,o)
+              end=shnames.find(b"\\x00",namei)
+              name=shnames[namei:end].decode("ascii","replace") if namei < len(shnames) else "?"
+              sections.append((name,typ,va,off,size))
+          def lookup(va):
+              for off,sva,fs,ms,flags in segments:
+                  if sva <= va < sva+fs:
+                      raw=off+(va-sva)
+                      sec=[s for s in sections if s[2] <= va < s[2]+s[4]]
+                      return raw,sec
+              return None,[s for s in sections if s[2] <= va < s[2]+s[4]]
+          targets=[0x406EBE0,0x406EBE4,0x406EC7C,0x40A1640,0x405792C,0x40637A4,
+                   0x3676C24,0x3676C34,0x368B278,0x000CE580,0x001E789C4,0x001E14914]
+          lines=[]
+          lines.append(f"ELF_SHA256={hashlib.sha256(b).hexdigest()} SIZE={len(b)}")
+          lines.append(f"ELF32_LE phnum={phnum} shnum={shnum}")
+          lines.append("LOAD_SEGMENTS:")
+          for x in segments: lines.append("  "+ " ".join(hex(v) for v in x))
+          lines.append("TARGETS:")
+          for va in targets:
+              raw,secs=lookup(va)
+              secnames=",".join(s[0] for s in secs) or "<no-section>"
+              if raw is None:
+                  lines.append(f"VA=0x{va:X} NOT_FILE_BACKED sections={secnames}")
+                  continue
+              chunk=b[raw:raw+64]
+              words=[f"0x{x:08X}" for x in struct.unpack("<"+"I"*(len(chunk)//4),chunk)]
+              decoded=[f"0x{x^0x1F1F1F1F:08X}" for x in struct.unpack("<"+"I"*(len(chunk)//4),chunk)]
+              lines.append(f"VA=0x{va:X} FILE_OFF=0x{raw:X} SECTION={secnames}")
+              lines.append("  RAW="+ " ".join(words))
+              lines.append("  XOR_1F1F1F1F="+ " ".join(decoded))
+          pathlib.Path("layout-probe.txt").write_text("\\n".join(lines)+"\\n")
+          print("\\n".join(lines))
+          PY
+
+      - name: Upload native layout probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-armv7-native-layout-probe
+          path: layout-probe.txt
+          retention-days: 7

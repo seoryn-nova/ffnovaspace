@@ -1,0 +1,298 @@
+name: FFNOVA Clash Squad Logic Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-clash-squad-logic-recovery.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
+      - 'Tools/RecoveryAudit/audit_recovered_method.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-clash-squad-slices-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  recover-clash-squad:
+    name: Recover ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - name: cs_default_settings
+            type: "COW.UIModelCustomRoom"
+            selectors: "COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig"
+          - name: cs_first_map
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetFirstMapConfig"
+          - name: cs_shop_weapon_list
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
+          - name: tdm_shop_config_name
+            type: "COW.TDMLikeShopConfigDataManager"
+            selectors: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
+          - name: tdm_shop_config_resource
+            type: "COW.TDMLikeShopConfigDataManager"
+            selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes"
+          - name: cs_battle_flag_id
+            type: "COW.CSSharedItemDataManager"
+            selectors: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+          - name: cs_battle_flag_link
+            type: "COW.CSSharedItemDataManager"
+            selectors: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID"
+
+    steps:
+      - name: Checkout APK and recovery audit script
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify exact Free Fire 1.62.2 ARMv7 inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="free-fire-battlegrounds-1-62-2/com.dts.freefireth"
+          so="$root/lib/armeabi-v7a/libil2cpp.so"
+          meta="$root/assets/bin/Data/Managed/Metadata/global-metadata.dat"
+          test -s "$so"
+          test -s "$meta"
+          if head -c 128 "$so" | grep -q "version https://git-lfs"; then
+            echo "libil2cpp.so is an LFS pointer, not the binary object."
+            exit 1
+          fi
+          if head -c 128 "$meta" | grep -q "version https://git-lfs"; then
+            echo "global-metadata.dat is an LFS pointer, not the binary object."
+            exit 1
+          fi
+          echo "Expected libil2cpp.so SHA256: a9e906ffc9076272f9a7b885fcccb1c3f4cc83c6245a90b04a7db6b3fbb96f35"
+          echo "Expected global-metadata.dat SHA256: 072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69"
+          echo "Computed input hashes:"
+          sha256sum "$so" "$meta"
+          echo "a9e906ffc9076272f9a7b885fcccb1c3f4cc83c6245a90b04a7db6b3fbb96f35  $so" | sha256sum -c -
+          echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
+          file "$so" "$meta"
+          ls -lh "$so" "$meta"
+      - name: Checkout current ARMv7 stack-argument fix
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: eee2e11c825eaf0d345ba9ee03fcd757c9be4295
+          path: mc2il
+
+      - name: Verify MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="eee2e11c825eaf0d345ba9ee03fcd757c9be4295"
+          test "$actual" = "$expected"
+          echo "Using ARMv7 stack-argument fix $actual"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover one Clash Squad selector to CIL-backed DLL
+        timeout-minutes: 30
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_SELECTOR: ${{ matrix.selectors }}
+        run: |
+          set -uo pipefail
+          output_dir="recovery-cs/$RECOVERY_GROUP"
+          mkdir -p "$output_dir"
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --force-binary-path free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so \
+            --force-metadata-path free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as dll_il_recovery \
+            --recover-only "$RECOVERY_SELECTOR" \
+            --output-to "$output_dir" >"$output_dir/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$output_dir/exit-code.txt"
+          echo "Selector=$RECOVERY_SELECTOR ExitCode=$code"
+          tail -n 60 "$output_dir/run.log" || true
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          if [ ! -s "$output_dir/Assembly-CSharp.dll" ]; then
+            echo "Recovered Assembly-CSharp.dll is missing or empty."
+            exit 1
+          fi
+
+      - name: Prune oversized reference PE images before ILSpy
+        shell: bash
+        run: |
+          set -euo pipefail
+          output_dir="recovery-cs/${{ matrix.name }}"
+          test -s "$output_dir/Assembly-CSharp.dll"
+          find "$output_dir" -maxdepth 1 -type f -name '*.dll' -size +100M \
+            ! -name 'Assembly-CSharp.dll' -print -delete
+          test -s "$output_dir/Assembly-CSharp.dll"
+          echo "Oversized references removed; recovered Assembly-CSharp.dll retained."
+
+      - name: Decompile only the selected Clash Squad type
+        timeout-minutes: 10
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_TYPE: ${{ matrix.type }}
+        run: |
+          set -euo pipefail
+          output_dir="recovery-cs/$RECOVERY_GROUP"
+          decomp_dir="$output_dir/decompiled"
+          mkdir -p "$decomp_dir"
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "$RECOVERY_TYPE" --languageversion CSharp7_3 \
+            --outputdir "$decomp_dir" "$output_dir/Assembly-CSharp.dll" \
+            >"$output_dir/ilspy.stdout.log" 2>"$output_dir/ilspy.stderr.log"
+          find "$decomp_dir" -type f -name '*.cs' -size +0c | sort > "$output_dir/csharp-files.txt"
+          count="$(wc -l < "$output_dir/csharp-files.txt" | tr -d ' ')"
+          echo "Type=$RECOVERY_TYPE CSharpFiles=$count"
+          if [ "$count" -eq 0 ]; then exit 1; fi
+
+      - name: Static audit selected Clash Squad method
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_SELECTOR: ${{ matrix.selectors }}
+        run: |
+          output_dir="recovery-cs/$RECOVERY_GROUP"
+          python3 Tools/RecoveryAudit/audit_recovered_method.py "$output_dir/decompiled" \
+            --selector "$RECOVERY_SELECTOR" --output "$output_dir/quality-report.json"
+
+      - name: Block methods with unrecovered CIL call arguments
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_SELECTOR: ${{ matrix.selectors }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root=Path("recovery-cs")/os.environ["RECOVERY_GROUP"]
+          audit_path=root/"recovery-audit.json"
+          report_path=root/"quality-report.json"
+          if not audit_path.exists() or not report_path.exists():
+              print("CIL audit or source report missing; the separate recovery gate will reject this job.")
+              raise SystemExit(0)
+
+          selector=os.environ["RECOVERY_SELECTOR"]
+          type_name, method_name=selector.split("::",1)
+          audit=json.loads(audit_path.read_text(encoding="utf-8"))
+          matches=[
+              method for method in audit.get("Methods",[])
+              if method.get("Type")==type_name
+              and f"::{method_name}(" in method.get("Method","")
+          ]
+          report=json.loads(report_path.read_text(encoding="utf-8"))
+          if len(matches)!=1:
+              report["quality"]="BLOCKED"
+              report.setdefault("blocking_reasons",[]).append(
+                  f"Expected exactly one CIL audit entry for {selector}; found {len(matches)}.")
+              report["cil_audit_matches"]=len(matches)
+          else:
+              warnings=matches[0].get("AnalysisWarnings",[])
+              missing=[
+                  warning for warning in warnings
+                  if "Stack argument" in warning and "was not recovered" in warning
+                  or "Missing argument" in warning
+              ]
+              report["recovery_analysis_warnings"]=warnings
+              if missing:
+                  report["quality"]="BLOCKED"
+                  report.setdefault("blocking_reasons",[]).append(
+                      "CIL recovery substituted defaults for one or more call arguments.")
+                  report["unrecovered_call_arguments"]=missing
+          report_path.write_text(json.dumps(report,indent=2),encoding="utf-8")
+          print(json.dumps({
+              "selector":selector,
+              "quality":report.get("quality"),
+              "unrecovered_call_arguments":report.get("unrecovered_call_arguments",[])
+          },indent=2))
+          PY
+
+      - name: Summarize recovered method
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root=Path("recovery-cs")/os.environ["RECOVERY_GROUP"]
+          files=sorted((root/"decompiled").rglob("*.cs")) if (root/"decompiled").exists() else []
+          code=root/"exit-code.txt"
+          quality=root/"quality-report.json"
+          data={
+            "group":os.environ["RECOVERY_GROUP"],
+            "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
+            "csharp_file_count":len(files),
+            "source_bytes":sum(p.stat().st_size for p in files),
+            "quality":json.loads(quality.read_text()).get("quality") if quality.exists() else "NO_REPORT",
+            "files":[str(p.relative_to(root)) for p in files],
+          }
+          (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
+          print(json.dumps(data,indent=2))
+          PY
+
+      - name: Upload source, audit report and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-clash-squad-${{ matrix.name }}-1-62-2
+          path: recovery-cs/${{ matrix.name }}/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Reject unusable CSharp output
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, sys
+          root=Path("recovery-cs")/os.environ["RECOVERY_GROUP"]
+          report=root/"quality-report.json"
+          if not report.exists():
+              print("No quality report; recovery cannot be accepted.")
+              sys.exit(1)
+          quality=json.loads(report.read_text()).get("quality")
+          exit_file=root/"exit-code.txt"
+          process_exit=int(exit_file.read_text().strip()) if exit_file.exists() else None
+          print(f"Recovery process exit: {process_exit} | selected-method quality: {quality}")
+          if process_exit != 0:
+              print("Recovery process did not complete successfully.")
+              sys.exit(1)
+          if quality != "CLEAR_STATIC_SCREEN":
+              print("Selected method failed the method-scoped static screen.")
+              sys.exit(1)
+          PY

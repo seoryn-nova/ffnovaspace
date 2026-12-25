@@ -1,0 +1,191 @@
+name: FFNOVA Priority Method Recovery Matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-priority-method-matrix.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
+      - 'Tools/RecoveryAudit/audit_recovered_method.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-priority-method-matrix-1-62-2-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - name: room_maps
+            selectors: "COW.RoomCreateRuleDataManager::GetRoundNumConfigList,COW.RoomCreateRuleDataManager::GetInitCoinConfigList,COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType,COW.RoomCreateRuleDataManager::GetDropListConfigList,COW.RoomCreateRuleDataManager::GetHPConfigList,COW.MapConfigData::GetMapIDFromConfigID,COW.MapConfigData::GetModeIDFromConfigID,COW.MapConfigData::MakeConfigID,COW.GameConfig::ReadUrlFromLocalConfig,COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout CI-tested MC2IL revision
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: b6a33513ce5700741ae8d7c0210a756553fbd9c2
+          path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="b6a33513ce5700741ae8d7c0210a756553fbd9c2"
+          echo "MC2IL revision: $actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover selected methods
+        timeout-minutes: 60
+        shell: bash
+        env:
+          RECOVERY_SELECTORS: ${{ matrix.selectors }}
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          set -uo pipefail
+          output_dir="recovery-out/$RECOVERY_GROUP"
+          mkdir -p "$output_dir"
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "$RECOVERY_SELECTORS" \
+            --output-to "$output_dir" >"$output_dir/run.log" 2>&1
+          exit_code=$?
+          set -e
+          echo "$exit_code" > "$output_dir/exit-code.txt"
+          cs_count="$(find "$output_dir" -type f -name '*.cs' | wc -l | tr -d ' ')"
+          echo "Group: $RECOVERY_GROUP | process exit: $exit_code | C# files: $cs_count"
+          tail -n 100 "$output_dir/run.log" || true
+          if [ "$cs_count" -eq 0 ]; then
+            exit 1
+          fi
+
+      - name: Static audit each selected recovered method
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+          RECOVERY_SELECTORS: ${{ matrix.selectors }}
+        run: |
+          set -uo pipefail
+          output_dir="recovery-out/$RECOVERY_GROUP"
+          audit_dir="$output_dir/method-audits"
+          mkdir -p "$audit_dir"
+          IFS=',' read -r -a selectors <<< "$RECOVERY_SELECTORS"
+          audit_status=0
+          for selector in "${selectors[@]}"; do
+            safe="${selector//[^A-Za-z0-9_.-]/_}"
+            echo "Auditing selected method: $selector"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py "$output_dir" \
+              --selector "$selector" --output "$audit_dir/$safe.json" || audit_status=1
+          done
+          python3 - "$audit_dir" "$output_dir/quality-report.json" "$audit_status" <<'PY'
+          from pathlib import Path
+          import json, sys
+          audit_dir, output, audit_status = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+          reports=[json.loads(p.read_text()) for p in sorted(audit_dir.glob("*.json"))]
+          blocked=[r["selector"] for r in reports if r.get("quality") != "CLEAR_STATIC_SCREEN"]
+          payload={
+            "quality":"CLEAR_STATIC_SCREEN" if reports and not blocked and audit_status == 0 else "BLOCKED",
+            "method_count":len(reports),
+            "clear_method_count":sum(r.get("quality") == "CLEAR_STATIC_SCREEN" for r in reports),
+            "blocked_methods":blocked,
+            "methods":reports,
+          }
+          output.write_text(json.dumps(payload,indent=2),encoding="utf-8")
+          print(json.dumps({k:v for k,v in payload.items() if k != "methods"},indent=2))
+          raise SystemExit(0 if payload["quality"] == "CLEAR_STATIC_SCREEN" else 2)
+          PY
+
+      - name: Summarize method group
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os
+          root = Path("recovery-out") / os.environ["RECOVERY_GROUP"]
+          files = sorted(root.rglob("*.cs")) if root.exists() else []
+          code_file = root / "exit-code.txt"
+          summary = {
+              "group": os.environ["RECOVERY_GROUP"],
+              "process_exit_code": int(code_file.read_text().strip()) if code_file.exists() else None,
+              "recovered_csharp_file_count": len(files),
+              "source_bytes": sum(p.stat().st_size for p in files),
+              "quality": json.loads((root / "quality-report.json").read_text()).get("quality") if (root / "quality-report.json").exists() else "NO_REPORT",
+              "files": [str(p.relative_to(root)) for p in files],
+          }
+          (root / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Upload this method group's CSharp and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-${{ matrix.name }}-csharp-1-62-2
+          path: recovery-out/${{ matrix.name }}/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Reject unusable CSharp output
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, sys
+          report=Path("recovery-out")/os.environ["RECOVERY_GROUP"]/"quality-report.json"
+          if not report.exists():
+              print("No CSharp quality report.")
+              sys.exit(1)
+          quality=json.loads(report.read_text()).get("quality")
+          exit_file=Path("recovery-out")/os.environ["RECOVERY_GROUP"]/"exit-code.txt"
+          process_exit=int(exit_file.read_text().strip()) if exit_file.exists() else None
+          print(f"Recovery process exit: {process_exit} | source quality: {quality}")
+          if process_exit != 0:
+              print("Recovery process did not complete successfully.")
+              sys.exit(1)
+          if quality in ("BLOCKED","NO_SOURCE"):
+              print("Recovered CSharp is blocked or missing.")
+              sys.exit(1)
+          PY

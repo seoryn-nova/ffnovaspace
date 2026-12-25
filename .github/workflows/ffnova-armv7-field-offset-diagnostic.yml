@@ -1,0 +1,122 @@
+name: FFNOVA ARMv7 Field Offset Diagnostic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-armv7-field-offset-diagnostic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-armv7-field-offset-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Checkout APK and audit inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout field-offset diagnostic MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 6ce767961136bcf8c03a4ab667396919742425b2
+          path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="6ce767961136bcf8c03a4ab667396919742425b2"
+          test "$actual" = "$expected"
+          echo "Using field-offset diagnostic MC2IL $actual"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover and audit ARMv7 field access methods
+        timeout-minutes: 35
+        shell: bash
+        env:
+          RECOVERY_METHOD_AUDIT: "1"
+          MC2IL_TRACE_ARMV7_CALL_ARGUMENTS: "1"
+        run: |
+          set -uo pipefail
+          mkdir -p field-offset-diagnostic
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "COW.RoomCreateRuleDataManager::GetFirstMapConfig,COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType" \
+            --output-to field-offset-diagnostic/source >field-offset-diagnostic/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > field-offset-diagnostic/exit-code.txt
+          find field-offset-diagnostic -type f -name '*.cs' | sort > field-offset-diagnostic/csharp-files.txt
+          grep -E "\\[FIELD_OFFSET_TRACE\\]|Generated CIL bodies:|AnalysisWarnings|ERROR|Exception|Failed" field-offset-diagnostic/run.log | tail -n 300 || true
+          echo "ProcessExitCode=$code"
+          echo "CSharpFiles=$(wc -l < field-offset-diagnostic/csharp-files.txt | tr -d ' ')"
+
+      - name: Audit recovered field access methods
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p field-offset-diagnostic/audits
+          status=0
+          for selector in \
+            "COW.RoomCreateRuleDataManager::GetFirstMapConfig" \
+            "COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType"; do
+            safe="${selector//[^A-Za-z0-9_.-]/_}"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py \
+              field-offset-diagnostic/source --selector "$selector" \
+              --output "field-offset-diagnostic/audits/$safe.json" \
+              || status=1
+          done
+          echo "$status" > field-offset-diagnostic/audit-exit-code.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("field-offset-diagnostic/audits")
+          reports=[json.loads(p.read_text()) for p in sorted(root.glob("*.json"))]
+          payload={
+            "method_count":len(reports),
+            "clear_static_screen_count":sum(r.get("quality")=="CLEAR_STATIC_SCREEN" for r in reports),
+            "blocked_methods":[r.get("selector") for r in reports if r.get("quality")!="CLEAR_STATIC_SCREEN"],
+            "methods":[{"selector":r.get("selector"),"quality":r.get("quality"),
+                        "blocking_reasons":r.get("blocking_reasons",[])} for r in reports]
+          }
+          Path("field-offset-diagnostic/audit-summary.json").write_text(json.dumps(payload,indent=2))
+          print(json.dumps(payload,indent=2))
+          PY
+
+      - name: Upload field-offset traces and source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-armv7-field-offset-diagnostic-1-62-2
+          path: field-offset-diagnostic/**
+          if-no-files-found: warn
+          retention-days: 14

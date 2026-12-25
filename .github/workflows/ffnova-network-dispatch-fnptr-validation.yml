@@ -1,0 +1,162 @@
+name: FFNOVA Network Dispatch FNPTR Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-network-dispatch-fnptr-validation.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
+      - 'Tools/RecoveryAudit/audit_recovered_method.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-network-dispatch-fnptr-validation
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recheck network dispatch and TCP packet types
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout tested MC2IL FNPTR fix
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: b6a33513ce5700741ae8d7c0210a756553fbd9c2
+          path: mc2il
+
+      - name: Verify exact MC2IL commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="b6a33513ce5700741ae8d7c0210a756553fbd9c2"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover packet and dispatcher selectors
+        timeout-minutes: 35
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p network-fnptr-check
+          set +e
+          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "GCommon.NetworkMessageDispatcher::RegisterHandler,GCommon.NetworkMessageDispatcher::UnregisterHandlers,GCommon.NetworkMessageDispatcher::GetCmdType,GCommon.NetworkMessageDispatcher::Invoke,GCommon.TCPMsgPacket::Unserialize,GCommon.TCPMsgPacket::Serialize"             --output-to network-fnptr-check >network-fnptr-check/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > network-fnptr-check/exit-code.txt
+          find network-fnptr-check -type f -name '*.cs' | sort > network-fnptr-check/csharp-files.txt
+          grep -E "Generated CIL bodies:|Unsupported IL2CPP type tag|Function-pointer signature|ERROR|Exception|Failed|Expected Obj|Skipping referenced PE image" network-fnptr-check/run.log | tail -n 160 || true
+          count="$(wc -l < network-fnptr-check/csharp-files.txt | tr -d ' ')"
+          echo "ExitCode=$code CSharpFiles=$count"
+          if [ "$count" -eq 0 ]; then exit 1; fi
+
+      - name: Static audit each network method
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          audit_dir="network-fnptr-check/method-audits"
+          mkdir -p "$audit_dir"
+          selectors=(
+            "GCommon.NetworkMessageDispatcher::RegisterHandler"
+            "GCommon.NetworkMessageDispatcher::UnregisterHandlers"
+            "GCommon.NetworkMessageDispatcher::GetCmdType"
+            "GCommon.NetworkMessageDispatcher::Invoke"
+            "GCommon.TCPMsgPacket::Unserialize"
+            "GCommon.TCPMsgPacket::Serialize"
+          )
+          audit_status=0
+          for selector in "${selectors[@]}"; do
+            safe="${selector//[^A-Za-z0-9_.-]/_}"
+            echo "Auditing selected method: $selector"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py network-fnptr-check \
+              --selector "$selector" --output "$audit_dir/$safe.json" || audit_status=1
+          done
+          python3 - "$audit_dir" network-fnptr-check/quality-report.json "$audit_status" <<'PY'
+          from pathlib import Path
+          import json, sys
+          audit_dir, output, audit_status=Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+          reports=[json.loads(p.read_text()) for p in sorted(audit_dir.glob("*.json"))]
+          blocked=[r["selector"] for r in reports if r.get("quality") != "CLEAR_STATIC_SCREEN"]
+          payload={
+            "quality":"CLEAR_STATIC_SCREEN" if len(reports)==6 and not blocked and audit_status==0 else "BLOCKED",
+            "method_count":len(reports),
+            "clear_method_count":sum(r.get("quality")=="CLEAR_STATIC_SCREEN" for r in reports),
+            "blocked_methods":blocked,
+            "methods":reports,
+          }
+          output.write_text(json.dumps(payload,indent=2),encoding="utf-8")
+          print(json.dumps({k:v for k,v in payload.items() if k!="methods"},indent=2))
+          raise SystemExit(0 if payload["quality"]=="CLEAR_STATIC_SCREEN" else 2)
+          PY
+
+      - name: Summarize FNPTR type validation
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path("network-fnptr-check")
+          files=sorted(root.rglob("*.cs"))
+          code=root/"exit-code.txt"
+          data={"group":"network_dispatch_fnptr",
+                "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
+                "csharp_file_count":len(files),
+                "source_bytes":sum(p.stat().st_size for p in files),
+                "quality":json.loads((root/"quality-report.json").read_text()).get("quality") if (root/"quality-report.json").exists() else "NO_REPORT",
+                "files":[str(p.relative_to(root)) for p in files]}
+          (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
+          print(json.dumps(data,indent=2))
+          PY
+
+      - name: Upload FNPTR validation artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-network-dispatch-fnptr-validation-1-62-2
+          path: network-fnptr-check/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Reject unusable CSharp output
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          from pathlib import Path
+          report=Path("network-fnptr-check/quality-report.json")
+          if not report.exists():
+              print("No CSharp quality report.")
+              sys.exit(1)
+          quality=json.loads(report.read_text()).get("quality")
+          exit_file=Path("network-fnptr-check/exit-code.txt")
+          process_exit=int(exit_file.read_text().strip()) if exit_file.exists() else None
+          print(f"Recovery process exit: {process_exit} | method-scoped quality: {quality}")
+          if process_exit != 0 or quality != "CLEAR_STATIC_SCREEN":
+              sys.exit(1)
+          PY

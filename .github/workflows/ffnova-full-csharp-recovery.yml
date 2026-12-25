@@ -1,0 +1,117 @@
+name: FFNOVA Full Assembly-CSharp Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-full-csharp-recovery.yml'
+      - 'free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ffnova-full-csharp-recovery-1-62-2-fnpointer-semantics
+  cancel-in-progress: false
+
+jobs:
+  recover-full-assembly:
+    name: Recover full Assembly-CSharp 1.62.2 source
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout MC2IL fixed recovery branch
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 6d41a0d54003ac57cc8d97b6d6cd6dfc8a1fd440
+          path: mc2il
+
+      - name: Record exact source revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "FFNOVA input commit: $(git rev-parse HEAD)"
+          actual="$(git -C mc2il rev-parse HEAD)"
+          echo "MC2IL recovery commit: $actual"
+          expected="6d41a0d54003ac57cc8d97b6d6cd6dfc8a1fd440"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        shell: bash
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover complete Assembly-CSharp to C#
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --output-to recovery-full-out
+
+      - name: Validate and summarize recovered source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("recovery-full-out")
+          files = sorted(root.rglob("*.cs")) if root.exists() else []
+          summary = {
+              "recovered_csharp_file_count": len(files),
+              "total_source_bytes": sum(p.stat().st_size for p in files),
+              "recovered_types": [str(p.relative_to(root)) for p in files],
+          }
+          Path("recovery-full-out/recovery-summary.json").write_text(
+              json.dumps(summary, indent=2), encoding="utf-8"
+          )
+          print(json.dumps({
+              "recovered_csharp_file_count": summary["recovered_csharp_file_count"],
+              "total_source_bytes": summary["total_source_bytes"],
+          }, indent=2))
+          if not files:
+              raise SystemExit("No C# files were produced.")
+          PY
+
+      - name: Upload full recovery artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-full-assembly-csharp-1-62-2
+          path: recovery-full-out/**
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish recovered source on dedicated branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p Recovered/FreeFire-1.62.2/Assembly-CSharp
+          cp -a recovery-full-out/. Recovered/FreeFire-1.62.2/Assembly-CSharp/
+          git add Recovered/FreeFire-1.62.2/Assembly-CSharp
+          git commit -m "Recover full Free Fire 1.62.2 Assembly-CSharp source" || {
+            echo "No new recovered source files to publish."
+            exit 1
+          }
+          git push origin HEAD:refs/heads/recovered/full-1.62.2

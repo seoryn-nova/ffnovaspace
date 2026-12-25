@@ -1,0 +1,113 @@
+name: FFNOVA Decryption Primitives Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-decryption-primitives-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-decryption-primitives-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - name: res_decryption
+            selectors: "GCommon.ResDecryption::CreateDecryptor,GCommon.ResDecryption::Decryption"
+          - name: aes_helpers
+            selectors: "GCommon.AES::Decrypt,GCommon.AES::DecryptText"
+
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout CI-tested MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: ecb39228a028326e491c59eeaa45fbee5d40aa3d
+          path: mc2il
+
+      - name: Verify MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C mc2il rev-parse HEAD)" = "ecb39228a028326e491c59eeaa45fbee5d40aa3d"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover decryption primitives
+        timeout-minutes: 30
+        shell: bash
+        env:
+          SELECTORS: ${{ matrix.selectors }}
+          GROUP_NAME: ${{ matrix.name }}
+        run: |
+          set -uo pipefail
+          out="decryption-recovery/$GROUP_NAME"
+          mkdir -p "$out"
+          set +e
+          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "$SELECTORS"             --output-to "$out" >"$out/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$out/exit-code.txt"
+          find "$out" -type f -name '*.cs' | sort > "$out/csharp-files.txt"
+          grep -E "Generated CIL bodies:|ERROR|Exception|Failed|Skipping referenced PE image" "$out/run.log" | tail -n 100 || true
+          count="$(wc -l < "$out/csharp-files.txt" | tr -d ' ')"
+          echo "Group=$GROUP_NAME Exit=$code CSharpFiles=$count"
+          if [ "$count" -eq 0 ]; then exit 1; fi
+
+      - name: Summarize decryption group
+        if: always()
+        shell: bash
+        env:
+          GROUP_NAME: ${{ matrix.name }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path("decryption-recovery")/os.environ["GROUP_NAME"]
+          files=sorted(root.rglob("*.cs")) if root.exists() else []
+          code=root/"exit-code.txt"
+          data={"group":os.environ["GROUP_NAME"],
+                "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
+                "csharp_file_count":len(files),
+                "source_bytes":sum(p.stat().st_size for p in files),
+                "files":[str(p.relative_to(root)) for p in files]}
+          root.mkdir(parents=True,exist_ok=True)
+          (root/"summary.json").write_text(json.dumps(data,indent=2),encoding="utf-8")
+          print(json.dumps(data,indent=2))
+          PY
+
+      - name: Upload decryption source and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-decryption-${{ matrix.name }}-1-62-2
+          path: decryption-recovery/${{ matrix.name }}/**
+          if-no-files-found: warn
+          retention-days: 14

@@ -49,4 +49,50 @@ jobs:
               print(f"Tracked metadata files: {sum(1 for _ in assets.rglob('*.meta'))}")
           else:
               print("Assets directory is not part of this bootstrap commit yet.")
+
+          # The generated csproj is not proof that its C# files were uploaded.
+          import os
+          import re
+          import subprocess
+
+          csproj = Path("Assembly-CSharp.csproj")
+          solution = Path("FFNOVA.sln")
+          compile_paths = []
+          if csproj.is_file():
+              project_text = csproj.read_text(encoding="utf-8-sig", errors="replace")
+              compile_paths = re.findall(r'<Compile\s+Include="([^"]+)"', project_text)
+          missing_sources = [
+              p for p in compile_paths
+              if not Path(p.replace("\\", "/")).is_file()
+          ]
+          tracked_cs = subprocess.run(
+              ["git", "ls-files", "Assets"],
+              check=True, capture_output=True, text=True
+          ).stdout.splitlines()
+          tracked_cs_files = [p for p in tracked_cs if p.lower().endswith(".cs")]
+          solution_text = solution.read_text(encoding="utf-8-sig", errors="replace") if solution.is_file() else ""
+          solution_project_count = len(re.findall(r"(?m)^Project\(", solution_text))
+
+          print(f"Assembly-CSharp.csproj compile entries: {len(compile_paths)}")
+          print(f"Missing compile source paths: {len(missing_sources)}")
+          print(f"Tracked C# files under Assets: {len(tracked_cs_files)}")
+          print(f"Projects declared in FFNOVA.sln: {solution_project_count}")
+
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary_path.open("a", encoding="utf-8") as summary:
+              summary.write("### C# source coverage\n")
+              summary.write(f"- Compile entries in Assembly-CSharp.csproj: **{len(compile_paths)}**\n")
+              summary.write(f"- Missing referenced source files: **{len(missing_sources)}**\n")
+              summary.write(f"- Tracked C# files under Assets: **{len(tracked_cs_files)}**\n")
+              summary.write(f"- Projects declared in FFNOVA.sln: **{solution_project_count}**\n")
+              if missing_sources:
+                  summary.write("\n**Source recovery is required before Unity compile.**\n")
+                  summary.write("First missing paths:\n")
+                  for source in missing_sources[:20]:
+                      summary.write(f"- \x60{source}\x60\n")
+
+          if missing_sources:
+              print("::warning::Unity C# sources are incomplete; see the job summary for missing paths.")
+          if solution_project_count == 0:
+              print("::warning::FFNOVA.sln does not declare any projects.")
           PY

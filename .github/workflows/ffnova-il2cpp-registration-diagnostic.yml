@@ -1,0 +1,44 @@
+name: FFNOVA IL2CPP Registration Diagnostic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Tools/ConfigAnalysis/inspect_il2cpp_registrations.py'
+      - '.github/workflows/ffnova-il2cpp-registration-diagnostic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-armv7-registration:
+    name: Inspect IL2CPP 24.1 registration arrays
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout APK and diagnostic script only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/ConfigAnalysis/inspect_il2cpp_registrations.py
+          sparse-checkout-cone-mode: false
+
+      - name: Inspect registration arrays
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 Tools/ConfigAnalysis/inspect_il2cpp_registrations.py \
+            --apk free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output audit-out/il2cpp-registration-diagnostic.json
+
+      - name: Upload registration diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-il2cpp-registration-diagnostic
+          path: audit-out/il2cpp-registration-diagnostic.json
+          if-no-files-found: error
+          retention-days: 14

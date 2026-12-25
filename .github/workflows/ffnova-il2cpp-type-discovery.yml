@@ -1,0 +1,89 @@
+name: FFNOVA IL2CPP Type Discovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-il2cpp-type-discovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-il2cpp-type-discovery-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  discover-priority-methods:
+    name: Discover exact 1.62.2 method and type selectors
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout fixed MC2IL recovery branch
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 0ce4fa7762464358335c70c8bae7d7d298c27057
+          path: mc2il
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Discover assemblies and priority methods without losing partial logs
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p discovery-out
+          game="free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk"
+          run_query() {
+            name="$1"
+            shift
+            log="discovery-out/$name.txt"
+            echo "::group::Discovery $name"
+            set +e
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode --game-path "$game" "$@" >"$log" 2>&1
+            code=$?
+            set -e
+            echo "$code" >"discovery-out/$name.exit-code.txt"
+            count="$(grep -c '^RECOVERY_SELECTOR:' "$log" 2>/dev/null || true)"
+            echo "Query: $name | exit: $code | selector count: $count"
+            tail -n 30 "$log" || true
+            echo "::endgroup::"
+          }
+          set +e
+          run_query "assemblies" --list-assemblies
+          run_query "Weapon" --find-method Weapon
+          run_query "Skill" --find-method Skill
+          run_query "Config" --find-method Config
+          run_query "Csv" --find-method Csv
+          run_query "Decrypt" --find-method Decrypt
+          run_query "Encrypt" --find-method Encrypt
+          run_query "CsvDecryption" --find-method CsvDecryption
+          run_query "LoadCSV" --find-method LoadCSV
+          set -e
+
+      - name: Upload selector discovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-il2cpp-priority-selector-discovery
+          path: discovery-out/**
+          if-no-files-found: warn
+          retention-days: 14

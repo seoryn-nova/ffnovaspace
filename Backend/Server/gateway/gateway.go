@@ -1,6 +1,10 @@
 package gateway
 
 import (
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -28,6 +32,20 @@ func NewGateway() *Gateway {
 	}
 }
 
+// RegisterSession makes a newly accepted transport session routable before
+// its first ClientHello arrives. HandleMessage needs this map entry to dispatch
+// ClientHello, so registration cannot be deferred until inside that handler.
+func (g *Gateway) RegisterSession(sessionID string, candidate interface{}) {
+	sess, ok := candidate.(*session.Session)
+	if !ok || sess == nil || sessionID == "" {
+		return
+	}
+	g.mu.Lock()
+	g.sessions[sessionID] = sess
+	g.mu.Unlock()
+}
+
+
 func (g *Gateway) SetLobbyManager(mgr *lobby.Manager) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -50,9 +68,23 @@ func (g *Gateway) HandleMessage(sessionID string, msgID protocol.MessageId, payl
 		return
 	}
 
-	switch msgID {
-	case protocol.MessageId_ClientHello:
+	// ClientHello is the only message permitted before a guest session is
+	// established. Repeated handshakes must not rotate identities or leak stale
+	// account-to-session mappings.
+	if msgID == protocol.MessageId_ClientHello {
+		if sess.Player().AccountID != 0 {
+			g.sendError(sess, protocol.ErrorCode_AuthenticationFailed, "Session is already initialized", "duplicate_client_hello")
+			return
+		}
 		g.handleClientHello(sess, payload)
+		return
+	}
+	if sess.Player().AccountID == 0 {
+		g.sendError(sess, protocol.ErrorCode_AuthenticationFailed, "ClientHello is required before session operations", "hello_required")
+		return
+	}
+
+	switch msgID {
 	case protocol.MessageId_TestSessionRequest:
 		g.handleTestSession(sess, payload)
 	case protocol.MessageId_JoinLobbyRequest:
@@ -120,12 +152,22 @@ func (g *Gateway) handleClientHello(sess *session.Session, payload []byte) {
 
 	log.Printf("Gateway: ClientHello from %s - version: %s, device: %s", sess.ID(), req.ClientVersion, req.DeviceId)
 
-	// Generate session token (in production, use secure random)
-	sessionToken := generateSessionToken()
+	// Issue unpredictable per-connection credentials. This is still an
+	// anonymous guest handshake, not a substitute for account authentication.
+	sessionToken, err := generateSessionToken()
+	if err != nil {
+		g.sendError(sess, protocol.ErrorCode_InternalServerError, "Could not create session credentials", "random_token")
+		return
+	}
+	accountID, err := generateAccountID()
+	if err != nil {
+		g.sendError(sess, protocol.ErrorCode_InternalServerError, "Could not create guest account", "random_account")
+		return
+	}
 
 	// Register session
 	player := sess.Player()
-	player.AccountID = generateAccountID() // In production, validate auth
+	player.AccountID = accountID
 	player.SessionID = sess.ID()
 
 	g.mu.Lock()
@@ -250,28 +292,23 @@ func (g *Gateway) handleMatchmaking(sess *session.Session, payload []byte) {
 		return
 	}
 
-	go func() {
-		matchID, err := mm.JoinQueue(player.AccountID, player.Name, req.GameMode, req.PreferredMap, int(req.PartySize), int(req.MinPlayers), &sessionAdapter{sess})
-		if err != nil {
-			resp := &protocol.MatchmakingResponse{
-				Success:      false,
-				ErrorMessage: err.Error(),
-			}
-			sess.Send(protocol.MessageId_MatchmakingResponse, resp)
-			return
-		}
+	_, err := mm.JoinQueue(player.AccountID, player.Name, req.GameMode, req.PreferredMap, int(req.PartySize), int(req.MinPlayers), &sessionAdapter{sess})
+	if err != nil {
+		sess.Send(protocol.MessageId_MatchmakingResponse, &protocol.MatchmakingResponse{
+			Success:      false,
+			ErrorMessage: err.Error(),
+		})
+		return
+	}
 
-		// Match found - notify via MatchPrepare (handled by matchmaking manager)
-		_ = matchID
-	}()
-
-	// Immediate response - queued
-	resp := &protocol.MatchmakingResponse{
+	// Queue insertion is synchronous. Return one authoritative response instead
+	// of racing a goroutine's error response against an unconditional success.
+	position := mm.QueuePosition(req.GameMode, player.AccountID)
+	sess.Send(protocol.MessageId_MatchmakingResponse, &protocol.MatchmakingResponse{
 		Success:              true,
 		EstimatedWaitSeconds: 30,
-		QueuePosition:        1,
-	}
-	sess.Send(protocol.MessageId_MatchmakingResponse, resp)
+		QueuePosition:        int32(position),
+	})
 }
 
 func (g *Gateway) handleHeartbeat(sess *session.Session, payload []byte) {
@@ -332,12 +369,25 @@ func (g *Gateway) SendToPlayer(accountID uint64, msgID protocol.MessageId, pb in
 	}
 }
 
-func generateSessionToken() string {
-	return "token-" + time.Now().Format("20060102150405.000")
+func generateSessionToken() (string, error) {
+	var token [32]byte
+	if _, err := rand.Read(token[:]); err != nil {
+		return "", fmt.Errorf("generate session token: %w", err)
+	}
+	return hex.EncodeToString(token[:]), nil
 }
 
-func generateAccountID() uint64 {
-	return uint64(time.Now().UnixNano() % 1000000)
+func generateAccountID() (uint64, error) {
+	for {
+		var raw [8]byte
+		if _, err := rand.Read(raw[:]); err != nil {
+			return 0, fmt.Errorf("generate guest account ID: %w", err)
+		}
+		id := binary.BigEndian.Uint64(raw[:])
+		if id != 0 {
+			return id, nil
+		}
+	}
 }
 
 // sessionAdapter adapts *session.Session to the interface expected by matchmaking
@@ -349,4 +399,12 @@ func (a *sessionAdapter) Send(msgID protocol.MessageId, pb interface{}) {
 	if msg, ok := pb.(proto.Message); ok {
 		a.Session.Send(msgID, msg)
 	}
+}
+
+func (a *sessionAdapter) SetMatchID(matchID string) {
+	a.Session.Player().MatchID = matchID
+}
+
+func (a *sessionAdapter) SetLobbyID(lobbyID string) {
+	a.Session.Player().LobbyID = lobbyID
 }

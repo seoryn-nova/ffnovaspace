@@ -52,61 +52,61 @@ func (m *Manager) SetGateway(gw shared.GatewayInterface) {
 }
 
 func (m *Manager) JoinLobby(accountID uint64, name, lobbyCode, lobbyID string, createIfMissing bool, avatarID string) (*protocol.LobbyState, error) {
+	// The manager mutex protects only the lobby map. Never hold it while
+	// broadcasting: Gateway.BroadcastToLobby calls GetLobby and re-enters
+	// this manager, which would deadlock if the map lock stayed held.
 	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	var lobby *Lobby
-
+	var target *Lobby
 	if lobbyID != "" {
-		lobby = m.lobbies[lobbyID]
-		if lobby == nil {
+		target = m.lobbies[lobbyID]
+		if target == nil {
+			m.mu.Unlock()
 			return nil, fmt.Errorf("lobby not found: %s", lobbyID)
 		}
 	} else if lobbyCode != "" {
-		// Find by code
-		for _, l := range m.lobbies {
-			if l.code == lobbyCode {
-				lobby = l
+		for _, candidate := range m.lobbies {
+			if candidate.code == lobbyCode {
+				target = candidate
 				break
 			}
 		}
-		if lobby == nil {
+		if target == nil {
+			m.mu.Unlock()
 			return nil, fmt.Errorf("lobby not found: %s", lobbyCode)
 		}
 	} else if createIfMissing {
-		// Create new lobby
-		lobby = m.createLobby(accountID, name, avatarID)
+		target = m.createLobby(accountID, name, avatarID)
 	} else {
+		m.mu.Unlock()
 		return nil, fmt.Errorf("no lobby specified")
 	}
+	m.mu.Unlock()
 
-	// Check if already in lobby
-	if _, exists := lobby.players[accountID]; exists {
-		return lobby.ToProtocol(), nil
+	target.mu.Lock()
+	if _, exists := target.players[accountID]; exists {
+		state := target.ToProtocolLocked()
+		target.mu.Unlock()
+		return state, nil
 	}
-
-	// Check capacity
-	if len(lobby.players) >= lobby.maxPlayers {
+	if len(target.players) >= target.maxPlayers {
+		target.mu.Unlock()
 		return nil, fmt.Errorf("lobby full")
 	}
 
-	// Add player
-	isHost := (lobby.hostID == accountID)
 	player := &LobbyPlayer{
 		AccountID: accountID,
 		Name:      name,
 		AvatarID:  avatarID,
-		IsHost:    isHost,
+		IsHost:    target.hostID == accountID,
 		Ready:     false,
 		TeamIndex: 0,
 	}
+	target.players[accountID] = player
+	target.mu.Unlock()
 
-	lobby.players[accountID] = player
-
-	// Broadcast update
-	m.broadcastLobbyUpdate(lobby, "player_joined", player)
-
-	return lobby.ToProtocol(), nil
+	// Broadcast only after releasing both manager and lobby locks.
+	m.broadcastLobbyUpdate(target, "player_joined", player)
+	return target.ToProtocol(), nil
 }
 
 func (m *Manager) LeaveLobby(accountID uint64, lobbyID, reason string) {
@@ -211,7 +211,11 @@ func (m *Manager) broadcastLobbyUpdate(lobby *Lobby, eventType string, affectedP
 func (l *Lobby) ToProtocol() *protocol.LobbyState {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
+	return l.ToProtocolLocked()
+}
 
+// ToProtocolLocked must only be called while l.mu is already held.
+func (l *Lobby) ToProtocolLocked() *protocol.LobbyState {
 	players := make([]*protocol.LobbyPlayer, 0, len(l.players))
 	var host *protocol.LobbyPlayer
 

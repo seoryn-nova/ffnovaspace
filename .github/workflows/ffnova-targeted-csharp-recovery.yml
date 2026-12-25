@@ -1,0 +1,145 @@
+name: FFNOVA Targeted IL2CPP CSharp Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-targeted-csharp-recovery.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-targeted-csharp-recovery-typebit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  recover-config-loader-types:
+    name: Recover config loader and gameplay data types
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout FFNOVA APK input only
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: main
+          path: ffnova
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout current MC2IL recovery revision
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 12d3392b48ab632b68dd215169d9a768720567f3
+          path: mc2il
+
+      - name: Verify selected MC2IL recovery revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="12d3392b48ab632b68dd215169d9a768720567f3"
+          actual="$(git -C mc2il rev-parse HEAD)"
+          echo "MC2IL commit: $actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        shell: bash
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover targeted Assembly-CSharp types to CSharp
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p recovery-out
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path ffnova/free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "GCommon.ResDecryption,GCommon.ConfigDataManager,GCommon.CsvDataIndexedReading,COW.GameVarDef,COW.ActiveSkillData,COW.PetConfigDataManager,COW.MapConfigData,COW.GameConfig,proto.WeaponTableDesc" \
+            --output-to recovery-out 2>&1 | tee recovery-out/run.log
+          code=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$code" > recovery-out/exit-code.txt
+          echo "MC2IL_RECOVERY_EXIT_CODE=$code"
+          find recovery-out -type f -name '*.cs' | sort > recovery-out/csharp-files.txt
+          count="$(wc -l < recovery-out/csharp-files.txt | tr -d ' ')"
+          echo "RECOVERED_CSHARP_FILES=$count"
+
+      - name: Static audit recovered CSharp
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 ffnova/Tools/RecoveryAudit/audit_recovered_csharp.py recovery-out --output recovery-out/quality-report.json
+
+      - name: Summarize recovery attempt
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("recovery-out")
+          files = sorted(root.rglob("*.cs")) if root.exists() else []
+          code_file = root / "exit-code.txt"
+          code = int(code_file.read_text().strip()) if code_file.exists() else None
+          log_file = root / "run.log"
+          log = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
+          needles = ("ERROR", "Exception", "Generated CIL bodies:", "Failed", "WARN")
+          summary = {
+              "target": "Free Fire 1.62.2 / Unity 2018.4.11f1 / IL2CPP metadata 24.1",
+              "mc2il_commit": "12d3392b48ab632b68dd215169d9a768720567f3",
+              "process_exit_code": code,
+              "csharp_file_count": len(files),
+              "source_bytes": sum(p.stat().st_size for p in files),
+              "quality": json.loads((root / "quality-report.json").read_text()).get("quality") if (root / "quality-report.json").exists() else "NO_REPORT",
+              "files": [str(p.relative_to(root)) for p in files],
+              "diagnostic_lines": [line for line in log.splitlines() if any(n in line for n in needles)][-160:],
+          }
+          root.mkdir(parents=True, exist_ok=True)
+          (root / "recovery-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Upload recovery output and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-targeted-csharp-recovery
+          path: recovery-out/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Validate usable CSharp output
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          code="$(cat recovery-out/exit-code.txt)"
+          count="$(find recovery-out -type f -name '*.cs' | wc -l | tr -d ' ')"
+          if [ "$code" -ne 0 ] || [ "$count" -eq 0 ]; then
+            echo "Recovery is not usable: exit=$code CSharpFiles=$count"
+            exit 1
+          fi
+          quality="$(python3 -c 'import json; print(json.load(open("recovery-out/quality-report.json")).get("quality", "NO_REPORT"))')"
+          echo "CSharp quality: $quality"
+          if [ "$quality" = "BLOCKED" ] || [ "$quality" = "NO_SOURCE" ] || [ "$quality" = "NO_REPORT" ]; then
+            echo "Recovered CSharp output is blocked from integration."
+            exit 1
+          fi
+          echo "Recovery produced $count CSharp files."

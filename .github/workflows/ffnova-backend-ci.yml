@@ -1,0 +1,57 @@
+name: FFNOVA Backend Build and Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Backend/Server/**'
+      - 'Backend/protocol/**'
+      - '.github/workflows/ffnova-backend-ci.yml'
+  pull_request:
+    paths:
+      - 'Backend/Server/**'
+      - 'Backend/protocol/**'
+      - '.github/workflows/ffnova-backend-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-go-modules:
+    name: Build, test and vet Go modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout backend source only
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            Backend/Server
+            Backend/protocol
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: Backend/Server/go.mod
+          cache: false
+
+      - name: Test protocol module
+        working-directory: Backend/protocol
+        run: |
+          go test ./...
+          go vet ./...
+
+      - name: Test server module
+        working-directory: Backend/Server
+        run: |
+          go test ./...
+          go test -race ./...
+          go vet ./...
+          go build ./...

@@ -1,0 +1,221 @@
+name: FFNOVA Priority Method IL Quality Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-priority-method-il-audit.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-priority-method-il-audit-typebits-collision-report-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit network, room and Clash Squad CIL bodies
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - name: Checkout APK input only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout CI-tested MC2IL type-bitfield decoder
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: b6a33513ce5700741ae8d7c0210a756553fbd9c2
+          path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="b6a33513ce5700741ae8d7c0210a756553fbd9c2"
+          echo "MC2IL revision: $actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover selected methods and write CIL audit
+        timeout-minutes: 75
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p il-audit-out
+          SELECTORS="GCommon.NetworkMessageDispatcher::RegisterHandler,GCommon.NetworkMessageDispatcher::UnregisterHandlers,GCommon.NetworkMessageDispatcher::GetCmdType,GCommon.NetworkMessageDispatcher::Invoke,GCommon.TCPMsgPacket::Unserialize,GCommon.TCPMsgPacket::Serialize,COW.RoomCreateRuleDataManager::GetRoundNumConfigList,COW.RoomCreateRuleDataManager::GetInitCoinConfigList,COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType,COW.RoomCreateRuleDataManager::GetDropListConfigList,COW.RoomCreateRuleDataManager::GetHPConfigList,COW.MapConfigData::GetMapIDFromConfigID,COW.MapConfigData::GetModeIDFromConfigID,COW.MapConfigData::MakeConfigID,COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig,COW.RoomCreateRuleDataManager::GetFirstMapConfig,COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName,COW.TDMLikeShopConfigDataManager::GetShopConfigRes"
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as dll_il_recovery \
+            --recover-only "$SELECTORS" \
+            --output-to il-audit-out >il-audit-out/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > il-audit-out/exit-code.txt
+          if [ -f il-audit-out/recovery-audit.json ]; then
+            echo "Recovery audit JSON produced."
+          else
+            echo "Recovery audit JSON is missing."
+          fi
+          grep -E "Generated CIL bodies:|AnalysisOrCodegenFailed|CIL_STACK_AUDIT|NotImplemented|ERROR|Exception" il-audit-out/run.log | tail -n 160 || true
+          echo "ProcessExitCode=$code"
+          if [ ! -f il-audit-out/recovery-audit.json ]; then exit 2; fi
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+
+      - name: Summarize CIL quality by method
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("il-audit-out")
+          audit_path = root / "recovery-audit.json"
+          exit_path = root / "exit-code.txt"
+          if not audit_path.exists():
+              print("No recovery-audit.json was produced.")
+              raise SystemExit(0)
+          raw = json.loads(audit_path.read_text(encoding="utf-8"))
+          methods = raw.get("Methods", [])
+          selected = [
+              m for m in methods
+              if m.get("IsMetadataDefinition")
+              and m.get("Status") in ("Generated", "GeneratedWithNotImplemented", "GeneratedWithWarnings")
+          ]
+          summary = {
+              "group": "network_room_clash_squad_cil_quality",
+              "process_exit_code": int(exit_path.read_text().strip()) if exit_path.exists() else None,
+              "target": raw.get("Target"),
+              "totals": raw.get("Totals"),
+              "status_counts": raw.get("StatusCounts"),
+              "metadata_method_count": len([m for m in methods if m.get("IsMetadataDefinition")]),
+              "generated_metadata_method_count": len(selected),
+              "methods": [
+                  {
+                      "assembly": m.get("Assembly"),
+                      "type": m.get("Type"),
+                      "method": m.get("Method"),
+                      "status": m.get("Status"),
+                      "metadata_token": m.get("MetadataToken"),
+                      "native_pointer": m.get("NativePointer"),
+                      "raw_machine_code_bytes": m.get("RawMachineCodeBytes"),
+                      "cil_stack_audit_failed": m.get("CilStackAuditFailed"),
+                      "not_implemented_instruction_count": m.get("NotImplementedInstructionCount"),
+                      "isil_instruction_count": m.get("IsilInstructionCount"),
+                      "cil_instruction_count": m.get("CilInstructionCount"),
+                      "warnings": m.get("AnalysisWarnings"),
+                      "detail": m.get("Detail"),
+                  }
+                  for m in selected
+              ],
+          }
+          (root / "quality-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Prune oversized reference PE images before ILSpy
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d il-audit-out ]; then
+            find il-audit-out -maxdepth 1 -type f -name '*.dll' -size +100M -print -delete
+          fi
+          test -s il-audit-out/Assembly-CSharp.dll
+          echo "Oversized reference PE images removed; recovered Assembly-CSharp.dll retained."
+
+      - name: Decompile selected types by full name with ILSpy
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          dll="il-audit-out/Assembly-CSharp.dll"
+          summary="il-audit-out/quality-summary.json"
+          if [ ! -s "$dll" ] || [ ! -s "$summary" ]; then
+            echo "Recovered assembly or quality summary is missing; type decompilation skipped."
+            exit 0
+          fi
+          mkdir -p il-audit-out/decompiled-types
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          types=(
+            "COW.MapConfigData"
+            "COW.RoomCreateRuleDataManager"
+            "COW.UIModelCustomRoom"
+            "COW.TDMLikeShopConfigDataManager"
+            "GCommon.NetworkMessageDispatcher"
+            "GCommon.TCPMsgPacket"
+          )
+          for type in "${types[@]}"; do
+            safe="${type//./_}"
+            out="il-audit-out/decompiled-types/$safe"
+            mkdir -p "$out"
+            echo "Decompiling type $type by full name"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "$out" "$dll" >"$out/decompile.stdout.log" 2>"$out/decompile.stderr.log" || true
+          done
+          find il-audit-out/decompiled-types -type f -name '*.cs' -size +0c | sort > il-audit-out/decompiled-type-files.txt
+          echo "Non-empty decompiled type files: $(wc -l < il-audit-out/decompiled-type-files.txt)"
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py il-audit-out/decompiled-types \
+            --output il-audit-out/decompiled-type-quality.json || true
+          echo "Dumping raw IL for MapConfigData so stack-category annotations can be checked against the actual rebuilt assembly."
+          .tools/ilspycmd --disable-updatecheck --ilcode --type "COW.MapConfigData" "$dll" \
+            > il-audit-out/COW.MapConfigData.il 2> il-audit-out/COW.MapConfigData.il.stderr.log || true
+          echo "Dumping raw IL for RoomCreateRuleDataManager."
+          .tools/ilspycmd --disable-updatecheck --ilcode --type "COW.RoomCreateRuleDataManager" "$dll" \
+            > il-audit-out/COW.RoomCreateRuleDataManager.il 2> il-audit-out/COW.RoomCreateRuleDataManager.il.stderr.log || true
+          echo "IL dump sizes:"
+          wc -c il-audit-out/COW.MapConfigData.il il-audit-out/COW.RoomCreateRuleDataManager.il
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path("il-audit-out/decompiled-types")
+          needles=[
+            "MakeConfigID","GetMapIDFromConfigID","GetModeIDFromConfigID",
+            "GetFirstMapConfig","GetCSShopWeaponList","InitDefaultCSSettingFromConfig",
+            "GetDropListConfigList","RegisterHandler","UnregisterHandlers","GetCmdType",
+            "Invoke","Unserialize","Serialize",
+          ]
+          rows=[]
+          for path in sorted(root.rglob("*.cs")):
+              if path.stat().st_size==0: continue
+              text=path.read_text(encoding="utf-8",errors="replace")
+              for needle in needles:
+                  if needle in text:
+                      rows.append({"file":str(path.relative_to(root)),"symbol":needle,
+                                   "occurrences":text.count(needle)})
+          Path("il-audit-out/decompiled-type-symbols.json").write_text(
+              json.dumps(rows,indent=2),encoding="utf-8")
+          print(json.dumps(rows,indent=2))
+          PY
+
+      - name: Upload IL audit, recovered DLLs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-priority-method-il-audit-1-62-2
+          path: il-audit-out/**
+          if-no-files-found: warn
+          retention-days: 14

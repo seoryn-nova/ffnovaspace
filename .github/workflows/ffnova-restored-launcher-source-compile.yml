@@ -144,7 +144,7 @@ jobs:
                   public void RequestLogout(ELogoutType type) { }
               }
           }
-"""
+          """
           Path("SourceCompile/AccessStubs.cs").write_text(access_stubs, encoding="utf-8")
           for p in source_paths:
               check_path = Path(p.removeprefix("../")) if p.startswith("../") else Path("SourceCompile") / p

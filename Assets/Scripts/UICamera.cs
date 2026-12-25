@@ -980,6 +980,9 @@ public class UICamera : MonoBehaviour
 	static GameObject mHover;
 	static GameObject mSelected;
 
+	// Free Fire 1.62.2 serializes the intended main HUD camera explicitly.
+	public bool isMainCamera;
+
 	/// <summary>
 	/// The object over which the mouse is hovering over, or the object currently selected by the controller input.
 	/// Mouse and controller input share the same hovered object, while touches have no hovered object at all.

@@ -8,11 +8,11 @@ using System.Collections.Generic;
 
 public interface KeyEventBlocker
 {
-	public bool isActive { get; }
+	bool isActive { get; }
 
-	public int priority { get; }
+	int priority { get; }
 
-	public bool ReactsTo (KeyCode key, UIKeyBinding.Modifier modifier);
+	bool ReactsTo (KeyCode key, UIKeyBinding.Modifier modifier);
 }
 
 /// <summary>

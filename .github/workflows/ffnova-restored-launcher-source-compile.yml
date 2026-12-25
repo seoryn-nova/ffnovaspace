@@ -5,14 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-restored-launcher-source-compile.yml'
-      - 'Assets/Scripts/COW/PlatformType.cs'
-      - 'Assets/Scripts/COW/SDKType.cs'
-      - 'Assets/Scripts/COW/SDKManager.cs'
-      - 'Assets/Scripts/COW/GameStartup.cs'
-      - 'Assets/Scripts/COW/AppsFlyerObject.cs'
-      - 'Assets/Scripts/COW/AppsFlyerMgr.cs'
-      - 'Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs'
-      - 'Assets/Scripts/COW/GlobalUIEditorHelper.cs'
+      - 'Assets/Scripts/**'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +14,7 @@ permissions:
 
 jobs:
   compile-restored-source:
-    name: Compile nine restored Launcher scripts against 1.62.2 metadata references
+    name: Compile all restored Launcher and NGUI sources against 1.62.2 references
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,14 +24,7 @@ jobs:
           ref: main
           filter: blob:none
           sparse-checkout: |
-            Assets/Scripts/COW/PlatformType.cs
-            Assets/Scripts/COW/SDKType.cs
-            Assets/Scripts/COW/SDKManager.cs
-            Assets/Scripts/COW/AppsFlyerObject.cs
-            Assets/Scripts/COW/AppsFlyerMgr.cs
-            Assets/Scripts/COW/GameStartup.cs
-            Assets/Scripts/COW/GlobalUIEditorHelper.cs
-            Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs
+            Assets/Scripts
           sparse-checkout-cone-mode: false
 
       - name: Download CIL-recovered Unity reference assemblies
@@ -71,17 +57,13 @@ jobs:
               items.append(
                   f'<Reference Include="{xml.escape(name)}"><HintPath>../refs/{xml.escape(p.name)}</HintPath><Private>false</Private></Reference>'
               )
-          source_paths=[
-              "../Assets/Scripts/COW/PlatformType.cs",
-              "../Assets/Scripts/COW/SDKType.cs",
-              "../Assets/Scripts/COW/SDKManager.cs",
-              "../Assets/Scripts/COW/GameStartup.cs",
-              "../Assets/Scripts/COW/AppsFlyerObject.cs",
-              "../Assets/Scripts/COW/AppsFlyerMgr.cs",
-              "../Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs",
-              "../Assets/Scripts/COW/GlobalUIEditorHelper.cs",
-              "AccessStubs.cs",
-          ]
+          asset_sources = sorted(
+              "../" + p.as_posix()
+              for p in Path("Assets/Scripts").rglob("*.cs")
+          )
+          if not asset_sources:
+              raise SystemExit("No restored C# source files were checked out.")
+          source_paths = asset_sources + ["AccessStubs.cs"]
           access_stubs="""using System;
           using GCommon;
           using message;

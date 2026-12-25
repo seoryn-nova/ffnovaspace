@@ -69,7 +69,9 @@ namespace COW
             get
             {
                 // The native build's guest path yielded no account token.
-                return m_PlatformType == PlatformType.Guest ? string.Empty : token;
+                // Original getter dereferences a null string pointer for Guest,
+                // which decompiles to a null reference rather than an empty string.
+                return m_PlatformType == PlatformType.Guest ? null : token;
             }
             set { token = value; }
         }

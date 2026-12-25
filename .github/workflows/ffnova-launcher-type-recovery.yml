@@ -1,0 +1,273 @@
+name: FFNOVA Launcher Whole-Type Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-launcher-type-recovery.yml'
+      - 'MC2IL_Input/libil2cpp.so'
+      - 'MC2IL_Input/global-metadata.dat'
+      - 'Tools/RecoveryAudit/audit_recovered_csharp.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-launcher-whole-type-recovery
+  cancel-in-progress: true
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - key: game_startup
+            type: "COW.GameStartup"
+          - key: sdk_manager
+            type: "COW.SDKManager"
+          - key: appsflyer_object
+            type: "COW.AppsFlyerObject"
+          - key: global_ui_editor_helper
+            type: "COW.GlobalUIEditorHelper"
+
+    steps:
+      - name: Checkout exact native inputs and whole-type auditor
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify exact Free Fire 1.62.2 inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="MC2IL_Input/libil2cpp.so"
+          meta="MC2IL_Input/global-metadata.dat"
+          sha256sum "$so" "$meta"
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  $meta" | sha256sum -c -
+
+      - name: Checkout validated MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+
+      - name: Verify MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="5a35682c647e82ddb1104e3c0f36912b987c0899"
+          test "$actual" = "$expected"
+          echo "MC2IL=$actual"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover the entire selected type and nested types
+        timeout-minutes: 55
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_TYPE: ${{ matrix.type }}
+        run: |
+          set -uo pipefail
+          output="launcher-type-recovery/$RECOVERY_KEY"
+          mkdir -p "$output"
+          set +e
+          timeout --signal=TERM --kill-after=60s 50m \
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode \
+              --verbose \
+              --force-binary-path MC2IL_Input/libil2cpp.so \
+              --force-metadata-path MC2IL_Input/global-metadata.dat \
+              --force-unity-version 2018.4.11f1 \
+              --output-as dll_il_recovery \
+              --recover-only "$RECOVERY_TYPE" \
+              --output-to "$output" >"$output/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$output/exit-code.txt"
+          echo "Type=$RECOVERY_TYPE ExitCode=$code"
+          grep -E "Generated CIL bodies:|ERROR|Exception|Failed|WARNING|CIL_STACK_AUDIT" "$output/run.log" | tail -n 120 || true
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          if [ ! -s "$output/Assembly-CSharp.dll" ]; then
+            echo "CIL-backed Assembly-CSharp.dll missing."
+            exit 1
+          fi
+          if [ ! -s "$output/recovery-audit.json" ]; then
+            echo "Per-method recovery audit missing."
+            exit 1
+          fi
+
+      - name: Audit all selected-type CIL method bodies
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_TYPE: ${{ matrix.type }}
+        run: |
+          set -euo pipefail
+          output="launcher-type-recovery/$RECOVERY_KEY"
+          audit="$output/recovery-audit.json"
+          if [ ! -s "$audit" ]; then
+            echo "No CIL recovery audit; cannot continue."
+            exit 1
+          fi
+          python3 - "$audit" "$RECOVERY_TYPE" "$output/cil-type-audit.json" <<'PY'
+          import json,sys
+          source=json.load(open(sys.argv[1],encoding="utf-8"))
+          target=sys.argv[2]
+          rows=[m for m in source.get("Methods",[]) if m.get("Type")==target or m.get("Type","").startswith(target+"/")]
+          bad=[]
+          for m in rows:
+              warnings=m.get("AnalysisWarnings",[])
+              hard=[w for w in warnings if
+                    "CIL_STACK_AUDIT=FAIL" in w or
+                    ("Stack argument" in w and "was not recovered" in w) or
+                    "Missing argument" in w]
+              if m.get("NotImplementedInstructionCount",0)>0:
+                  hard.append("NotImplemented ISIL instructions: "+str(m["NotImplementedInstructionCount"]))
+              if m.get("Status")=="AnalysisOrCodegenFailed":
+                  hard.append("Analysis/codegen failed: "+str(m.get("Detail","")))
+              if hard:
+                  bad.append({"method":m.get("Method"),"status":m.get("Status"),"issues":hard})
+          report={
+              "type":target,
+              "audited_method_count":len(rows),
+              "blocked_method_count":len(bad),
+              "status_counts":{},
+              "blocked":bad,
+              "result":"BLOCKED" if not rows or bad else "CIL_METHODS_CLEAR"
+          }
+          for m in rows:
+              key=m.get("Status","UNKNOWN")
+              report["status_counts"][key]=report["status_counts"].get(key,0)+1
+          open(sys.argv[3],"w",encoding="utf-8").write(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          if report["result"]!="CIL_METHODS_CLEAR":
+              raise SystemExit(2)
+          PY
+
+      - name: Prune oversized reference PE images before ILSpy
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          output="launcher-type-recovery/$RECOVERY_KEY"
+          if [ ! -s "$output/Assembly-CSharp.dll" ]; then exit 0; fi
+          find "$output" -maxdepth 1 -type f -name '*.dll' -size +100M \
+            ! -name 'Assembly-CSharp.dll' -print -delete
+          test -s "$output/Assembly-CSharp.dll"
+
+      - name: Decompile the complete selected C# type
+        if: always()
+        timeout-minutes: 12
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_TYPE: ${{ matrix.type }}
+        run: |
+          set -euo pipefail
+          output="launcher-type-recovery/$RECOVERY_KEY"
+          if [ ! -s "$output/Assembly-CSharp.dll" ]; then
+            echo "No CIL-backed assembly; cannot decompile."
+            exit 1
+          fi
+          decomp="$output/decompiled"
+          mkdir -p "$decomp"
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "$RECOVERY_TYPE" --languageversion CSharp7_3 \
+            --outputdir "$decomp" "$output/Assembly-CSharp.dll" \
+            >"$output/ilspy.stdout.log" 2>"$output/ilspy.stderr.log"
+          count="$(find "$decomp" -type f -name '*.cs' -size +0c | wc -l | tr -d ' ')"
+          echo "Recovered source files=$count"
+          test "$count" -gt 0
+
+      - name: Static audit the entire selected C# type
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          output="launcher-type-recovery/$RECOVERY_KEY"
+          if [ ! -d "$output/decompiled" ]; then
+            echo "No decompiled source."
+            exit 1
+          fi
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py \
+            "$output/decompiled" --output "$output/csharp-quality-report.json"
+
+      - name: Summarize whole-type recovery
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_TYPE: ${{ matrix.type }}
+        run: |
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path("launcher-type-recovery")/os.environ["RECOVERY_KEY"]
+          files=sorted((root/"decompiled").rglob("*.cs")) if (root/"decompiled").exists() else []
+          def load(name):
+              p=root/name
+              return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+          summary={
+              "type":os.environ["RECOVERY_TYPE"],
+              "process_exit_code":int((root/"exit-code.txt").read_text().strip()) if (root/"exit-code.txt").exists() else None,
+              "source_file_count":len(files),
+              "source_bytes":sum(p.stat().st_size for p in files),
+              "cil_audit":load("cil-type-audit.json"),
+              "csharp_audit":load("csharp-quality-report.json"),
+              "files":[str(p.relative_to(root)) for p in files],
+          }
+          (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
+          print(json.dumps(summary,indent=2))
+          PY
+
+      - name: Upload whole-type CIL, source and audits
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-launcher-type-${{ matrix.key }}-1-62-2
+          path: launcher-type-recovery/${{ matrix.key }}/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Reject blocked CIL or C# type
+        if: always()
+        shell: bash
+        env:
+          RECOVERY_KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          output="launcher-type-recovery/$RECOVERY_KEY"
+          cil="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("result","BLOCKED"))' "$output/cil-type-audit.json")"
+          csharp="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("quality","BLOCKED"))' "$output/csharp-quality-report.json")"
+          echo "CIL=$cil CSharp=$csharp"
+          test "$cil" = "CIL_METHODS_CLEAR"
+          test "$csharp" = "INSPECT_MANUALLY"

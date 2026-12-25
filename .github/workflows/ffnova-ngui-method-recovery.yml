@@ -232,6 +232,14 @@ jobs:
             selector: 'GCommon.LocComponent::ProcessUISprite'
             type: GCommon.LocComponent
             assembly: Assembly-CSharp.dll
+          - key: UILabel_RemoveSymBol
+            selector: 'UILabel::RemoveSymBol'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_AddSymbol
+            selector: 'UILabel::AddSymbol'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
     steps:
       - name: Checkout branch source and recovery auditor
         uses: actions/checkout@v4

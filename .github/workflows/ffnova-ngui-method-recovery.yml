@@ -104,6 +104,22 @@ jobs:
             selector: 'UIEffectWidget::GetActiveTrailMaterial'
             type: UIEffectWidget
             assembly: Assembly-CSharp-firstpass.dll
+          - key: UIEffectWidget_hasVertices
+            selector: 'UIEffectWidget::get_hasVertices'
+            type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIEffectWidget_CachedRenderer
+            selector: 'UIEffectWidget::get_CachedRenderer'
+            type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIEffectWidget_CachedChildrenRenderers
+            selector: 'UIEffectWidget::get_CachedChildrenRenderers'
+            type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIEffectWidget_worldCorners
+            selector: 'UIEffectWidget::get_worldCorners'
+            type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UIRoot_calcActiveHeight
             selector: 'UIRoot::calcActiveHeight'
             type: UIRoot
@@ -120,8 +136,80 @@ jobs:
             selector: 'UIPanel::AddPanel'
             type: UIPanel
             assembly: Assembly-CSharp-firstpass.dll
+          - key: UIPanel_RemovePanel
+            selector: 'UIPanel::RemovePanel'
+            type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIPanel_RemoveFromParent
+            selector: 'UIPanel::RemoveFromParent'
+            type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_LocComponentCheck
             selector: 'UILabel::LocComponentCheck'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_IsArabic
+            selector: 'UILabel::get_IsArabic'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_set_IsArabic
+            selector: 'UILabel::set_IsArabic'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_FixArabicNoRegion
+            selector: 'UILabel::get_FixArabicNoRegion'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_set_FixArabicNoRegion
+            selector: 'UILabel::set_FixArabicNoRegion'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_IsSpeicalEllipse
+            selector: 'UILabel::get_IsSpeicalEllipse'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_set_IsSpeicalEllipse
+            selector: 'UILabel::set_IsSpeicalEllipse'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_NeedShape
+            selector: 'UILabel::get_NeedShape'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_set_NeedShape
+            selector: 'UILabel::set_NeedShape'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_spriteInTextAlignment
+            selector: 'UILabel::get_spriteInTextAlignment'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_set_spriteInTextAlignment
+            selector: 'UILabel::set_spriteInTextAlignment'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_useSpriteInText
+            selector: 'UILabel::get_useSpriteInText'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_set_useSpriteInText
+            selector: 'UILabel::set_useSpriteInText'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_spriteResize
+            selector: 'UILabel::get_spriteResize'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_set_spriteResize
+            selector: 'UILabel::set_spriteResize'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_hasSpriteInText
+            selector: 'UILabel::get_hasSpriteInText'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_get_ScrollPanel
+            selector: 'UILabel::get_ScrollPanel'
             type: UILabel
             assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_SetLabelStyleByLocLanguage

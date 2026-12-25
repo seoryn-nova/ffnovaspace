@@ -19,6 +19,11 @@ static public class NGUITools
 {
 	// Free Fire 1.62.2 hooks used by COW.GameStartup.
 	static public bool m_HasNotch;
+	static public float NotchForAndroidThreshold;
+	static public float NotchSizeForAndroid;
+	static public float NotchSizeForiOS;
+	static public bool IsUltraWideScreen;
+	static public float notchWidth;
 	public delegate void OnLogCallback (DebugLogType logType, string content);
 	static public OnLogCallback OnLog;
 

@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   compile-restored-source:
-    name: Compile five restored Launcher scripts against 1.62.2 metadata references
+    name: Compile six restored Launcher scripts against 1.62.2 metadata references
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -82,6 +82,8 @@ jobs:
               // through a recovered DLL reference from this separate test assembly.
               internal class UIModelManager : GCommon.SingletonModule<UIModelManager>
               {
+                  protected override void OnInit() { }
+                  protected override void OnCleanup() { }
                   public T GetModel<T>() where T : class { return default(T); }
               }
               internal class UIModelLogin

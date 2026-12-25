@@ -15,6 +15,9 @@ using System.Collections.Generic;
 [AddComponentMenu("NGUI/UI/Root")]
 public class UIRoot : MonoBehaviour
 {
+	// Callback exposed by the Free Fire 1.62.2 UIRoot metadata.
+	static public System.Action<UIRoot> OnAwake;
+
 	/// <summary>
 	/// List of all UIRoots present in the scene.
 	/// </summary>
@@ -136,6 +139,17 @@ public class UIRoot : MonoBehaviour
 	/// UI Root's active height, based on the size of the screen.
 	/// </summary>
 
+	// Active width follows the same scaling and aspect-ratio calculation as activeHeight.
+	public int activeWidth
+	{
+		get
+		{
+			Vector2 screen = NGUITools.screenSize;
+			if (screen.y <= 0f) return manualWidth;
+			return Mathf.RoundToInt((float)activeHeight * screen.x / screen.y);
+		}
+	}
+
 	public int activeHeight
 	{
 		get
@@ -239,7 +253,12 @@ public class UIRoot : MonoBehaviour
 
 	Transform mTrans;
 
-	protected virtual void Awake () { mTrans = transform; }
+	protected virtual void Awake ()
+	{
+		mTrans = transform;
+		System.Action<UIRoot> callback = OnAwake;
+		if (callback != null) callback(this);
+	}
 	protected virtual void OnEnable () { list.Add(this); }
 	protected virtual void OnDisable () { list.Remove(this); }
 

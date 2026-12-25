@@ -19,11 +19,12 @@ static public class NGUITools
 {
 	// Free Fire 1.62.2 hooks used by COW.GameStartup.
 	static public bool m_HasNotch;
-	static public Action<DebugLogType, string> OnLog;
+	public delegate void OnLogCallback (DebugLogType logType, string content);
+	static public OnLogCallback OnLog;
 
 	static public void Log (DebugLogType type, string content)
 	{
-		Action<DebugLogType, string> callback = OnLog;
+		OnLogCallback callback = OnLog;
 		if (callback != null) callback(type, content);
 		else if (type == DebugLogType.DebugLogTypeError) Debug.LogError(content);
 		else Debug.Log(content);

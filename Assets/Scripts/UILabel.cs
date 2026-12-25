@@ -15,10 +15,15 @@ public class UILabel : UIWidget
 	// Free Fire 1.62.2 localization bridge used by GlobalUIEditorHelper.
 	static public Type LocComponentType;
 
+	// 1.62.2 localization bridge calls this exact hook; its recovered body is empty.
+	public void LocComponentCheck(bool check) { }
+
+
 	// Original Free Fire 1.62.2 localization and inline-sprite state.
 	public bool mNeedDoLoc;
 	private bool m_UseSpriteInText;
 	private bool m_SpriteResize;
+	private NGUIText.SpriteTexAlignment m_SpriteInTextAlignment;
 	private bool m_HasSpriteInText;
 	private UIAtlas m_Atlas;
 	private List<BMSymbol> m_Symbols;

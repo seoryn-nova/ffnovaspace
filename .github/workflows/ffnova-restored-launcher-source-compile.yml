@@ -71,11 +71,30 @@ jobs:
               "../Assets/Scripts/COW/SDKManager.cs",
               "../Assets/Scripts/COW/AppsFlyerObject.cs",
               "../Assets/Scripts/COW/GlobalUIEditorHelper.cs",
+              "AccessStubs.cs",
           ]
+          access_stubs="""using System;
+          namespace COW
+          {
+              // Harness-only visibility shims for internal types that are compiled
+              // in the same Assembly-CSharp unit in Unity, but are inaccessible
+              // through a recovered DLL reference from this separate test assembly.
+              internal class UIModelManager
+              {
+                  public static UIModelManager instance;
+                  public T GetModel<T>() where T : class { return default(T); }
+              }
+              internal class UIModelLogin
+              {
+                  public string DeviceUniqueIdentifier { get; set; }
+              }
+          }
+          """
+          Path("SourceCompile/AccessStubs.cs").write_text(access_stubs, encoding="utf-8")
           for p in source_paths:
-              repo_path=p.removeprefix("../")
-              if not Path(repo_path).is_file():
-                  raise SystemExit(f"Missing source file: {repo_path}")
+              check_path = Path(p.removeprefix("../")) if p.startswith("../") else Path("SourceCompile") / p
+              if not check_path.is_file():
+                  raise SystemExit(f"Missing source file: {check_path}")
           project="""<Project Sdk="Microsoft.NET.Sdk">
             <PropertyGroup>
               <TargetFramework>net471</TargetFramework>

@@ -336,16 +336,11 @@ namespace COW
             if (m_gameServer == EGameServerAddress.LOCAL_SERVER)
                 return;
 
-            ConfigDataManager manager = SingletonModule<ConfigDataManager>.instance;
-            if (manager == null)
-                return;
-
-            // The recovered body lost the original string-key operand. The enum name
-            // is used as a conservative key; verify this against the original config
-            // table before enabling non-local server selection.
-            ServerSettingsData data = manager.GetData<ServerSettingsData>(m_gameServer.ToString());
-            if (data != null && !string.IsNullOrEmpty(data.ServerAdd))
-                GatewayAddr = data.ServerAdd;
+            // The original IL2CPP body lost its string-key operand during recovery.
+            // Do not guess a ServerSettingsData key: retain the already configured
+            // gateway until the original key is recovered from the native call site.
+            Debugger.LogWarning(
+                "GameStartup.GetConfigServerData is blocked: original server config key is not recovered.");
         }
 
         private T CreateUI<T>(Transform root, string path) where T : UIBaseController

@@ -83,33 +83,68 @@ jobs:
               "AccessStubs.cs",
           ]
           access_stubs="""using System;
+          using GCommon;
+          using message;
+          using UnityEngine;
+
+          // These test-only shims reproduce same-assembly visibility from Unity.
+          // They are not copied into Assets and do not replace runtime game classes.
+          namespace GCommon
+          {
+              public class UIBaseController : MonoBehaviour
+              {
+                  public void Close() { }
+                  public void UIOpen() { }
+              }
+
+              internal class GameEngine : MonoBehaviour
+              {
+                  public static Action<string, string> BugReportSetKeyValue;
+              }
+          }
+
           namespace COW
           {
-              // Harness-only visibility shims for internal types that are compiled
-              // in the same Assembly-CSharp unit in Unity, but are inaccessible
-              // through a recovered DLL reference from this separate test assembly.
-              internal class UIModelManager : GCommon.SingletonModule<UIModelManager>
+              internal static class UIUtils
+              {
+                  public static void InitNGUINotchSetting(bool reset = false) { }
+              }
+
+              internal class UILauncherController : GCommon.UIBaseController
+              {
+                  public bool IsRestart;
+                  public Action OnLaunchGame;
+                  public Func<string, Type, GCommon.UIBaseController> OnCreateMessageBox;
+              }
+
+              internal class HttpRequestMonitor : IHttpManagerMonitor
+              {
+                  public ulong LoginTime;
+                  private static readonly HttpRequestMonitor _instance = new HttpRequestMonitor();
+                  public static HttpRequestMonitor Instance { get { return _instance; } }
+                  public void OnStartRequest(HttpManager.EHttpChannel channel, HttpRequest request) { }
+                  public void OnEndRequest(HttpManager.EHttpChannel channel, string command, bool hasNext) { }
+                  public void OnUnauthorized(HttpManager.EHttpChannel channel) { }
+                  public void OnRetryFailed(HttpManager.EHttpChannel channel, HttpRequest request) { }
+                  public bool IsQueueningHttpMessageType(ServiceMessageTypeHTTP type, ref HttpRequest request) { return false; }
+                  public void OnApplicationResume() { }
+              }
+
+              internal class UIModelManager : SingletonModule<UIModelManager>
               {
                   protected override void OnInit() { }
                   protected override void OnCleanup() { }
                   public T GetModel<T>() where T : class { return default(T); }
               }
+
               internal class UIModelLogin
               {
                   public enum ELogoutType { Exception }
                   public string DeviceUniqueIdentifier { get; set; }
                   public void RequestLogout(ELogoutType type) { }
               }
-              internal class UILauncherController : UnityEngine.MonoBehaviour
-              {
-                  public bool IsRestart { get; set; }
-                  public Action OnLaunchGame { get; set; }
-                  public Func<string, Type, GCommon.UIBaseController> OnCreateMessageBox { get; set; }
-                  public void Close() { }
-                  public void UIOpen() { }
-              }
           }
-          """
+"""
           Path("SourceCompile/AccessStubs.cs").write_text(access_stubs, encoding="utf-8")
           for p in source_paths:
               check_path = Path(p.removeprefix("../")) if p.startswith("../") else Path("SourceCompile") / p

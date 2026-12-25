@@ -179,7 +179,7 @@ static public class NGUITools
 //#else
 //		  WWW www = null;
 //		  try { www = new WWW(url); }
-//		  catch (System.Exception ex) { Debug.LogError(ex.Message); }
+//		  catch (System.Exception ex) { NGUITools.Log(DebugLogType.DebugLogTypeError, ex.Message); }
 //		  return www;
 //#endif
 //	  }
@@ -2233,7 +2233,7 @@ static public class NGUITools
 					{
 						s_GetSizeOfMainGameView = (Func<Vector2>)Delegate.CreateDelegate(typeof(Func<Vector2>), methodInfo);
 					}
-					else Debug.LogWarning("Unable to get the main game view size function");
+					else NGUITools.Log(DebugLogType.DebugLogTypeNormal, "Unable to get the main game view size function");
 				}
 
 				if (s_GetSizeOfMainGameView != null)
@@ -2252,7 +2252,7 @@ static public class NGUITools
 				Profiler.EndSample();
 #endif
 				#if UNITY_EDITOR && W2
-				if (mGameSize.magnitude > 4000f) Debug.LogWarning(mGameSize);
+				if (mGameSize.magnitude > 4000f) NGUITools.Log(DebugLogType.DebugLogTypeNormal, mGameSize.ToString());
 				#endif
 			}
 			return mGameSize;

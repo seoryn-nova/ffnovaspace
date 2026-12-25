@@ -16,6 +16,16 @@ namespace COW
         private const string PlayerPrefKeyPlatformType = "SDKPlatformType";
         private const int GarenaPlatformMask = 0xDBA;
 
+        // Decoded from the original ARMv7 table at VA 0x038C63A0.
+        // Each 32-bit entry is XOR-obfuscated with 0x1F1F1F1F in the ELF.
+        // Platform indices 2, 6 and 9 map to SDKType.Unknown, not SDKType.None.
+        private static readonly SDKType[] SDKTypesByPlatform =
+        {
+            SDKType.None, SDKType.Garena, SDKType.Unknown, SDKType.Garena,
+            SDKType.Garena, SDKType.Garena, SDKType.Unknown, SDKType.Garena,
+            SDKType.Garena, SDKType.Unknown, SDKType.Garena, SDKType.Garena
+        };
+
         private static SDKManager _instance;
 
         private PlatformType m_PlatformType;
@@ -186,12 +196,10 @@ namespace COW
         public static SDKType GetSDKType(PlatformType platform)
         {
             int value = (int)platform;
-            if (value < 0 || value > 11)
+            if (value < 0 || value >= SDKTypesByPlatform.Length)
                 return SDKType.Unknown;
 
-            return (GarenaPlatformMask & (1 << value)) != 0
-                ? SDKType.Garena
-                : SDKType.None;
+            return SDKTypesByPlatform[value];
         }
 
         public SDKType GetCurrentSDKType()

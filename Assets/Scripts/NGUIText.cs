@@ -36,6 +36,14 @@ static public class NGUIText
 		NoOutline,
 	}
 
+	// Free Fire 1.62.2 inline sprite vertical alignment.
+	public enum SpriteTexAlignment
+	{
+		Top,
+		Center,
+		Bottom,
+	}
+
 	public class GlyphInfo
 	{
 		public Vector2 v0;

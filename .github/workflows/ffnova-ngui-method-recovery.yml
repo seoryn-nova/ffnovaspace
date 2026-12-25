@@ -22,14 +22,17 @@ jobs:
           - key: UIEffectWidget_ctor
             selector: 'UIEffectWidget::.ctor'
             type: UIEffectWidget
+            audit_selector: 'UIEffectWidget::UIEffectWidget'
             assembly: Assembly-CSharp-firstpass.dll
           - key: UIRoot_ctor
             selector: 'UIRoot::.ctor'
             type: UIRoot
+            audit_selector: 'UIRoot::UIRoot'
             assembly: Assembly-CSharp-firstpass.dll
           - key: UIPanel_ctor
             selector: 'UIPanel::.ctor'
             type: UIPanel
+            audit_selector: 'UIPanel::UIPanel'
             assembly: Assembly-CSharp-firstpass.dll
           - key: UIPanel_OnInit
             selector: 'UIPanel::OnInit'
@@ -38,6 +41,7 @@ jobs:
           - key: UILabel_ctor
             selector: 'UILabel::.ctor'
             type: UILabel
+            audit_selector: 'UILabel::UILabel'
             assembly: Assembly-CSharp-firstpass.dll
           - key: UILabel_OnInit
             selector: 'UILabel::OnInit'
@@ -46,6 +50,7 @@ jobs:
           - key: LocComponent_ctor
             selector: 'GCommon.LocComponent::.ctor'
             type: GCommon.LocComponent
+            audit_selector: 'GCommon.LocComponent::LocComponent'
             assembly: Assembly-CSharp.dll
           - key: LocComponent_Awake
             selector: 'GCommon.LocComponent::Awake'
@@ -184,16 +189,70 @@ jobs:
           mkdir -p "$out/decompiled"
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors --type "$TYPE_NAME" --languageversion CSharp7_3 --outputdir "$out/decompiled" "$out/$ASSEMBLY_NAME"
-      - name: Audit method
+      - name: Audit selected C# method
         if: always()
         shell: bash
         env:
-          SELECTOR: ${{ matrix.selector }}
+          AUDIT_SELECTOR: ${{ matrix.audit_selector || matrix.selector }}
+          CIL_SELECTOR: ${{ matrix.selector }}
           KEY: ${{ matrix.key }}
         run: |
           set -euo pipefail
           out="method-recovery/$KEY"
-          if [ -d "$out/decompiled" ]; then python3 source/Tools/RecoveryAudit/audit_recovered_method.py "$out/decompiled" --selector "$SELECTOR" --output "$out/quality-report.json"; fi
+          if [ -d "$out/decompiled" ]; then
+            python3 source/Tools/RecoveryAudit/audit_recovered_method.py "$out/decompiled" --selector "$AUDIT_SELECTOR" --output "$out/quality-report.json"
+          fi
+
+      - name: Validate original recovered CIL method
+        if: always()
+        shell: bash
+        env:
+          CIL_SELECTOR: ${{ matrix.selector }}
+          KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path("method-recovery") / os.environ["KEY"]
+          audit_path = root / "recovery-audit.json"
+          if not audit_path.is_file():
+              raise SystemExit("CIL recovery audit missing.")
+          audit = json.loads(audit_path.read_text(encoding="utf-8"))
+          selector = os.environ["CIL_SELECTOR"]
+          type_name, method_name = selector.split("::", 1)
+          matches = [m for m in audit.get("Methods", [])
+                     if m.get("Type") == type_name and
+                     f"::{method_name}(" in m.get("Method", "")]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one CIL audit row for {selector}, got {len(matches)}.")
+          method = matches[0]
+          warnings = method.get("AnalysisWarnings", [])
+          blockers = []
+          if method.get("CilStackAuditFailed"):
+              blockers.append("CIL stack audit failed.")
+          if method.get("NotImplementedInstructionCount", 0):
+              blockers.append("Contains unimplemented ISIL instructions.")
+          if method.get("Status") != "Generated":
+              blockers.append("CIL status is " + str(method.get("Status")))
+          if any(("Stack argument" in w and "was not recovered" in w)
+                 or "Missing argument" in w
+                 or "CIL_STACK_AUDIT=FAIL" in w for w in warnings):
+              blockers.extend(warnings)
+          result = {
+              "selector": selector,
+              "status": method.get("Status"),
+              "cil_stack_audit_failed": method.get("CilStackAuditFailed"),
+              "not_implemented_instruction_count": method.get("NotImplementedInstructionCount"),
+              "analysis_warnings": warnings,
+              "cil_acceptance": "PASS" if not blockers else "BLOCKED",
+              "blocking_reasons": blockers
+          }
+          (root / "cil-acceptance.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+          print(json.dumps(result, indent=2))
+          if blockers:
+              raise SystemExit(2)
+          PY
       - name: Upload recovery artifacts
         if: always()
         uses: actions/upload-artifact@v4

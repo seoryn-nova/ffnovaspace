@@ -1031,6 +1031,19 @@ public class UIPanel : UIRect
 
 	protected override void OnEnable ()
 	{
+		// Free Fire 1.62.2 neutralizes an already attached rigidbody when
+		// removeRigidbody is enabled. The original body keeps the component,
+		// but makes it kinematic and disables gravity.
+		if (removeRigidbody)
+		{
+			Rigidbody existingRigidbody = GetComponent<Rigidbody>();
+			if (existingRigidbody != null)
+			{
+				existingRigidbody.isKinematic = true;
+				existingRigidbody.useGravity = false;
+			}
+		}
+
 		mRebuild = true;
 		mAlphaFrameID = -1;
 		mMatrixFrame = -1;

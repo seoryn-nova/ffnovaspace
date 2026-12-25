@@ -21,6 +21,56 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify restored Launcher MonoScript GUID mappings
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          expected = {
+              "94b6b0e3b07aff647a61021d75dd21e4": "Assets/Scripts/COW/GlobalUIEditorHelper.cs.meta",
+              "32c1b67683ecab446ab733be1cd31544": "Assets/Scripts/COW/AppsFlyerObject.cs.meta",
+              "6e087d68d938f8e4395f98252a9dcfa1": "Assets/Scripts/COW/SDKManager.cs.meta",
+          }
+          locations = {}
+          for meta in Path("Assets").rglob("*.meta"):
+              try:
+                  text = meta.read_text(encoding="utf-8", errors="replace")
+              except OSError:
+                  continue
+              match = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", text)
+              if match and match.group(1) in expected:
+                  locations.setdefault(match.group(1), []).append(meta.as_posix())
+
+          for guid, expected_path in expected.items():
+              found = locations.get(guid, [])
+              if found != [expected_path]:
+                  raise SystemExit(
+                      f"Launcher GUID {guid} expected exactly once at {expected_path}; found {found}"
+                  )
+
+          scene = Path("Assets/Scenes/Launcher.unity").read_text(encoding="utf-8", errors="replace")
+          scene_guids = re.findall(
+              r"m_Script:\s*\{fileID:\s*11500000,\s*guid:\s*([0-9a-f]{32}),\s*type:\s*3\}",
+              scene
+          )
+          print(f"Launcher MonoBehaviour script references: {len(scene_guids)}")
+          for guid, path in expected.items():
+              count = scene_guids.count(guid)
+              if count != 1:
+                  raise SystemExit(f"Expected one Launcher component reference for {guid}, found {count}")
+              print(f"VERIFIED {guid} -> {path}")
+
+          unique = sorted(set(scene_guids))
+          unresolved = [guid for guid in unique if guid not in expected]
+          print(f"Launcher distinct script GUIDs: {len(unique)}")
+          print(f"Not yet mapped by this recovery checkpoint: {len(unresolved)}")
+          for guid in unresolved:
+              print(f"UNRESOLVED {guid}")
+          PY
+
       - name: Validate project metadata
         shell: bash
         run: |

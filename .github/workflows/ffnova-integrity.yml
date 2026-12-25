@@ -35,14 +35,17 @@ jobs:
               "6e087d68d938f8e4395f98252a9dcfa1": "Assets/Scripts/COW/SDKManager.cs.meta",
           }
           locations = {}
+          all_locations = {}
           for meta in Path("Assets").rglob("*.meta"):
               try:
                   text = meta.read_text(encoding="utf-8", errors="replace")
               except OSError:
                   continue
               match = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", text)
-              if match and match.group(1) in expected:
-                  locations.setdefault(match.group(1), []).append(meta.as_posix())
+              if match:
+                  all_locations.setdefault(match.group(1), []).append(meta.as_posix())
+                  if match.group(1) in expected:
+                      locations.setdefault(match.group(1), []).append(meta.as_posix())
 
           for guid, expected_path in expected.items():
               found = locations.get(guid, [])
@@ -66,9 +69,19 @@ jobs:
           unique = sorted(set(scene_guids))
           unresolved = [guid for guid in unique if guid not in expected]
           print(f"Launcher distinct script GUIDs: {len(unique)}")
-          print(f"Not yet mapped by this recovery checkpoint: {len(unresolved)}")
-          for guid in unresolved:
-              print(f"UNRESOLVED {guid}")
+          print("All GUID-to-asset paths found in the full Assets metadata tree:")
+          for guid in unique:
+              matches = all_locations.get(guid, [])
+              if len(matches) == 1:
+                  path = matches[0]
+                  label = Path(path[:-5]).name if path.endswith(".cs.meta") else path
+                  print(f"FOUND {guid} -> {path} (script candidate: {label})")
+              elif len(matches) > 1:
+                  print(f"DUPLICATE {guid} -> {matches}")
+              else:
+                  print(f"UNRESOLVED {guid}")
+          print(f"GUIDs without any asset metadata match: {sum(1 for guid in unique if not all_locations.get(guid))}")
+          print(f"GUIDs still awaiting a verified class mapping: {len(unresolved)}")
           PY
 
       - name: Validate project metadata

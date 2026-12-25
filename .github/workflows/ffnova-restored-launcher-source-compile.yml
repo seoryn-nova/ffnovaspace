@@ -80,9 +80,8 @@ jobs:
               // Harness-only visibility shims for internal types that are compiled
               // in the same Assembly-CSharp unit in Unity, but are inaccessible
               // through a recovered DLL reference from this separate test assembly.
-              internal class UIModelManager
+              internal class UIModelManager : GCommon.SingletonModule<UIModelManager>
               {
-                  public static UIModelManager instance;
                   public T GetModel<T>() where T : class { return default(T); }
               }
               internal class UIModelLogin

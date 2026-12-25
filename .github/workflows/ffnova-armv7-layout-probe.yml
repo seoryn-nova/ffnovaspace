@@ -148,6 +148,31 @@ jobs:
                   for idx, value in enumerate(struct.unpack_from("<"+"I"*usage_count, b, usage_raw)):
                       if value in target_set:
                           reverse.setdefault(value, []).append(idx)
+              lines.append("ENCODED_TYPE_TABLE_ENTRY_DETAILS:")
+              type_list_va = regmap["typeAddressList"]
+              num_types = regmap["numTypes"]
+              for table_va in [0x3676C24,0x3676C34,0x368B278]:
+                  lines.append(f"  TABLE va=0x{table_va:X}")
+                  for i in range(8):
+                      item_va=table_va+i*4
+                      item_raw,_=lookup(item_va)
+                      if item_raw is None:
+                          lines.append(f"    entry={i} no-file-backed-table-element")
+                          continue
+                      encoded=struct.unpack_from("<I",b,item_raw)[0]
+                      decoded=encoded ^ 0x1F1F1F1F
+                      if decoded < num_types:
+                          ptr_raw,_=lookup(type_list_va+decoded*4)
+                          if ptr_raw is not None:
+                              type_ptr=struct.unpack_from("<I",b,ptr_raw)[0]
+                              type_data_raw,_=lookup(type_ptr)
+                              if type_data_raw is not None and type_data_raw+8<=len(b):
+                                  datapoint,bits=struct.unpack_from("<II",b,type_data_raw)
+                                  tag=(bits>>16)&0xFF
+                                  class_index=datapoint
+                                  lines.append(f"    entry={i} encoded=0x{encoded:X} decoded_index={decoded} type_ptr=0x{type_ptr:X} bits=0x{bits:X} tag=0x{tag:X} data=0x{class_index:X}")
+                                  continue
+                      lines.append(f"    entry={i} encoded=0x{encoded:X} decoded_index={decoded} type_index_valid={decoded<num_types} type_record_unavailable")
               lines.append("BSS_USAGE_MATCHES:")
               usage_lists_off, usage_lists_size = sections_meta.get("metadataUsageLists",(0,0))
               usage_pairs_off, usage_pairs_size = sections_meta.get("metadataUsagePairs",(0,0))

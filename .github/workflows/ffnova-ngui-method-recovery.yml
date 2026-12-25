@@ -102,14 +102,14 @@ jobs:
           path: native
           filter: blob:none
           sparse-checkout: |
-            native/MC2IL_Input/libil2cpp.so
-            native/MC2IL_Input/global-metadata.dat
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
           sparse-checkout-cone-mode: false
       - name: Verify exact native inputs
         run: |
           set -euo pipefail
-          echo 'a7adebb15848da7fcf90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  native/native/MC2IL_Input/libil2cpp.so' | sha256sum -c -
-          echo '072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  native/native/MC2IL_Input/global-metadata.dat' | sha256sum -c -
+          echo 'a7adebb15848da7fcf90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  native/MC2IL_Input/libil2cpp.so' | sha256sum -c -
+          echo '072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  native/MC2IL_Input/global-metadata.dat' | sha256sum -c -
       - name: Checkout validated MC2IL
         uses: actions/checkout@v4
         with:

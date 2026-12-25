@@ -17,6 +17,18 @@ public class DoNotObfuscateNGUI : Attribute { }
 
 static public class NGUITools
 {
+	// Free Fire 1.62.2 hooks used by COW.GameStartup.
+	static public bool m_HasNotch;
+	static public Action<DebugLogType, string> OnLog;
+
+	static public void Log (DebugLogType type, string content)
+	{
+		Action<DebugLogType, string> callback = OnLog;
+		if (callback != null) callback(type, content);
+		else if (type == DebugLogType.DebugLogTypeError) Debug.LogError(content);
+		else Debug.Log(content);
+	}
+
 	[System.NonSerialized] static AudioListener mListener;
 
 	/// <summary>

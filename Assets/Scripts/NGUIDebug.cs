@@ -55,6 +55,7 @@ public class NGUIDebug : MonoBehaviour
 
 	static void LogString (string text)
 	{
+		NGUITools.Log(DebugLogType.DebugLogTypeNormal, text);
 		if (Application.isPlaying)
 		{
 			if (mLines.Count > 20) mLines.RemoveAt(0);

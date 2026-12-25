@@ -80,11 +80,11 @@ jobs:
             echo "global-metadata.dat is an LFS pointer, not the binary object."
             exit 1
           fi
-          echo "Expected libil2cpp.so SHA256: a7adebb15848da7fc0b5f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2"
+          echo "Expected libil2cpp.so SHA256: a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2"
           echo "Expected global-metadata.dat SHA256: 072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69"
           echo "Computed input hashes:"
           sha256sum "$so" "$meta"
-          echo "a7adebb15848da7fc0b5f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $so" | sha256sum -c -
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $so" | sha256sum -c -
           echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
           file "$so" "$meta"
           ls -lh "$so" "$meta"

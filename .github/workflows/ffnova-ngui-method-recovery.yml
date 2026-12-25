@@ -86,10 +86,12 @@ jobs:
             selector: 'GCommon.LocComponent::ProcessUISprite'
             type: GCommon.LocComponent
     steps:
-      - name: Checkout native inputs
+      - name: Checkout branch source and recovery auditor
         uses: actions/checkout@v4
         with:
+          repository: seoryn-nova/ffnovaspace
           ref: ffnova-ngui-unity2018-compat
+          path: source
           filter: blob:none
           sparse-checkout: |
             Tools/RecoveryAudit/audit_recovered_method.py
@@ -159,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           out="method-recovery/$KEY"
-          if [ -d "$out/decompiled" ]; then python3 Tools/RecoveryAudit/audit_recovered_method.py "$out/decompiled" --selector "$SELECTOR" --output "$out/quality-report.json"; fi
+          if [ -d "$out/decompiled" ]; then python3 source/Tools/RecoveryAudit/audit_recovered_method.py "$out/decompiled" --selector "$SELECTOR" --output "$out/quality-report.json"; fi
       - name: Upload recovery artifacts
         if: always()
         uses: actions/upload-artifact@v4

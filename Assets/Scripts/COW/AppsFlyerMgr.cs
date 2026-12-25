@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using COW.GamePlay;
 using GCommon;
+using GarenaMSDK;
 using proto;
 using TsiU;
 using UnityEngine;
@@ -76,10 +77,28 @@ namespace COW
             SendCacheEvent();
         }
 
+        private static bool IsFrontEndGameActive()
+        {
+            // GameFacade and FrontEndGame are internal to Assembly-CSharp.
+            // Reflection keeps the recovered type check while this bridge is also
+            // compiled in isolated tooling assemblies.
+            Type facadeType = typeof(AppsFlyerMgr).Assembly.GetType("COW.GamePlay.GameFacade");
+            if (facadeType == null)
+                return false;
+
+            System.Reflection.PropertyInfo property = facadeType.GetProperty(
+                "CurrentGame",
+                System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Static);
+            object currentGame = property != null ? property.GetValue(null, null) : null;
+            return currentGame != null && currentGame.GetType().Name == "FrontEndGame";
+        }
+
         public static void OnApplicationPause(bool paused)
         {
             Debugger.Log("@AppsFlyerMgr.OnApplicationPause() paused: " + paused);
-            if (paused && GameFacade.CurrentGame is FrontEndGame)
+            if (paused && IsFrontEndGameActive())
                 SendCacheEvent();
         }
 

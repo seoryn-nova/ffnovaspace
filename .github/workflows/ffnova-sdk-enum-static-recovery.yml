@@ -1,0 +1,155 @@
+name: FFNOVA SDK Enum and Native Mapping Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-sdk-enum-static-recovery.yml'
+      - 'MC2IL_Input/libil2cpp.so'
+      - 'MC2IL_Input/global-metadata.dat'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-sdk-enum-static-recovery
+  cancel-in-progress: true
+
+jobs:
+  recover:
+    name: Recover platform and SDK enum mapping
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 ARMv7 inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+          sparse-checkout-cone-mode: false
+
+      - name: Verify native input hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum MC2IL_Input/libil2cpp.so MC2IL_Input/global-metadata.dat
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Read SDKType native static mapping from ELF
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet pyelftools
+          .venv/bin/python - <<'PY'
+          import json, struct
+          from pathlib import Path
+          from elftools.elf.elffile import ELFFile
+          binary=Path("MC2IL_Input/libil2cpp.so")
+          address=0x038C63A0
+          count=12
+          size=count*4
+          raw=None
+          location=None
+          with binary.open("rb") as stream:
+              elf=ELFFile(stream)
+              for segment in elf.iter_segments():
+                  if segment["p_type"]!="PT_LOAD":
+                      continue
+                  start=int(segment["p_vaddr"])
+                  file_size=int(segment["p_filesz"])
+                  if start<=address and address+size<=start+file_size:
+                      offset=int(segment["p_offset"])+(address-start)
+                      stream.seek(offset)
+                      raw=stream.read(size)
+                      location={"segment_va":hex(start),"file_offset":hex(offset),"flags":int(segment["p_flags"])}
+                      break
+              if raw is None:
+                  for section in elf.iter_sections():
+                      start=int(section["sh_addr"])
+                      length=int(section["sh_size"])
+                      if start<=address and address+size<=start+length and section["sh_type"]!="SHT_NOBITS":
+                          offset=int(section["sh_offset"])+(address-start)
+                          stream.seek(offset)
+                          raw=stream.read(size)
+                          location={"section":section.name,"section_va":hex(start),"file_offset":hex(offset)}
+                          break
+              if raw is None or len(raw)!=size:
+                  raise SystemExit(f"Could not map {size} bytes at ELF VA {address:#x} into file-backed data.")
+              values=list(struct.unpack("<12i",raw))
+              report={
+                  "input":"Free Fire 1.62.2 ARMv7 libil2cpp.so",
+                  "table_virtual_address":hex(address),
+                  "entry_count":count,
+                  "entry_size":4,
+                  "location":location,
+                  "values_int32":values,
+                  "values_hex":[hex(v & 0xffffffff) for v in values]
+              }
+          Path("sdk-static-map.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+          print(json.dumps(report,indent=2))
+          PY
+
+      - name: Checkout validated MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover enum metadata and declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="sdk-enums"
+          mkdir -p "$output"
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as dll_il_recovery \
+            --recover-only "COW.PlatformType,COW.SDKType" \
+            --output-to "$output"
+          test -s "$output/Assembly-CSharp.dll"
+          find "$output" -maxdepth 1 -type f -name '*.dll' -size +100M \
+            ! -name 'Assembly-CSharp.dll' -print -delete
+
+      - name: Decompile PlatformType and SDKType declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sdk-enums/decompiled
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          for type in COW.PlatformType COW.SDKType; do
+            name="$(echo "$type" | awk -F. '{print $NF}')"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "sdk-enums/decompiled/$name" \
+              sdk-enums/Assembly-CSharp.dll
+          done
+          find sdk-enums/decompiled -type f -name '*.cs' -size +0c -print
+
+      - name: Upload enum declarations and native table
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-sdk-enums-and-static-map-1-62-2
+          path: |
+            sdk-enums/**
+            sdk-static-map.json
+          if-no-files-found: error
+          retention-days: 14

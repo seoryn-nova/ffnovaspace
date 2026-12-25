@@ -1,0 +1,209 @@
+name: FFNOVA NGUI Method Recovery
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-ngui-method-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - key: UIEffectWidget_ctor
+            selector: 'UIEffectWidget::.ctor'
+            type: UIEffectWidget
+            audit_selector: 'UIEffectWidget::UIEffectWidget'
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIRoot_ctor
+            selector: 'UIRoot::.ctor'
+            type: UIRoot
+            audit_selector: 'UIRoot::UIRoot'
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIPanel_ctor
+            selector: 'UIPanel::.ctor'
+            type: UIPanel
+            audit_selector: 'UIPanel::UIPanel'
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIPanel_OnInit
+            selector: 'UIPanel::OnInit'
+            type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_ctor
+            selector: 'UILabel::.ctor'
+            type: UILabel
+            audit_selector: 'UILabel::UILabel'
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_OnInit
+            selector: 'UILabel::OnInit'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: LocComponent_ctor
+            selector: 'GCommon.LocComponent::.ctor'
+            type: GCommon.LocComponent
+            audit_selector: 'GCommon.LocComponent::LocComponent'
+            assembly: Assembly-CSharp.dll
+          - key: LocComponent_Awake
+            selector: 'GCommon.LocComponent::Awake'
+            type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
+          - key: UIRoot_ctor_end
+            selector: 'UIRoot::OnEnable'
+            type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIRoot_Update
+            selector: 'UIRoot::Update'
+            type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UICamera_mainCamera
+            selector: 'UICamera::get_mainCamera'
+            type: UICamera
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UICamera_eventHandler
+            selector: 'UICamera::get_eventHandler'
+            type: UICamera
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIEffectWidget_SetRenderQueue
+            selector: 'UIEffectWidget::SetRenderQueue'
+            type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIEffectWidget_GetActiveTrailMaterial
+            selector: 'UIEffectWidget::GetActiveTrailMaterial'
+            type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIRoot_calcActiveHeight
+            selector: 'UIRoot::calcActiveHeight'
+            type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIRoot_UpdateScale
+            selector: 'UIRoot::UpdateScale'
+            type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIPanel_CheckAlphaUpdate
+            selector: 'UIPanel::CheckAlphaUpdate'
+            type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UIPanel_AddPanel
+            selector: 'UIPanel::AddPanel'
+            type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_LocComponentCheck
+            selector: 'UILabel::LocComponentCheck'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_SetLabelStyleByLocLanguage
+            selector: 'UILabel::SetLabelStyleByLocLanguage'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_AddSpriteTexture
+            selector: 'UILabel::AddSpriteTexture'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: UILabel_PrintSpriteInText
+            selector: 'UILabel::PrintSpriteInText'
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: LocComponent_ProcessUILabel
+            selector: 'GCommon.LocComponent::ProcessUILabel'
+            type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
+          - key: LocComponent_ProcessUISprite
+            selector: 'GCommon.LocComponent::ProcessUISprite'
+            type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
+    steps:
+      - name: Checkout branch source and recovery auditor
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: ffnova-ngui-unity2018-compat
+          path: source
+          filter: blob:none
+          sparse-checkout: |
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+      - name: Checkout verified 1.62.2 native inputs from main
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: main
+          path: native
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+          sparse-checkout-cone-mode: false
+      - name: Verify exact native inputs
+        run: |
+          set -euo pipefail
+          echo 'a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  native/MC2IL_Input/libil2cpp.so' | sha256sum -c -
+          echo '072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  native/MC2IL_Input/global-metadata.dat' | sha256sum -c -
+      - name: Checkout validated MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+      - name: Recover selected method
+        shell: bash
+        env:
+          SELECTOR: ${{ matrix.selector }}
+          KEY: ${{ matrix.key }}
+          ASSEMBLY_NAME: ${{ matrix.assembly }}
+        run: |
+          set -uo pipefail
+          out="method-recovery/$KEY"
+          mkdir -p "$out"
+          set +e
+          timeout --signal=TERM --kill-after=30s 35m dotnet run --no-build --configuration Release --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- --low-memory-mode --verbose --force-binary-path native/MC2IL_Input/libil2cpp.so --force-metadata-path native/MC2IL_Input/global-metadata.dat --force-unity-version 2018.4.11f1 --output-as dll_il_recovery --recover-only "$SELECTOR" --output-to "$out" >"$out/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$out/exit-code.txt"
+          if [ "$code" -ne 0 ] || [ ! -s "$out/$ASSEMBLY_NAME" ]; then tail -n 100 "$out/run.log"; exit 1; fi
+      - name: Decompile selected type
+        if: always()
+        shell: bash
+        env:
+          TYPE_NAME: ${{ matrix.type }}
+          KEY: ${{ matrix.key }}
+          ASSEMBLY_NAME: ${{ matrix.assembly }}
+        run: |
+          set -euo pipefail
+          out="method-recovery/$KEY"
+          test -s "$out/$ASSEMBLY_NAME"
+          mkdir -p "$out/decompiled"
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors --type "$TYPE_NAME" --languageversion CSharp7_3 --outputdir "$out/decompiled" "$out/$ASSEMBLY_NAME"
+      - name: Audit method
+        if: always()
+        shell: bash
+        env:
+          SELECTOR: ${{ matrix.audit_selector || matrix.selector }}
+          KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          out="method-recovery/$KEY"
+          if [ -d "$out/decompiled" ]; then python3 source/Tools/RecoveryAudit/audit_recovered_method.py "$out/decompiled" --selector "$SELECTOR" --output "$out/quality-report.json"; fi
+      - name: Upload recovery artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-ngui-${{ matrix.key }}
+          path: method-recovery/${{ matrix.key }}/**
+          if-no-files-found: warn
+          retention-days: 14

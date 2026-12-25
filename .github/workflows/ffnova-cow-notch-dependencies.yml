@@ -1,0 +1,61 @@
+name: FFNOVA COW UIUtils Notch Dependency Types
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-cow-notch-dependencies.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download validated original Unity assembly
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-cow-uiutils-recovered
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51859777468
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Install ILSpy and decompile exact dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s refs/Assembly-CSharp.dll
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          mkdir -p dependency-types
+          for type in COW.GameVarDef COW.GameSettingData COW.ENotchScreen; do
+            name="$(echo "$type" | tr '.' '_')"
+            mkdir -p "dependency-types/$name"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "dependency-types/$name" refs/Assembly-CSharp.dll \
+              >"dependency-types/$name/stdout.log" 2>"dependency-types/$name/stderr.log" || true
+            find "dependency-types/$name" -type f -name '*.cs' -size +0c -print
+          done
+
+      - name: Upload exact dependency signatures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cow-notch-dependency-types
+          path: dependency-types/**
+          if-no-files-found: warn
+          retention-days: 14

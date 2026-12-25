@@ -1,0 +1,64 @@
+name: FFNOVA Launcher Dependency Signatures
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-launcher-dependency-signatures.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download original recovered assembly metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Install ILSpy
+        run: dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+
+      - name: Decompile launcher dependency signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          dll="refs/Assembly-CSharp.dll"
+          test -s "$dll"
+          mkdir -p dependency-signatures
+          for type in \
+            GCommon.GameEngine \
+            COW.UIUtils \
+            COW.HttpRequestMonitor \
+            GCommon.HttpManager \
+            GCommon.UIBaseController \
+            COW.UILauncherController
+          do
+            safe="$(echo "$type" | tr '.+' '__')"
+            mkdir -p "dependency-signatures/$safe"
+            echo "===== $type =====" | tee -a dependency-signatures/INDEX.txt
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "dependency-signatures/$safe" "$dll" \
+              >>"dependency-signatures/INDEX.txt" 2>>"dependency-signatures/errors.log" || true
+            find "dependency-signatures/$safe" -type f -name '*.cs' -size +0c -print
+          done
+          find dependency-signatures -type f -maxdepth 4 -print
+
+      - name: Upload dependency type signatures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-launcher-dependency-signatures
+          path: dependency-signatures/**
+          if-no-files-found: warn
+          retention-days: 14

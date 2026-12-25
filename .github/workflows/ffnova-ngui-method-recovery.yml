@@ -102,14 +102,14 @@ jobs:
           path: native
           filter: blob:none
           sparse-checkout: |
-            MC2IL_Input/libil2cpp.so
-            MC2IL_Input/global-metadata.dat
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat
           sparse-checkout-cone-mode: false
       - name: Verify exact native inputs
         run: |
           set -euo pipefail
-          echo 'a7adebb15848da7fcf90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  native/MC2IL_Input/libil2cpp.so' | sha256sum -c -
-          echo '072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  native/MC2IL_Input/global-metadata.dat' | sha256sum -c -
+          echo 'a7adebb15848da7fcf90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  native/free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so' | sha256sum -c -
+          echo '072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  native/free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat' | sha256sum -c -
       - name: Checkout validated MC2IL
         uses: actions/checkout@v4
         with:
@@ -132,7 +132,7 @@ jobs:
           out="method-recovery/$KEY"
           mkdir -p "$out"
           set +e
-          timeout --signal=TERM --kill-after=30s 35m dotnet run --no-build --configuration Release --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- --low-memory-mode --verbose --force-binary-path native/MC2IL_Input/libil2cpp.so --force-metadata-path native/MC2IL_Input/global-metadata.dat --force-unity-version 2018.4.11f1 --output-as dll_il_recovery --recover-only "$SELECTOR" --output-to "$out" >"$out/run.log" 2>&1
+          timeout --signal=TERM --kill-after=30s 35m dotnet run --no-build --configuration Release --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- --low-memory-mode --verbose --force-binary-path native/free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so --force-metadata-path native/free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat --force-unity-version 2018.4.11f1 --output-as dll_il_recovery --recover-only "$SELECTOR" --output-to "$out" >"$out/run.log" 2>&1
           code=$?
           set -e
           echo "$code" > "$out/exit-code.txt"

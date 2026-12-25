@@ -146,10 +146,10 @@ def extract_property_accessor_bodies(source: str, property_name: str, accessor_n
     static screening useful for selectors such as get_IsArabic or set_spriteResize.
     Auto-properties are represented by an empty, safe body and clearly labelled.
     """
-    token = re.compile(r"\\b" + re.escape(property_name) + r"\\s*\\{")
+    token = re.compile(r"\b" + re.escape(property_name) + r"\s*\{")
     found: list[tuple[str, str]] = []
     for match in token.finditer(source):
-        line_start = source.rfind("\\n", 0, match.start()) + 1
+        line_start = source.rfind("\n", 0, match.start()) + 1
         prefix = source[line_start:match.start()]
         if not MODIFIERS.search(prefix):
             continue
@@ -158,7 +158,7 @@ def extract_property_accessor_bodies(source: str, property_name: str, accessor_n
         if end is None:
             continue
         block = source[opening:end]
-        accessor = re.search(r"\\b" + re.escape(accessor_name) + r"\\b", block)
+        accessor = re.search(r"\b" + re.escape(accessor_name) + r"\b", block)
         if accessor is None:
             continue
         cursor = accessor.end()

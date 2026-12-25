@@ -1,0 +1,39 @@
+name: FFNOVA Native Input Hash Diagnostic
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-native-hash-diagnostic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hashes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: main
+          path: native
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat
+          sparse-checkout-cone-mode: false
+      - name: Print exact hashes and sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          find native -type f -printf '%s %p\n' | sort
+          sha256sum native/MC2IL_Input/libil2cpp.so
+          sha256sum native/MC2IL_Input/global-metadata.dat
+          sha256sum native/free-fire-battlegrounds-1-62-2/com.dts.freefireth/lib/armeabi-v7a/libil2cpp.so
+          sha256sum native/free-fire-battlegrounds-1-62-2/com.dts.freefireth/assets/bin/Data/Managed/Metadata/global-metadata.dat
+          echo 'Expected 1.62.2 libil2cpp SHA256: a7adebb15848da7fcf90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2'
+          echo 'Expected 1.62.2 global-metadata SHA256: 072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69'

@@ -90,7 +90,7 @@ namespace COW
         {
             m_PlatformType = PlatformType.Unknown;
             openID = string.Empty;
-            token = string.Empty;
+            // token intentionally remains null, matching the original field default.
         }
 
         private void Awake()

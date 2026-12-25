@@ -14,6 +14,16 @@ jobs:
   hashes:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout branch source (same order as recovery job)
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: ffnova-ngui-unity2018-compat
+          path: source
+          filter: blob:none
+          sparse-checkout: |
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
       - uses: actions/checkout@v4
         with:
           repository: seoryn-nova/ffnovaspace

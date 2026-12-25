@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -168,7 +168,7 @@ public class UIButtonColor : UIWidgetContainer
 			return;
 		}
 #endif
-		if (mInitDone && mState != State.Disabled) OnHover(UICamera.IsHighlighted(gameObject));
+		if (mInitDone) OnHover(UICamera.IsHighlighted(gameObject));
 
 		if (UICamera.currentTouch != null)
 		{
@@ -186,18 +186,18 @@ public class UIButtonColor : UIWidgetContainer
 #if UNITY_EDITOR
 		if (!Application.isPlaying) return;
 #endif
-		if (mInitDone && mState != State.Normal && mState != State.Disabled)
+		if (mInitDone && mState != State.Normal)
 		{
 			SetState(State.Normal, true);
 
 			if (tweenTarget != null)
 			{
-				var tc = tweenTarget.GetComponent<TweenColor>();
+				TweenColor tc = tweenTarget.GetComponent<TweenColor>();
 
 				if (tc != null)
 				{
 					tc.value = mDefaultColor;
-					tc.Finish();
+					tc.enabled = false;
 				}
 			}
 		}
@@ -317,7 +317,7 @@ public class UIButtonColor : UIWidgetContainer
 			if (instant && tc != null)
 			{
 				tc.value = tc.to;
-				tc.Finish();
+				tc.enabled = false;
 			}
 		}
 	}

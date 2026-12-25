@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //			  NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -406,7 +406,6 @@ public abstract class UIRect : MonoBehaviour
 			mAnchorsCached = false;
 			mUpdateAnchors = true;
 		}
-
 		if (mStarted) OnInit();
 		mUpdateFrame = -1;
 	}
@@ -459,18 +458,16 @@ public abstract class UIRect : MonoBehaviour
 	/// Set anchor rect references on start.
 	/// </summary>
 
-	public void Start ()
+	protected void Start ()
 	{
-		if (!mStarted)
-		{
-			mStarted = true;
-			OnInit();
-			OnStart();
-		}
+		mStarted = true;
+		OnInit();
+		OnStart();
 	}
 
 	/// <summary>
-	/// Rectangles need to update in a specific order -- parents before children. Inherited classes should override its OnUpdate() function instead.
+	/// Rectangles need to update in a specific order -- parents before children.
+	/// When deriving from this class, override its OnUpdate() function instead.
 	/// </summary>
 
 	public void Update ()
@@ -482,66 +479,67 @@ public abstract class UIRect : MonoBehaviour
 		}
 		else if (!mAnchorsCached) ResetAnchors();
 
-		var frame = Time.frameCount;
+		int frame = Time.frameCount;
+
 #if UNITY_EDITOR
-		var isPlaying = Application.isPlaying;
-
-		if (mUpdateFrame != frame || !isPlaying)
-		{
-			if (mUpdateAnchors || !isPlaying) UpdateAnchorsInternal(frame);
-			else if (updateAnchors == AnchorUpdate.OnUpdate && !UpdateAnchorsInternal(frame)) updateAnchors = AnchorUpdate.OnEnable;
-
-			OnUpdate();
-		}
+		if (mUpdateFrame != frame || !Application.isPlaying)
 #else
 		if (mUpdateFrame != frame)
+#endif
 		{
-			if (mUpdateAnchors) UpdateAnchorsInternal(frame);
-			else if (updateAnchors == AnchorUpdate.OnUpdate && !UpdateAnchorsInternal(frame)) updateAnchors = AnchorUpdate.OnEnable;
+#if UNITY_EDITOR
+			if (updateAnchors == AnchorUpdate.OnUpdate || mUpdateAnchors || !Application.isPlaying)
+#else
+			if (updateAnchors == AnchorUpdate.OnUpdate || mUpdateAnchors)
+#endif
+			UpdateAnchorsInternal(frame);
 
+			// Continue with the update
 			OnUpdate();
 		}
-#endif
 	}
 
 	/// <summary>
 	/// Update anchors.
 	/// </summary>
 
-	protected bool UpdateAnchorsInternal (int frame)
+	protected void UpdateAnchorsInternal (int frame)
 	{
 		mUpdateFrame = frame;
 		mUpdateAnchors = false;
 
-		var anchored = false;
+		bool anchored = false;
 
 		if (leftAnchor.target)
 		{
 			anchored = true;
-			if (leftAnchor.rect != null && leftAnchor.rect.mUpdateFrame != frame) leftAnchor.rect.Update();
+			if (leftAnchor.rect != null && leftAnchor.rect.mUpdateFrame != frame)
+				leftAnchor.rect.Update();
 		}
 
 		if (bottomAnchor.target)
 		{
 			anchored = true;
-			if (bottomAnchor.rect != null && bottomAnchor.rect.mUpdateFrame != frame) bottomAnchor.rect.Update();
+			if (bottomAnchor.rect != null && bottomAnchor.rect.mUpdateFrame != frame)
+				bottomAnchor.rect.Update();
 		}
 
 		if (rightAnchor.target)
 		{
 			anchored = true;
-			if (rightAnchor.rect != null && rightAnchor.rect.mUpdateFrame != frame) rightAnchor.rect.Update();
+			if (rightAnchor.rect != null && rightAnchor.rect.mUpdateFrame != frame)
+				rightAnchor.rect.Update();
 		}
 
 		if (topAnchor.target)
 		{
 			anchored = true;
-			if (topAnchor.rect != null && topAnchor.rect.mUpdateFrame != frame) topAnchor.rect.Update();
+			if (topAnchor.rect != null && topAnchor.rect.mUpdateFrame != frame)
+				topAnchor.rect.Update();
 		}
 
 		// Update the dimensions using anchors
 		if (anchored) OnAnchor();
-		return anchored;
 	}
 
 	/// <summary>

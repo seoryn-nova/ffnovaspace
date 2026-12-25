@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -15,14 +15,24 @@ using System.Collections.Generic;
 [AddComponentMenu("NGUI/UI/Root")]
 public class UIRoot : MonoBehaviour
 {
+	// Callback exposed by the Free Fire 1.62.2 UIRoot metadata.
+	static public System.Action<UIRoot> OnAwake;
+
 	/// <summary>
 	/// List of all UIRoots present in the scene.
 	/// </summary>
 
 	static public List<UIRoot> list = new List<UIRoot>();
 
-	// Free Fire 1.62.2 exposes this callback from UIRoot metadata.
-	public static System.Action<UIRoot> OnAwake;
+	// Original Free Fire 1.62.2 active-size cache fields.
+	// Native IL2CPP object-header writes from the recovered constructor are not
+	// reproduced here; Unity initializes the managed UnityEngine.Object base.
+	private float m_aspect;
+	private int mActiveHeight;
+	private int mActiveWidth;
+	private int mSizeFrame = -1;
+	private int mEnableFrame = -1;
+
 
 	[DoNotObfuscateNGUI] public enum Scaling
 	{
@@ -139,6 +149,17 @@ public class UIRoot : MonoBehaviour
 	/// UI Root's active height, based on the size of the screen.
 	/// </summary>
 
+	// Active width follows the same scaling and aspect-ratio calculation as activeHeight.
+	public int activeWidth
+	{
+		get
+		{
+			Vector2 screen = NGUITools.screenSize;
+			if (screen.y <= 0f) return manualWidth;
+			return Mathf.RoundToInt((float)activeHeight * screen.x / screen.y);
+		}
+	}
+
 	public int activeHeight
 	{
 		get
@@ -201,14 +222,6 @@ public class UIRoot : MonoBehaviour
 		}
 	}
 
- 	/// <summary>
-	/// Active width used by the original Free Fire 1.62.2 UI layout.
-	/// Defaults to the configured manual width until a runtime width is available.
-	/// </summary>
-	public int activeWidth { get { return mActiveWidth > 0 ? mActiveWidth : manualWidth; } }
-
-	private int mActiveWidth;
-
 	/// <summary>
 	/// Pixel size adjustment. Most of the time it's at 1, unless the scaling style is set to FixedSize.
 	/// </summary>
@@ -218,19 +231,6 @@ public class UIRoot : MonoBehaviour
 		get
 		{
 			int height = Mathf.RoundToInt(NGUITools.screenSize.y);
-			return height == -1 ? 1f : GetPixelSizeAdjustment(height);
-		}
-	}
-
-	/// <summary>
-	/// Same as pixelSizeAdjustment, but constrained within minimum and maximum height values.
-	/// </summary>
-
-	public float constrainedPixelSizeAdjustment
-	{
-		get
-		{
-			int height = Mathf.RoundToInt(Mathf.Clamp(NGUITools.screenSize.y, minimumHeight, maximumHeight));
 			return height == -1 ? 1f : GetPixelSizeAdjustment(height);
 		}
 	}
@@ -263,7 +263,7 @@ public class UIRoot : MonoBehaviour
 
 	Transform mTrans;
 
-protected virtual void Awake ()
+	protected virtual void Awake ()
 	{
 		mTrans = transform;
 		System.Action<UIRoot> callback = OnAwake;

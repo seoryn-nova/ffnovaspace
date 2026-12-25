@@ -1,0 +1,71 @@
+name: FFNOVA NGUI Original Logic Audit
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-ngui-logic-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download recovered 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Install ILSpy
+        run: dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+
+      - name: Decompile original NGUI and Free Fire bridge types
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          types=(
+            DebugLogType
+            NGUITools
+            UIPanel
+            UILabel
+            UIRoot
+            UICamera
+            UIPanel
+            UILabel
+            UIEffectWidget
+            NGUIDebug
+            UILauncherController
+            COW.GameStartup
+            GCommon.LocComponent
+          )
+          for asm in Assembly-CSharp.dll Assembly-CSharp-firstpass.dll; do
+            for type in "${types[@]}"; do
+              key="${asm%.dll}__${type//./_}"
+              mkdir -p "audit/$key"
+              .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+                --type "$type" --languageversion CSharp7_3 \
+                --outputdir "audit/$key" "refs/$asm" \
+                >"audit/$key/stdout.log" 2>"audit/$key/stderr.log" || true
+              find "audit/$key" -maxdepth 1 -type f -name '*.cs' -size +0c -print
+            done
+          done
+          find audit -type f -maxdepth 4 -print
+
+      - name: Upload recovered original logic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-ngui-original-logic-audit
+          path: audit/**
+          if-no-files-found: warn
+          retention-days: 14

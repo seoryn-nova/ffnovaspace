@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -15,21 +15,14 @@ using System.Collections.Generic;
 public class UISprite : UIBasicSprite
 {
 	// Cached and saved values
-	[HideInInspector] [SerializeField] Object mAtlas;
-	[HideInInspector] [SerializeField] string mSpriteName;
-	[HideInInspector] [SerializeField] bool mFixedAspect = false;
+	[HideInInspector][SerializeField] Object mAtlas;
+	[HideInInspector][SerializeField] string mSpriteName;
 
 	// Deprecated, no longer used
-	[HideInInspector] [SerializeField] bool mFillCenter = true;
+	[HideInInspector][SerializeField] bool mFillCenter = true;
 
 	[System.NonSerialized] protected UISpriteData mSprite;
 	[System.NonSerialized] bool mSpriteSet = false;
-
-	/// <summary>
-	/// If set, will automatically make the sprite pixel-perfect every time it's changed.
-	/// </summary>
-
-	[System.NonSerialized] public bool autoMakePixelPerfect = false;
 
 	/// <summary>
 	/// Main texture is assigned on the atlas.
@@ -114,24 +107,6 @@ public class UISprite : UIBasicSprite
 		}
 	}
 
-
-	public bool fixedAspect
-	{
-		get
-		{
-			return mFixedAspect;
-		}
-		set
-		{
-			if (mFixedAspect != value)
-			{
-				mFixedAspect = value;
-				mDrawRegion = new Vector4(0f, 0f, 1f, 1f);
-				MarkAsChanged();
-			}
-		}
-	}
-
 	/// <summary>
 	/// Convenience method that returns the chosen sprite inside the atlas.
 	/// </summary>
@@ -172,7 +147,6 @@ public class UISprite : UIBasicSprite
 				mSprite = null;
 				mChanged = true;
 				mSpriteSet = false;
-				MarkAsChanged();
 			}
 			else if (mSpriteName != value)
 			{
@@ -181,8 +155,6 @@ public class UISprite : UIBasicSprite
 				mSprite = null;
 				mChanged = true;
 				mSpriteSet = false;
-				MarkAsChanged();
-				if (autoMakePixelPerfect) MakePixelPerfect();
 			}
 		}
 	}
@@ -210,6 +182,66 @@ public class UISprite : UIBasicSprite
 			{
 				centerType = value ? AdvancedType.Sliced : AdvancedType.Invisible;
 				MarkAsChanged();
+			}
+		}
+	}
+
+	/// <summary>
+	/// Whether a gradient will be applied.
+	/// </summary>
+
+	public bool applyGradient
+	{
+		get
+		{
+			return mApplyGradient;
+		}
+		set
+		{
+			if (mApplyGradient != value)
+			{
+				mApplyGradient = value;
+				MarkAsChanged();
+			}
+		}
+	}
+
+	/// <summary>
+	/// Top gradient color.
+	/// </summary>
+
+	public Color gradientTop
+	{
+		get
+		{
+			return mGradientTop;
+		}
+		set
+		{
+			if (mGradientTop != value)
+			{
+				mGradientTop = value;
+				if (mApplyGradient) MarkAsChanged();
+			}
+		}
+	}
+
+	/// <summary>
+	/// Bottom gradient color.
+	/// </summary>
+
+	public Color gradientBottom
+	{
+		get
+		{
+			return mGradientBottom;
+		}
+		set
+		{
+			if (mGradientBottom != value)
+			{
+				mGradientBottom = value;
+				if (mApplyGradient) MarkAsChanged();
 			}
 		}
 	}
@@ -384,21 +416,12 @@ public class UISprite : UIBasicSprite
 				}
 			}
 
-			if (mDrawRegion.x != 0f || mDrawRegion.y != 0f || mDrawRegion.z != 1f || mDrawRegion.w != 1f)
+			if (mDrawRegion.x != 0f || mDrawRegion.y != 0f || mDrawRegion.z != 1f || mDrawRegion.w != 0f)
 			{
-				float fw, fh;
+				var br = (mAtlas != null) ? border * pixelSize : Vector4.zero;
 
-				if (mFixedAspect)
-				{
-					fw = 0f;
-					fh = 0f;
-				}
-				else
-				{
-					var br = (mAtlas != null) ? border * pixelSize : Vector4.zero;
-					fw = (br.x + br.z);
-					fh = (br.y + br.w);
-				}
+				var fw = br.x + br.z;
+				var fh = br.y + br.w;
 
 				var vx = Mathf.Lerp(x0, x1 - fw, mDrawRegion.x);
 				var vy = Mathf.Lerp(y0, y1 - fh, mDrawRegion.y);
@@ -547,41 +570,6 @@ public class UISprite : UIBasicSprite
 			mSpriteSet = true;
 			mSprite = null;
 			mChanged = true;
-		}
-
-		if (mFixedAspect)
-		{
-			if ((!mSpriteSet || mSprite == null) && GetAtlasSprite() == null) return;
-
-			if (mSprite != null)
-			{
-				var padLeft = mSprite.paddingLeft;
-				var padBottom = mSprite.paddingBottom;
-				var padRight = mSprite.paddingRight;
-				var padTop = mSprite.paddingTop;
-
-				int w = Mathf.RoundToInt(mSprite.width);
-				int h = Mathf.RoundToInt(mSprite.height);
-
-				w += padLeft + padRight;
-				h += padTop + padBottom;
-
-				float widgetWidth = mWidth;
-				float widgetHeight = mHeight;
-				float widgetAspect = widgetWidth / widgetHeight;
-				float textureAspect = (float)w / h;
-
-				if (textureAspect < widgetAspect)
-				{
-					float x = (widgetWidth - widgetHeight * textureAspect) / widgetWidth * 0.5f;
-					drawRegion = new Vector4(x, 0f, 1f - x, 1f);
-				}
-				else
-				{
-					float y = (widgetHeight - widgetWidth / textureAspect) / widgetHeight * 0.5f;
-					drawRegion = new Vector4(0f, y, 1f, 1f - y);
-				}
-			}
 		}
 	}
 

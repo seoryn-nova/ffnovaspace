@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -53,12 +53,6 @@ public class UIPlayTween : MonoBehaviour
 
 	public bool resetIfDisabled = false;
 
-	[Tooltip("If true, Play Tween will reset all associated tweens to their starting state at the very start, before activation triggers")]
-	public bool setState = false;
-
-	[Tooltip("Starting factor to assume, 0 being the start and 1 being the end"), Range(0f, 1f)]
-	public float startState = 0f;
-
 	/// <summary>
 	/// What to do if the tweenTarget game object is currently disabled.
 	/// </summary>
@@ -87,16 +81,10 @@ public class UIPlayTween : MonoBehaviour
 	[HideInInspector][SerializeField] GameObject eventReceiver;
 	[HideInInspector][SerializeField] string callWhenFinished;
 
-	[System.NonSerialized] UITweener[] mTweens;
-	[System.NonSerialized] bool mStarted = false;
-	[System.NonSerialized] bool mIsActive = false;
-	[System.NonSerialized] bool mActivated = false;
-	
-	/// <summary>
-	/// Whether the tween is currently playing.
-	/// </summary>
-
-	public bool isActive { get { return mIsActive; } }
+	UITweener[] mTweens;
+	bool mStarted = false;
+	int mActive = 0;
+	bool mActivated = false;
 
 	void Awake ()
 	{
@@ -122,40 +110,6 @@ public class UIPlayTween : MonoBehaviour
 			NGUITools.SetDirty(this);
 #endif
 		}
-
-#if UNITY_EDITOR
-		if (!Application.isPlaying) return;
-#endif
-		if (setState)
-		{
-			var go = (tweenTarget == null) ? gameObject : tweenTarget;
-			mTweens = includeChildren ? go.GetComponentsInChildren<UITweener>() : go.GetComponents<UITweener>();
-
-			if (mTweens.Length == 0)
-			{
-				// No tweeners found -- should we disable the object?
-				if (disableWhenFinished != DisableCondition.DoNotDisable)
-					NGUITools.SetActive(tweenTarget, false);
-			}
-			else
-			{
-				var forward = (playDirection != Direction.Reverse);
-
-				for (int i = 0, imax = mTweens.Length; i < imax; ++i)
-				{
-					var tw = mTweens[i];
-
-					if (tw.tweenGroup == tweenGroup)
-					{
-						tw.Play(forward ? startState == 1f : startState != 1f);
-						tw.Sample(forward ? startState : 1f - startState, true);
-						tw.enabled = false;
-					}
-				}
-			}
-		}
-
-		if (trigger == Trigger.OnEnable) Play(playDirection != Direction.Reverse);
 	}
 
 	void OnEnable ()
@@ -165,11 +119,7 @@ public class UIPlayTween : MonoBehaviour
 #endif
 		if (mStarted) OnHover(UICamera.IsHighlighted(gameObject));
 
-		if (mStarted && trigger == Trigger.OnEnable)
-		{
-			Play(playDirection != Direction.Reverse);
-		}
-		else if (UICamera.currentTouch != null)
+		if (UICamera.currentTouch != null)
 		{
 			if (trigger == Trigger.OnPress || trigger == Trigger.OnPressTrue)
 				mActivated = (UICamera.currentTouch.pressed == gameObject);
@@ -178,18 +128,17 @@ public class UIPlayTween : MonoBehaviour
 				mActivated = (UICamera.currentTouch.current == gameObject);
 		}
 
-		var toggle = GetComponent<UIToggle>();
+		UIToggle toggle = GetComponent<UIToggle>();
 		if (toggle != null) EventDelegate.Add(toggle.onChange, OnToggle);
 	}
 
 	void OnDisable ()
 	{
-		mIsActive = false;
 #if UNITY_EDITOR
 		if (!Application.isPlaying) return;
 #endif
-		var toggle = GetComponent<UIToggle>();
-		if (toggle) EventDelegate.Remove(toggle.onChange, OnToggle);
+		UIToggle toggle = GetComponent<UIToggle>();
+		if (toggle != null) EventDelegate.Remove(toggle.onChange, OnToggle);
 	}
 
 	void OnDragOver () { if (trigger == Trigger.OnHover) OnHover(true); }
@@ -303,78 +252,48 @@ public class UIPlayTween : MonoBehaviour
 #if UNITY_EDITOR
 		if (!Application.isPlaying) return;
 #endif
-		if (mTweens == null) return;
-		
-		var isFinished = true;
-		
-		for (int i = 0, imax = mTweens.Length; i < imax; ++i)
+		if (disableWhenFinished != DisableCondition.DoNotDisable && mTweens != null)
 		{
-			var tw = mTweens[i];
-			if (tw.tweenGroup != tweenGroup) continue;
-
-			if (tw.enabled)
-			{
-				isFinished = false;
-				break;
-			}
-		}
-
-		if (isFinished) mIsActive = false;
-
-		if (isFinished && disableWhenFinished != DisableCondition.DoNotDisable)
-		{
-			var properDirection = true;
+			bool isFinished = true;
+			bool properDirection = true;
 
 			for (int i = 0, imax = mTweens.Length; i < imax; ++i)
 			{
-				var tw = mTweens[i];
+				UITweener tw = mTweens[i];
 				if (tw.tweenGroup != tweenGroup) continue;
 
-				if ((int)tw.direction != (int)disableWhenFinished)
+				if (tw.enabled)
+				{
+					isFinished = false;
+					break;
+				}
+				else if ((int)tw.direction != (int)disableWhenFinished)
 				{
 					properDirection = false;
-					break;
 				}
 			}
 
 			if (isFinished)
 			{
 				if (properDirection) NGUITools.SetActive(tweenTarget, false);
-				OnFinished();
 				mTweens = null;
 			}
 		}
 	}
 
-	[ContextMenu("Stop")]
-	public void Stop ()
-	{
-		if (mTweens != null) foreach(var tw in mTweens) tw.Finish();
+	/// <summary>
+	/// Activate the tweeners.
+	/// </summary>
 
-		if (mIsActive)
-		{
-			mIsActive = false;
-			OnFinished();
-		}
-	}
+	public void Play () { Play(true); }
 
 	/// <summary>
 	/// Activate the tweeners.
 	/// </summary>
 
-	[ContextMenu("Play Forward")]
-	public void PlayForward () { Play(true); }
-
-	[ContextMenu("Play in reverse")]
-	public void PlayReverse () { Play(false); }
-
-	/// <summary>
-	/// Activate the tweeners.
-	/// </summary>
-
-	public void Play (bool forward = true)
+	public void Play (bool forward)
 	{
-		mIsActive = false;
+		mActive = 0;
 		GameObject go = (tweenTarget == null) ? gameObject : tweenTarget;
 
 		if (!NGUITools.GetActive(go))
@@ -403,7 +322,7 @@ public class UIPlayTween : MonoBehaviour
 			// Run through all located tween components
 			for (int i = 0, imax = mTweens.Length; i < imax; ++i)
 			{
-				var tw = mTweens[i];
+				UITweener tw = mTweens[i];
 
 				// If the tweener's group matches, we can work with it
 				if (tw.tweenGroup == tweenGroup)
@@ -415,24 +334,29 @@ public class UIPlayTween : MonoBehaviour
 						NGUITools.SetActive(go, true);
 					}
 
-					mIsActive = true;
+					++mActive;
 
+					// Toggle or activate the tween component
 					if (playDirection == Direction.Toggle)
 					{
+						// Listen for tween finished messages
+						EventDelegate.Add(tw.onFinished, OnFinished, true);
 						tw.Toggle();
 					}
-					else if (resetOnPlay || (resetIfDisabled && !tw.enabled))
+					else
 					{
+						if (resetOnPlay || (resetIfDisabled && !tw.enabled))
+						{
+							tw.Play(forward);
+							tw.ResetToBeginning();
+						}
+						// Listen for tween finished messages
+						EventDelegate.Add(tw.onFinished, OnFinished, true);
 						tw.Play(forward);
-						tw.ResetToBeginning();
 					}
-					else tw.Play(forward);
 				}
 			}
 		}
-
-		// Can't have a start state after calling Play()
-		setState = false;
 	}
 
 	/// <summary>
@@ -441,7 +365,7 @@ public class UIPlayTween : MonoBehaviour
 
 	void OnFinished ()
 	{
-		if (current == null)
+		if (--mActive == 0 && current == null)
 		{
 			current = this;
 			EventDelegate.Execute(onFinished);

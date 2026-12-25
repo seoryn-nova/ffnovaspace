@@ -1,0 +1,109 @@
+name: FFNOVA First-Pass UI Type Decompilation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-firstpass-ui-decompile.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  decompile-uiroot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source audit tool
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download UIRoot recovery artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-uiroot-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51853066181
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+
+      - name: Decompile UIRoot from first-pass assembly
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s input/Assembly-CSharp-firstpass.dll
+          mkdir -p output
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type UIRoot --languageversion CSharp7_3 \
+            --outputdir output input/Assembly-CSharp-firstpass.dll
+          test -s output/UIRoot.decompiled.cs
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py output \
+            --output output/csharp-quality-report.json
+
+      - name: Upload UIRoot source and audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-uiroot-firstpass-csharp
+          path: |
+            output/**
+            input/summary.json
+            input/cil-type-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  decompile-uicamera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source audit tool
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download UICamera recovery artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-uicamera-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51853066181
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+
+      - name: Decompile UICamera from first-pass assembly
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s input/Assembly-CSharp-firstpass.dll
+          mkdir -p output
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type UICamera --languageversion CSharp7_3 \
+            --outputdir output input/Assembly-CSharp-firstpass.dll
+          test -s output/UICamera.decompiled.cs
+          python3 Tools/RecoveryAudit/audit_recovered_csharp.py output \
+            --output output/csharp-quality-report.json
+
+      - name: Upload UICamera source and audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-uicamera-firstpass-csharp
+          path: |
+            output/**
+            input/summary.json
+            input/cil-type-audit.json
+          if-no-files-found: warn
+          retention-days: 14

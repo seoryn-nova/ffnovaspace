@@ -40,7 +40,7 @@ jobs:
           b = p.read_bytes()
           u16 = lambda o: struct.unpack_from("<H", b, o)[0]
           u32 = lambda o: struct.unpack_from("<I", b, o)[0]
-          assert b[:4] == b"\\x7fELF" and b[4] == 1 and b[5] == 1, "Expected ELF32 little-endian"
+          assert b[:4] == bytes([127]) + b"ELF" and b[4] == 1 and b[5] == 1, "Expected ELF32 little-endian"
           phoff, shoff = u32(28), u32(32)
           phentsize, phnum = u16(42), u16(44)
           shentsize, shnum, shstrndx = u16(46), u16(48), u16(50)
@@ -89,8 +89,8 @@ jobs:
               lines.append(f"VA=0x{va:X} FILE_OFF=0x{raw:X} SECTION={secnames}")
               lines.append("  RAW="+ " ".join(words))
               lines.append("  XOR_1F1F1F1F="+ " ".join(decoded))
-          pathlib.Path("layout-probe.txt").write_text("\\n".join(lines)+"\\n")
-          print("\\n".join(lines))
+          pathlib.Path("layout-probe.txt").write_text(chr(10).join(lines)+chr(10))
+          print(chr(10).join(lines))
           PY
 
       - name: Upload native layout probe

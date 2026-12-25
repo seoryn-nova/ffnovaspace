@@ -59,7 +59,7 @@ jobs:
           for i in range(shnum):
               o=shoff+i*shentsize
               namei,typ,flags,va,off,size,link,info,align,entsize=struct.unpack_from("<IIIIIIIIII",b,o)
-              end=shnames.find(b"\\x00",namei)
+              end=shnames.find(bytes([0]),namei)
               name=shnames[namei:end].decode("ascii","replace") if namei < len(shnames) else "?"
               sections.append((name,typ,va,off,size))
           def lookup(va):

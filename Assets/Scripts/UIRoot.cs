@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -20,9 +20,6 @@ public class UIRoot : MonoBehaviour
 	/// </summary>
 
 	static public List<UIRoot> list = new List<UIRoot>();
-
-	// Free Fire 1.62.2 exposes this callback from UIRoot metadata.
-	public static System.Action<UIRoot> OnAwake;
 
 	[DoNotObfuscateNGUI] public enum Scaling
 	{
@@ -201,14 +198,6 @@ public class UIRoot : MonoBehaviour
 		}
 	}
 
- 	/// <summary>
-	/// Active width used by the original Free Fire 1.62.2 UI layout.
-	/// Defaults to the configured manual width until a runtime width is available.
-	/// </summary>
-	public int activeWidth { get { return mActiveWidth > 0 ? mActiveWidth : manualWidth; } }
-
-	private int mActiveWidth;
-
 	/// <summary>
 	/// Pixel size adjustment. Most of the time it's at 1, unless the scaling style is set to FixedSize.
 	/// </summary>
@@ -218,19 +207,6 @@ public class UIRoot : MonoBehaviour
 		get
 		{
 			int height = Mathf.RoundToInt(NGUITools.screenSize.y);
-			return height == -1 ? 1f : GetPixelSizeAdjustment(height);
-		}
-	}
-
-	/// <summary>
-	/// Same as pixelSizeAdjustment, but constrained within minimum and maximum height values.
-	/// </summary>
-
-	public float constrainedPixelSizeAdjustment
-	{
-		get
-		{
-			int height = Mathf.RoundToInt(Mathf.Clamp(NGUITools.screenSize.y, minimumHeight, maximumHeight));
 			return height == -1 ? 1f : GetPixelSizeAdjustment(height);
 		}
 	}
@@ -263,12 +239,7 @@ public class UIRoot : MonoBehaviour
 
 	Transform mTrans;
 
-protected virtual void Awake ()
-	{
-		mTrans = transform;
-		System.Action<UIRoot> callback = OnAwake;
-		if (callback != null) callback(this);
-	}
+	protected virtual void Awake () { mTrans = transform; }
 	protected virtual void OnEnable () { list.Add(this); }
 	protected virtual void OnDisable () { list.Remove(this); }
 

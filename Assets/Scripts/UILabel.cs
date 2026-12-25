@@ -15,6 +15,29 @@ public class UILabel : UIWidget
 	// Free Fire 1.62.2 localization bridge used by GlobalUIEditorHelper.
 	static public Type LocComponentType;
 
+	// Original Free Fire 1.62.2 localization and inline-sprite state.
+	public bool mNeedDoLoc;
+	private bool m_UseSpriteInText;
+	private bool m_SpriteResize;
+	private bool m_HasSpriteInText;
+	private UIAtlas m_Atlas;
+	private List<BMSymbol> m_Symbols;
+
+	[System.NonSerialized] private int mOriginalWidth;
+	[System.NonSerialized] private float mOriginalPosX;
+	[System.NonSerialized] private UIPanel mScrollPanel;
+	[System.NonSerialized] private bool mIsArabic;
+	[System.NonSerialized] private bool mIsSpecialEllipse;
+	[System.NonSerialized] private bool mFixArabicNoRegion;
+	[System.NonSerialized] private bool mNeedShape;
+	[System.NonSerialized] private UITexture m_SpritesTexture;
+
+	private Action<int> m_CallBack;
+	public Action onFinishScrollCB;
+	private float mTextLength;
+	private bool m_CalProcessText;
+
+
 	[DoNotObfuscateNGUI] public enum Effect
 	{
 		None,

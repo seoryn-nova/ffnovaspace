@@ -121,6 +121,64 @@ jobs:
           lines.append("METADATA_SECTIONS:")
           for name,(off,size) in sections_meta.items():
               lines.append(f"  {name}: offset=0x{off:X} size=0x{size:X}")
+          # Correlate BSS runtime metadata slots with the v24.1 metadata-usage
+          # destination table and the registration's raw usage-slot pointer array.
+          metareg_va = 0x3F76380
+          metareg_raw, _ = lookup(metareg_va)
+          lines.append(f"METADATA_REGISTRATION_VA=0x{metareg_va:X} RAW={None if metareg_raw is None else hex(metareg_raw)}")
+          bss_targets = [0x40E7144,0x40EF704,0x40F438C,0x40E4098,0x40EF710,0x40EE9C0,
+                         0x40F475C,0x410D894,0x40FB030,0x4113914,0x4115C98,0x410D580,
+                         0x410C3D8,0x40E41D8,0x40E6D00,0x41171AC,0x40F06F8,0x40EE3C4]
+          if metareg_raw is not None:
+              reg = struct.unpack_from("<16I", b, metareg_raw)
+              reg_names = ["genericClassesCount","genericClasses","genericInstsCount","genericInsts",
+                           "genericMethodTableCount","genericMethodTable","numTypes","typeAddressList",
+                           "methodSpecsCount","methodSpecs","fieldOffsetsCount","fieldOffsetList",
+                           "typeDefinitionsSizesCount","typeDefinitionsSizes","metadataUsagesCount","metadataUsages"]
+              regmap = dict(zip(reg_names, reg))
+              for name in reg_names:
+                  lines.append(f"  META_REG {name}=0x{regmap[name]:X}")
+              usage_count = regmap["metadataUsagesCount"]
+              usage_va = regmap["metadataUsages"]
+              usage_raw, _ = lookup(usage_va)
+              lines.append(f"USAGE_SLOT_ARRAY va=0x{usage_va:X} raw={None if usage_raw is None else hex(usage_raw)} count={usage_count}")
+              target_set = set(bss_targets)
+              reverse = {}
+              if usage_raw is not None and usage_count <= 1000000 and usage_raw + usage_count * 4 <= len(b):
+                  for idx, value in enumerate(struct.unpack_from("<"+"I"*usage_count, b, usage_raw)):
+                      if value in target_set:
+                          reverse.setdefault(value, []).append(idx)
+              lines.append("BSS_USAGE_MATCHES:")
+              usage_lists_off, usage_lists_size = sections_meta.get("metadataUsageLists",(0,0))
+              usage_pairs_off, usage_pairs_size = sections_meta.get("metadataUsagePairs",(0,0))
+              if usage_lists_size % 8 == 0 and usage_pairs_size % 8 == 0:
+                  list_count = usage_lists_size // 8
+                  pair_count = usage_pairs_size // 8
+                  lists = struct.unpack_from("<"+"II"*list_count, m, usage_lists_off)
+                  pair_destinations = {}
+                  for off in range(0, len(lists), 2):
+                      start, count = lists[off], lists[off+1]
+                      if start + count > pair_count:
+                          continue
+                      for idx in range(start, start + count):
+                          po = usage_pairs_off + idx * 8
+                          destination, encoded_source = struct.unpack_from("<II",m,po)
+                          pair_destinations[destination] = encoded_source
+                  for target in bss_targets:
+                      indexes = reverse.get(target, [])
+                      if not indexes:
+                          lines.append(f"  target=0x{target:X} NO_USAGE_ARRAY_MATCH")
+                          continue
+                      for dst in indexes[:8]:
+                          encoded = pair_destinations.get(dst)
+                          if encoded is None:
+                              lines.append(f"  target=0x{target:X} destination={dst} NO_METADATA_PAIR")
+                          else:
+                              usage_type = encoded >> 29
+                              source_index = encoded & 0x1FFFFFFF
+                              lines.append(f"  target=0x{target:X} destination={dst} usage_type={usage_type} source_index={source_index} encoded=0x{encoded:X}")
+              else:
+                  lines.append(f"  METADATA_USAGE_SECTION_INVALID lists_size=0x{usage_lists_size:X} pairs_size=0x{usage_pairs_size:X}")
           lines.append("CANDIDATE_INDEX_TESTS:")
           for value in [0x8CEC,0x8CED,0x8CEE,0x8CEF,0x8CF0,0xDE84,0xDE85,0xDE86,0xDE87]:
               absolute=[name for name,(off,size) in sections_meta.items() if off <= value < off+size]

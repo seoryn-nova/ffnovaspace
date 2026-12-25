@@ -18,6 +18,22 @@ public class UILabel : UIWidget
 	// 1.62.2 localization bridge calls this exact hook; its recovered body is empty.
 	public void LocComponentCheck(bool check) { }
 
+	// Recovered from Free Fire 1.62.2 UILabel::SetLabelStyleByLocLanguage.
+	public void SetLabelStyleByLocLanguage(float fontSizeOffSet, float spacingX, float spacingY)
+	{
+		if (!mUseFloatSpacing)
+		{
+			mChanged = true;
+			mUseFloatSpacing = true;
+			mShouldBeProcessed = true;
+		}
+
+		int newFontSize = checked((int)((float)mFontSize * fontSizeOffSet));
+		fontSize = newFontSize;
+		floatSpacingX = spacingX;
+		floatSpacingY = spacingY;
+	}
+
 
 	// Original Free Fire 1.62.2 localization and inline-sprite state.
 	public bool mNeedDoLoc;

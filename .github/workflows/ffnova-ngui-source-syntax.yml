@@ -30,3 +30,58 @@ jobs:
       - name: Parse every Assets/Scripts source as C# 7.3
         run: dotnet run --project Tools/RecoveryAudit/SourceSyntax/SourceSyntax.csproj --configuration Release -- Assets/Scripts
 
+      - name: Validate Unity script GUID integrity and Launcher references
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from collections import defaultdict
+          from pathlib import Path
+
+          assets = Path("Assets")
+          guid_map = defaultdict(list)
+          for meta in assets.rglob("*.meta"):
+              text = meta.read_text(encoding="utf-8", errors="replace")
+              match = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", text)
+              if match:
+                  guid_map[match.group(1)].append(str(meta))
+
+          duplicates = {guid: paths for guid, paths in guid_map.items() if len(paths) > 1}
+          print(f"Unity metadata files with GUIDs: {sum(len(v) for v in guid_map.values())}")
+          print(f"Duplicate GUIDs: {len(duplicates)}")
+          for guid, paths in sorted(duplicates.items()):
+              print(guid + ": " + ", ".join(paths))
+
+          expected = {
+              "Assets/Scripts/COW/GameStartup.cs.meta": "116630f170bcf5945a525dd27b8e4221",
+              "Assets/Scripts/COW/SDKManager.cs.meta": "6e087d68d938f8e4395f98252a9dcfa1",
+              "Assets/Scripts/COW/AppsFlyerObject.cs.meta": "32c1b67683ecab446ab733be1cd31544",
+              "Assets/Scripts/COW/GlobalUIEditorHelper.cs.meta": "94b6b0e3b07aff647a61021d75dd21e4",
+              "Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs.meta": "eb9e37bb7f1c48d43ae0d6cfb9345b32",
+              "Assets/Scripts/UIRoot.cs.meta": "18655a7572bf97abcb6cb6553c941e5e",
+              "Assets/Scripts/UICamera.cs.meta": "ec8e5262f9083d24f997a01b09539747",
+          }
+
+          missing_or_changed = []
+          for path, expected_guid in expected.items():
+              p = Path(path)
+              text = p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
+              match = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", text)
+              if not match or match.group(1) != expected_guid:
+                  missing_or_changed.append((path, expected_guid, match.group(1) if match else "MISSING"))
+
+          scene = Path("Assets/Scenes/Launcher.unity")
+          scene_text = scene.read_text(encoding="utf-8", errors="replace") if scene.exists() else ""
+          unreferenced = [guid for guid in expected.values() if guid not in scene_text]
+
+          print(f"Expected original Launcher script GUIDs checked: {len(expected)}")
+          print(f"Expected GUIDs absent from Launcher.unity: {len(unreferenced)}")
+          if duplicates or missing_or_changed or unreferenced:
+              for row in missing_or_changed:
+                  print("GUID mismatch: " + " | ".join(row))
+              for guid in unreferenced:
+                  print("Missing Launcher reference: " + guid)
+              raise SystemExit(1)
+          print("PASS: no duplicate metadata GUIDs and all seven original Launcher script references are preserved.")
+          PY
+

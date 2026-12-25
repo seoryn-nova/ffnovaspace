@@ -88,11 +88,11 @@ jobs:
           echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
           file "$so" "$meta"
           ls -lh "$so" "$meta"
-      - name: Checkout current ARMv7 stack-argument fix
+      - name: Checkout scoped ARMv7 field diagnostics
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: eee2e11c825eaf0d345ba9ee03fcd757c9be4295
+          ref: cec6b80af298c98bff5836def8b88be2166becc5
           path: mc2il
 
       - name: Verify MC2IL revision
@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="eee2e11c825eaf0d345ba9ee03fcd757c9be4295"
+          expected="cec6b80af298c98bff5836def8b88be2166becc5"
           test "$actual" = "$expected"
           echo "Using ARMv7 stack-argument fix $actual"
 
@@ -126,6 +126,7 @@ jobs:
           dotnet run --no-build --configuration Release \
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
+            --verbose \
             --force-binary-path MC2IL_Input/libil2cpp.so \
             --force-metadata-path MC2IL_Input/global-metadata.dat \
             --force-unity-version 2018.4.11f1 \

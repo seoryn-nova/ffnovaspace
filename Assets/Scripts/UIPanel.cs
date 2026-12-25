@@ -20,6 +20,9 @@ public class UIPanel : UIRect
 
 	static public List<UIPanel> list = new List<UIPanel>();
 
+	// Free Fire 1.62.2 runtime toggle: prevent NGUI panels from adding physics bodies.
+	static public bool removeRigidbody;
+
 	[DoNotObfuscateNGUI] public enum RenderQueue
 	{
 		Automatic,
@@ -1048,9 +1051,9 @@ public class UIPanel : UIRect
 
 		// Apparently having a rigidbody helps
 #if UNITY_4_3 || UNITY_4_5 || UNITY_4_6 || UNITY_4_7
-		if (rigidbody == null && mParentPanel == null)
+		if (!removeRigidbody && rigidbody == null && mParentPanel == null)
 #else
-		if (GetComponent<Rigidbody>() == null && mParentPanel == null)
+		if (!removeRigidbody && GetComponent<Rigidbody>() == null && mParentPanel == null)
 #endif
 		{
 			UICamera uic = (anchorCamera != null) ? mCam.GetComponent<UICamera>() : null;

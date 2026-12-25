@@ -12,6 +12,9 @@ using Alignment = NGUIText.Alignment;
 [AddComponentMenu("NGUI/UI/Label")]
 public class UILabel : UIWidget
 {
+	// Free Fire 1.62.2 localization bridge used by GlobalUIEditorHelper.
+	static public Type LocComponentType;
+
 	[DoNotObfuscateNGUI] public enum Effect
 	{
 		None,

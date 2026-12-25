@@ -11,6 +11,7 @@ on:
       - 'Assets/Scripts/COW/GameStartup.cs'
       - 'Assets/Scripts/COW/AppsFlyerObject.cs'
       - 'Assets/Scripts/COW/AppsFlyerMgr.cs'
+      - 'Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs'
       - 'Assets/Scripts/COW/GlobalUIEditorHelper.cs'
   workflow_dispatch:
 
@@ -20,7 +21,7 @@ permissions:
 
 jobs:
   compile-restored-source:
-    name: Compile seven restored Launcher scripts against 1.62.2 metadata references
+    name: Compile eight restored Launcher scripts against 1.62.2 metadata references
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -73,6 +74,7 @@ jobs:
               "../Assets/Scripts/COW/SDKManager.cs",
               "../Assets/Scripts/COW/AppsFlyerObject.cs",
               "../Assets/Scripts/COW/AppsFlyerMgr.cs",
+              "../Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs",
               "../Assets/Scripts/COW/GlobalUIEditorHelper.cs",
               "AccessStubs.cs",
           ]

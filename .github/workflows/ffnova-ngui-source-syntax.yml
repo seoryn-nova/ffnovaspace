@@ -1,0 +1,32 @@
+name: FFNOVA Unity 2018 Source Syntax Check
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-ngui-source-syntax.yml'
+      - 'Assets/Scripts/**'
+      - 'Tools/RecoveryAudit/SourceSyntax/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Unity 2018-compatible source branch
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Parse every Assets/Scripts source as C# 7.3
+        run: dotnet run --project Tools/RecoveryAudit/SourceSyntax/SourceSyntax.csproj --configuration Release -- Assets/Scripts
+

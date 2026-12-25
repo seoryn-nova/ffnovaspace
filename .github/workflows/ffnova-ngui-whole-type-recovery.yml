@@ -1,0 +1,194 @@
+name: FFNOVA NGUI Whole-Type Recovery (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-ngui-whole-type-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-ngui-whole-type-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - key: loc_manager
+            type: GCommon.LocManager
+            assembly: Assembly-CSharp.dll
+          - key: loc_component
+            type: GCommon.LocComponent
+            assembly: Assembly-CSharp.dll
+          - key: ui_label
+            type: UILabel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: ui_panel
+            type: UIPanel
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: ui_root
+            type: UIRoot
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: ui_camera
+            type: UICamera
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: ui_effect_widget
+            type: UIEffectWidget
+            assembly: Assembly-CSharp-firstpass.dll
+          - key: ngui_text
+            type: NGUIText
+            assembly: Assembly-CSharp-firstpass.dll
+
+    steps:
+      - name: Checkout recovery auditors
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: ffnova-ngui-unity2018-compat
+          path: source
+          filter: blob:none
+          sparse-checkout: |
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout verified 1.62.2 native inputs
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: main
+          path: native
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+          sparse-checkout-cone-mode: false
+
+      - name: Verify original native input hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  native/MC2IL_Input/libil2cpp.so' | sha256sum -c -
+          echo '072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  native/MC2IL_Input/global-metadata.dat' | sha256sum -c -
+
+      - name: Checkout validated MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+
+      - name: Build MC2IL
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Compile MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover entire target type to CIL
+        shell: bash
+        env:
+          TYPE_NAME: ${{ matrix.type }}
+          KEY: ${{ matrix.key }}
+        run: |
+          set -uo pipefail
+          out="type-recovery/$KEY"
+          mkdir -p "$out"
+          set +e
+          timeout --signal=TERM --kill-after=30s 50m dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode --verbose \
+            --force-binary-path native/MC2IL_Input/libil2cpp.so \
+            --force-metadata-path native/MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as dll_il_recovery \
+            --recover-only "$TYPE_NAME" \
+            --output-to "$out" > "$out/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$out/exit-code.txt"
+          grep -E 'Generated CIL bodies:|ERROR|Exception|Failed|WARNING|CIL_STACK_AUDIT' "$out/run.log" | tail -n 120 || true
+          if [ "$code" -ne 0 ] || [ ! -s "$out/${{ matrix.assembly }}" ] || [ ! -s "$out/recovery-audit.json" ]; then
+            echo "Missing CIL assembly or recovery audit for $TYPE_NAME"
+            exit 1
+          fi
+
+      - name: Audit each method's CIL status
+        if: always()
+        shell: bash
+        env:
+          TYPE_NAME: ${{ matrix.type }}
+          KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          out="type-recovery/$KEY"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,os
+          root=Path('type-recovery')/os.environ['KEY']
+          p=root/'recovery-audit.json'
+          if not p.is_file():
+              raise SystemExit('No recovery-audit.json; CIL methods cannot be trusted.')
+          source=json.loads(p.read_text(encoding='utf-8'))
+          target=os.environ['TYPE_NAME']
+          rows=[m for m in source.get('Methods',[]) if m.get('Type')==target or m.get('Type','').startswith(target+'/') ]
+          blocked=[]; statuses={}
+          for m in rows:
+              status=m.get('Status','UNKNOWN')
+              statuses[status]=statuses.get(status,0)+1
+              warnings=m.get('AnalysisWarnings',[])
+              reasons=[]
+              if status!='Generated': reasons.append('CIL status: '+status)
+              if m.get('NotImplementedInstructionCount',0): reasons.append('Unimplemented ISIL count: '+str(m.get('NotImplementedInstructionCount')))
+              if any('CIL_STACK_AUDIT=FAIL' in w or ('Stack argument' in w and 'was not recovered' in w) or 'Missing argument' in w for w in warnings): reasons.extend(warnings)
+              if reasons: blocked.append({'method':m.get('Method'),'reasons':reasons,'warnings':warnings})
+          result={'type':target,'method_count':len(rows),'status_counts':statuses,'blocked_method_count':len(blocked),'blocked_methods':blocked,'result':'CIL_METHODS_CLEAR' if rows and not blocked else 'METHODS_BLOCKED'}
+          (root/'cil-type-audit.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
+          print(json.dumps(result,indent=2))
+          if not rows: raise SystemExit('No method rows found for type.')
+          PY
+
+      - name: Decompile full recovered type
+        if: always()
+        shell: bash
+        env:
+          TYPE_NAME: ${{ matrix.type }}
+          ASSEMBLY_NAME: ${{ matrix.assembly }}
+          KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          out="type-recovery/$KEY"
+          if [ ! -s "$out/$ASSEMBLY_NAME" ]; then echo 'No CIL assembly to decompile.'; exit 1; fi
+          mkdir -p "$out/decompiled"
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors --type "$TYPE_NAME" --languageversion CSharp7_3 --outputdir "$out/decompiled" "$out/$ASSEMBLY_NAME"
+
+      - name: Static audit complete recovered C# type
+        if: always()
+        shell: bash
+        env:
+          KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          out="type-recovery/$KEY"
+          if [ ! -d "$out/decompiled" ]; then echo 'No decompiled type source.'; exit 1; fi
+          python3 source/Tools/RecoveryAudit/audit_recovered_csharp.py "$out/decompiled" --output "$out/csharp-quality-report.json"
+
+      - name: Upload full type CIL, C# source and audits
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-ngui-whole-type-${{ matrix.key }}-1-62-2
+          path: type-recovery/${{ matrix.key }}/**
+          if-no-files-found: warn
+          retention-days: 14

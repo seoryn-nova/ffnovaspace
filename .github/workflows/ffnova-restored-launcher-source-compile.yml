@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   compile-restored-source:
-    name: Compile eight restored Launcher scripts against 1.62.2 metadata references
+    name: Compile nine restored Launcher scripts against 1.62.2 metadata references
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -75,6 +75,7 @@ jobs:
               "../Assets/Scripts/COW/PlatformType.cs",
               "../Assets/Scripts/COW/SDKType.cs",
               "../Assets/Scripts/COW/SDKManager.cs",
+              "../Assets/Scripts/COW/GameStartup.cs",
               "../Assets/Scripts/COW/AppsFlyerObject.cs",
               "../Assets/Scripts/COW/AppsFlyerMgr.cs",
               "../Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs",

@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   recover:
-    name: Recover \${{ matrix.key }}
+    name: Recover ${{ matrix.key }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -103,8 +103,8 @@ jobs:
         timeout-minutes: 20
         shell: bash
         env:
-          RECOVERY_KEY: \${{ matrix.key }}
-          RECOVERY_SELECTOR: \${{ matrix.selector }}
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_SELECTOR: ${{ matrix.selector }}
         run: |
           set -uo pipefail
           output="launcher-recovery/$RECOVERY_KEY"
@@ -136,7 +136,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          RECOVERY_KEY: \${{ matrix.key }}
+          RECOVERY_KEY: ${{ matrix.key }}
         run: |
           set -euo pipefail
           output="launcher-recovery/$RECOVERY_KEY"
@@ -154,8 +154,8 @@ jobs:
         timeout-minutes: 10
         shell: bash
         env:
-          RECOVERY_KEY: \${{ matrix.key }}
-          RECOVERY_TYPE: \${{ matrix.type }}
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_TYPE: ${{ matrix.type }}
         run: |
           set -euo pipefail
           output="launcher-recovery/$RECOVERY_KEY"
@@ -182,8 +182,8 @@ jobs:
         if: always()
         shell: bash
         env:
-          RECOVERY_KEY: \${{ matrix.key }}
-          RECOVERY_SELECTOR: \${{ matrix.selector }}
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_SELECTOR: ${{ matrix.selector }}
         run: |
           set -euo pipefail
           output="launcher-recovery/$RECOVERY_KEY"
@@ -199,8 +199,8 @@ jobs:
         if: always()
         shell: bash
         env:
-          RECOVERY_KEY: \${{ matrix.key }}
-          RECOVERY_SELECTOR: \${{ matrix.selector }}
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_SELECTOR: ${{ matrix.selector }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -254,8 +254,8 @@ jobs:
         if: always()
         shell: bash
         env:
-          RECOVERY_KEY: \${{ matrix.key }}
-          RECOVERY_SELECTOR: \${{ matrix.selector }}
+          RECOVERY_KEY: ${{ matrix.key }}
+          RECOVERY_SELECTOR: ${{ matrix.selector }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -282,8 +282,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ffnova-launcher-\${{ matrix.key }}-1-62-2
-          path: launcher-recovery/\${{ matrix.key }}/**
+          name: ffnova-launcher-${{ matrix.key }}-1-62-2
+          path: launcher-recovery/${{ matrix.key }}/**
           if-no-files-found: warn
           retention-days: 14
 
@@ -291,7 +291,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          RECOVERY_KEY: \${{ matrix.key }}
+          RECOVERY_KEY: ${{ matrix.key }}
         run: |
           set -euo pipefail
           report="launcher-recovery/$RECOVERY_KEY/quality-report.json"

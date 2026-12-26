@@ -151,3 +151,17 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - Added `.github/workflows/ffnova-cowgameentry-restart-patched-recovery.yml` to recover only `COW.COWGameEntry::Restart` with the CI-passing MC2IL PR #34 head `2ed29d59d562ebe511524f13f304eadf81b867a2`.
 - The workflow verifies both original 1.62.2 input hashes and the exact MC2IL checkout SHA, rebuilds MC2IL, runs `--recover-only COW.COWGameEntry::Restart`, then requires zero NotImplemented instructions, a passing CIL stack audit, and no unrecovered call arguments before decompiling the type.
 - Workflow [51956137621](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51956137621) completed the MC2IL build and one-method recovery successfully: 296 native bytes, 115 ISIL, 222 CIL, zero NotImplemented, zero stack-audit failures and no analysis warnings. The final C# quality audit is **BLOCKED** by 24 raw pointer dereferences and 8 native-static fallbacks; this is an intentional safety gate, not a lifter/build failure. The artifact contains the decompiled body and diagnostics. PR #34 remains open/unmerged. Detailed audit: [COWGameEntry.Restart.patched-mc2il-audit.md](Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.patched-mc2il-audit.md).
+
+## COWGameEntry Restart semantic audit (2026-12-26)
+
+- Corrected semantic probe [51958532901](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51958532901) passed using the validated IL2CPP 24.1 metadata reader revision `5a35682c647e82ddb1104e3c0f36912b987c0899`. MC2IL PR #34's tested head remains separately pinned for method lifting.
+- Metadata confirms the exact pointers, signatures and static flags for `COWGameEntry.Awake`, `Start`, `Restart`, `RefreshConfigData`, `EnterFrontEndGame`, and `SingletonModuleAppContext.InitModules`. The first five are instance methods; `InitModules` is static.
+- Metadata confirms both Restart static fields and exact offsets: source `GameVarDef.TcpBackgroundDeactiveTime_Android` is `System.Single` at +1608; destination `TCPParameters.BACKGROUND_DEACTIVE_TIME` is `System.Double` at +8.
+- ELF inspection confirms the relevant TypeInfo indirection cells point to BSS/runtime class objects which are not present in the static ELF image. No type names are inferred from those missing bytes.
+- The helper called at `0x00775150` has been saved and disassembled in ARM and forced-Thumb modes, but neither decode yet proves its semantics. Its function/unwind boundary remains to be determined.
+- The caller sets `r0=0` before static `InitModules()`, then calls instance `RefreshConfigData()` without reloading saved `this`. This needs the callee epilogue and method body analysis before any C# rewrite.
+- Dependency recovery workflow [51958998190](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51958998190) was added to recover `InitModules`, `RefreshConfigData`, and `EnterFrontEndGame` separately. Its build/recovery was still running at the time of this update.
+- Repository integrity check [51958998188](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51958998188) passed.
+- Evidence artifact [ffnova-cowgameentry-restart-semantic-probe](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51958532901/artifacts/17916262150) contains the field/method metadata, native reference map, raw helper bytes, and ARM disassemblies.
+- No Unity Assets were changed. PR #34 remains open/unmerged. Unity compile, Play Mode, APK, Garena login, and live Clash Squad remain unverified.
+

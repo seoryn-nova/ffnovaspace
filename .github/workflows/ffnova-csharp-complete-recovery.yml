@@ -1,0 +1,250 @@
+name: FFNOVA Complete Assembly-CSharp Recovery (Sharded)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-csharp-complete-recovery.yml'
+      - 'Tools/RecoveryAudit/build_recovery_shards.py'
+      - 'Tools/RecoveryAudit/summarize_recovery_shard.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-csharp-complete-recovery-1-62-2
+  cancel-in-progress: false
+
+jobs:
+  discover-types:
+    name: Discover exact 1.62.2 IL2CPP type names
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact APK and sharding tool
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/build_recovery_shards.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout tested MC2IL recovery build
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 8e36b6b574ceb9e84b987cf8a0050f6300bd6683
+          path: mc2il
+
+      - name: Verify exact source revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "FFNOVA commit: $(git rev-parse HEAD)"
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="8e36b6b574ceb9e84b987cf8a0050f6300bd6683"
+          echo "MC2IL commit: $actual"
+          test "$actual" = "$expected"
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Export exact Assembly-CSharp type selectors
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --list-types \
+            --csharp-assemblies Assembly-CSharp \
+            > assembly-csharp-types.txt
+
+          grep -q '^TYPE_SELECTOR: ' assembly-csharp-types.txt
+          mkdir -p selector-shards
+          python3 Tools/RecoveryAudit/build_recovery_shards.py \
+            --types-file assembly-csharp-types.txt \
+            --output selector-shards \
+            --shards 8
+
+      - name: Upload selector manifest and exact selectors
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-1-62-2-assembly-csharp-selectors
+          path: |
+            assembly-csharp-types.txt
+            selector-shards/**
+          if-no-files-found: error
+          retention-days: 30
+
+  recover:
+    name: Recover type shard ${{ matrix.shard }}
+    needs: discover-types
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+
+    steps:
+      - name: Checkout exact APK and quality tools
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/summarize_recovery_shard.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download exact type selectors
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-1-62-2-assembly-csharp-selectors
+          path: selector-input
+
+      - name: Checkout tested MC2IL recovery build
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 8e36b6b574ceb9e84b987cf8a0050f6300bd6683
+          path: mc2il
+
+      - name: Verify exact MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="8e36b6b574ceb9e84b987cf8a0050f6300bd6683"
+          test "$actual" = "$expected"
+          echo "MC2IL recovery commit: $actual"
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover every selected type in this shard
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -uo pipefail
+          selector="selector-input/selector-shards/selectors-$(printf '%02d' "$SHARD").txt"
+          test -s "$selector"
+          mkdir -p recovery-out
+          echo "Shard: $SHARD"
+          echo "Selector count: $(grep -v '^[[:space:]]*#' "$selector" | grep -c .)"
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --output-as dll_il_recovery \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only-file "$selector" \
+            --output-to recovery-out \
+            > recovery-out/recovery.log 2>&1
+          code=$?
+          set -e
+          printf '%s\n' "$code" > recovery-out/process-exit-code.txt
+          tail -n 100 recovery-out/recovery.log || true
+          echo "MC2IL_RECOVERY_EXIT_CODE=$code"
+
+      - name: Run conservative C# source screen
+        if: always()
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -uo pipefail
+          source_dir="recovery-out/CSharp/Assembly-CSharp"
+          if [ -d "$source_dir" ]; then
+            python3 Tools/RecoveryAudit/audit_recovered_csharp.py \
+              "$source_dir" --output recovery-out/csharp-quality-report.json \
+              > recovery-out/csharp-quality-screen.log 2>&1
+            code=$?
+          else
+            code=3
+            echo '{"quality":"NO_SOURCE","blocking_reasons":["CSharp output directory missing."]}' \
+              > recovery-out/csharp-quality-report.json
+          fi
+          printf '%s\n' "$code" > recovery-out/csharp-quality-exit-code.txt
+          cat recovery-out/csharp-quality-report.json
+
+      - name: Summarize selected method coverage
+        if: always()
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          selector="selector-input/selector-shards/selectors-$(printf '%02d' "$SHARD").txt"
+          audit="recovery-out/recovery-audit.json"
+          source_dir="recovery-out/CSharp/Assembly-CSharp"
+          if [ -s "$audit" ]; then
+            python3 Tools/RecoveryAudit/summarize_recovery_shard.py \
+              --audit "$audit" \
+              --selectors "$selector" \
+              --source-dir "$source_dir" \
+              --output recovery-out/shard-summary.json
+          else
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          Path("recovery-out/shard-summary.json").write_text(
+              json.dumps({"integration_ready": False, "fatal": "recovery-audit.json missing"}, indent=2),
+              encoding="utf-8"
+          )
+          PY
+          fi
+
+      - name: Upload source, DLL, method audit and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-1-62-2-assembly-csharp-shard-${{ matrix.shard }}
+          path: |
+            recovery-out/**
+            selector-input/selector-shards/selectors-${{ matrix.shard }}.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce recovery integrity gate
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat recovery-out/process-exit-code.txt 2>/dev/null || echo 999)" = "0"
+          test -s recovery-out/recovery-audit.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          quality = json.loads(Path("recovery-out/csharp-quality-report.json").read_text(encoding="utf-8"))
+          summary_path = Path("recovery-out/shard-summary.json")
+          summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+
+          if quality.get("quality") in {"NO_SOURCE", "BLOCKED"}:
+              raise SystemExit("Static C# source screen is blocked; shard is not eligible for integration.")
+          if summary.get("selected_methods_with_codegen_or_stack_failures", 0):
+              raise SystemExit("One or more selected methods have code-generation/stack-audit failures.")
+          print("Recovery artifact passed the narrow extraction/source screen.")
+          print("This is not Unity compilation or original-game behavioral equivalence.")
+          PY

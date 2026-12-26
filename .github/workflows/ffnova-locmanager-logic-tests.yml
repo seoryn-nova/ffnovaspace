@@ -1,0 +1,314 @@
+name: FFNOVA LocManager Logic Regression Tests (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-locmanager-logic-tests.yml'
+      - 'Assets/Scripts/COW/LocLang.cs'
+      - 'Assets/Scripts/COW/LocGlobalComponent.cs'
+      - 'Assets/Scripts/COW/LocComponent.cs'
+      - 'Assets/Scripts/COW/LocManager.cs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  logic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout restored localization sources
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/COW/LocLang.cs
+            Assets/Scripts/COW/LocGlobalComponent.cs
+            Assets/Scripts/COW/LocComponent.cs
+            Assets/Scripts/COW/LocManager.cs
+          sparse-checkout-cone-mode: false
+
+      - name: Download recovered Free Fire 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Install Mono runtime
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y mono-runtime
+          mono --version
+
+      - name: Create LocManager state regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p SourceCompile
+          cat > SourceCompile/Program.cs <<'CS'
+          using System;
+          using System.Collections.Generic;
+          using System.Reflection;
+          using System.Runtime.Serialization;
+          using GCommon;
+
+          internal static class Program
+          {
+              private const uint LobbyOnlyFlag = 1u << 24;
+              private const uint ClearedFlag = 0x80000000u;
+
+              private static void Main()
+              {
+                  TestUnloadMarksLobbyOnlyAndClearsText();
+                  TestClearedLobbyEntryCanBeRestoredWithoutOverwrite();
+                  TestActiveOverwritePreservesOriginalUseCase();
+                  TestDuplicateTextFirstIndexIsMaintained();
+                  Console.WriteLine("PASS: 4 LocManager state regression tests.");
+              }
+
+              private static LocManager CreateManager(
+                  Dictionary<string, uint> names,
+                  Dictionary<int, uint> hashes,
+                  List<string> translations)
+              {
+                  // Bypass TSingleton / Unity lifecycle: tested methods use only
+                  // these managed fields and do not require an active GameObject.
+                  LocManager manager = (LocManager)FormatterServices.GetUninitializedObject(typeof(LocManager));
+                  Set(manager, "m_LocTextName", names);
+                  Set(manager, "m_LocTextHash", hashes);
+                  Set(manager, "m_LocTextTranslations", translations);
+
+                  Dictionary<string, int> first = new Dictionary<string, int>();
+                  for (int i = 0; i < translations.Count; i++)
+                  {
+                      if (!first.ContainsKey(translations[i]))
+                          first.Add(translations[i], i);
+                  }
+                  Set(manager, "m_LocTextFirstIndex", first);
+                  return manager;
+              }
+
+              private static void Set(object target, string field, object value)
+              {
+                  FieldInfo info = typeof(LocManager).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (info == null)
+                      throw new InvalidOperationException("Missing field: " + field);
+                  info.SetValue(target, value);
+              }
+
+              private static T GetField<T>(object target, string field)
+              {
+                  FieldInfo info = typeof(LocManager).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (info == null)
+                      throw new InvalidOperationException("Missing field: " + field);
+                  return (T)info.GetValue(target);
+              }
+
+              private static void InvokeAddTranslationCore(
+                  LocManager manager,
+                  Dictionary<string, uint> dictionary,
+                  string key,
+                  string translation,
+                  LocManager.LocUseCase useCase,
+                  bool overwrite)
+              {
+                  MethodInfo method = typeof(LocManager).GetMethod(
+                      "AddTranslationCore",
+                      BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (method == null)
+                      throw new InvalidOperationException("Missing AddTranslationCore.");
+                  method.MakeGenericMethod(typeof(string)).Invoke(
+                      manager,
+                      new object[] { dictionary, key, translation, useCase, overwrite });
+              }
+
+              private static void InvokeReplaceAtIndex(LocManager manager, int index, string value)
+              {
+                  MethodInfo method = typeof(LocManager).GetMethod(
+                      "ReplaceTranslationAtIndex",
+                      BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (method == null)
+                      throw new InvalidOperationException("Missing ReplaceTranslationAtIndex.");
+                  method.Invoke(manager, new object[] { index, value });
+              }
+
+              private static void Assert(bool condition, string message)
+              {
+                  if (!condition)
+                      throw new InvalidOperationException(message);
+              }
+
+              private static void TestUnloadMarksLobbyOnlyAndClearsText()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>
+                  {
+                      { "lobby.name", LobbyOnlyFlag | 0u },
+                      { "common.name", 1u }
+                  };
+                  Dictionary<int, uint> hashes = new Dictionary<int, uint>
+                  {
+                      { 1001, LobbyOnlyFlag | 2u },
+                      { 1002, 3u }
+                  };
+                  List<string> texts = new List<string>
+                  {
+                      "lobby text", "common text", "lobby hash text", "common hash text"
+                  };
+
+                  LocManager manager = CreateManager(names, hashes, texts);
+                  manager.UnloadUselessData();
+
+                  Assert(texts[0] == string.Empty, "Lobby-only name text was not cleared.");
+                  Assert(texts[2] == string.Empty, "Lobby-only hash text was not cleared.");
+                  Assert(texts[1] == "common text", "Both-use-case name text changed.");
+                  Assert(texts[3] == "common hash text", "Both-use-case hash text changed.");
+                  Assert((names["lobby.name"] & ClearedFlag) != 0, "Lobby name not marked Cleared.");
+                  Assert((hashes[1001] & ClearedFlag) != 0, "Lobby hash not marked Cleared.");
+                  Assert((names["lobby.name"] & LobbyOnlyFlag) != 0, "Lobby use-case bits were lost.");
+                  Console.WriteLine("PASS: LobbyOnly unload clears strings and marks both dictionaries.");
+              }
+
+              private static void TestClearedLobbyEntryCanBeRestoredWithoutOverwrite()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>
+                  {
+                      { "lobby.name", LobbyOnlyFlag | ClearedFlag | 0u }
+                  };
+                  LocManager manager = CreateManager(
+                      names,
+                      new Dictionary<int, uint>(),
+                      new List<string> { string.Empty });
+
+                  InvokeAddTranslationCore(
+                      manager, names, "lobby.name", "restored lobby text",
+                      LocManager.LocUseCase.IngameOnly, false);
+
+                  List<string> texts = GetField<List<string>>(manager, "m_LocTextTranslations");
+                  Assert(texts[0] == "restored lobby text", "Cleared entry not restored.");
+                  Assert((names["lobby.name"] & ClearedFlag) == 0, "Cleared bit not removed.");
+                  Assert((names["lobby.name"] & 0x00FFFFFFu) == LobbyOnlyFlag,
+                      "Original use-case bits changed on restore.");
+                  Console.WriteLine("PASS: Cleared entry restores with overwrite=false and original use-case.");
+              }
+
+              private static void TestActiveOverwritePreservesOriginalUseCase()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>
+                  {
+                      { "common.name", 0u }
+                  };
+                  List<string> texts = new List<string> { "old text" };
+                  LocManager manager = CreateManager(
+                      names, new Dictionary<int, uint>(), texts);
+
+                  InvokeAddTranslationCore(
+                      manager, names, "common.name", "new text",
+                      LocManager.LocUseCase.LobbyOnly, true);
+
+                  Assert(texts[0] == "new text", "Active entry text was not updated.");
+                  Assert(names["common.name"] == 0u, "Active overwrite changed original flag bits.");
+                  Console.WriteLine("PASS: Active overwrite changes text but preserves stored use-case bits.");
+              }
+
+              private static void TestDuplicateTextFirstIndexIsMaintained()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>();
+                  List<string> texts = new List<string> { "duplicate", "duplicate", "other" };
+                  LocManager manager = CreateManager(
+                      names, new Dictionary<int, uint>(), texts);
+
+                  InvokeReplaceAtIndex(manager, 0, "replaced");
+                  Dictionary<string, int> first = GetField<Dictionary<string, int>>(
+                      manager, "m_LocTextFirstIndex");
+
+                  Assert(first["duplicate"] == 1, "First surviving duplicate index incorrect.");
+                  Assert(first["replaced"] == 0, "Replacement text index incorrect.");
+
+                  InvokeAddTranslationCore(
+                      manager, names, "new.key", "duplicate",
+                      LocManager.LocUseCase.Both, true);
+
+                  Assert(names["new.key"] == 1u, "New key did not reuse the first duplicate slot.");
+                  Assert(texts.Count == 3, "Duplicate text allocated a redundant list slot.");
+                  Console.WriteLine("PASS: Duplicate first-index map preserves List.IndexOf semantics.");
+              }
+          }
+          CS
+
+      - name: Prepare .NET Framework 4.7.1 executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.sax.saxutils as xml
+
+          refs = Path("refs")
+          excluded = {"mscorlib.dll", "system.dll", "system.core.dll", "system.xml.dll", "mono.security.dll"}
+          dlls = sorted(p for p in refs.glob("*.dll") if p.name.lower() not in excluded)
+          for name in ["Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll"]:
+              if not (refs / name).is_file():
+                  raise SystemExit("Missing recovered reference: " + name)
+
+          sources = [
+              "../Assets/Scripts/COW/LocLang.cs",
+              "../Assets/Scripts/COW/LocGlobalComponent.cs",
+              "../Assets/Scripts/COW/LocComponent.cs",
+              "../Assets/Scripts/COW/LocManager.cs",
+              "Program.cs"
+          ]
+          references = [
+              '<Reference Include="' + xml.escape(p.stem) + '"><HintPath>../refs/' +
+              xml.escape(p.name) + '</HintPath><Private>false</Private></Reference>'
+              for p in dlls
+          ]
+          compile_items = ['<Compile Include="' + xml.escape(p) + '" />' for p in sources]
+          project = (
+              '<Project Sdk="Microsoft.NET.Sdk">\n'
+              '  <PropertyGroup>\n'
+              '    <OutputType>Exe</OutputType>\n'
+              '    <TargetFramework>net471</TargetFramework>\n'
+              '    <LangVersion>7.3</LangVersion>\n'
+              '    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n'
+              '    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>\n'
+              '    <NoWarn>0436;0618</NoWarn>\n'
+              '    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>\n'
+              '  </PropertyGroup>\n'
+              '  <ItemGroup>\n'
+              '    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />\n'
+              '  </ItemGroup>\n'
+              '  <ItemGroup>\n' + '\n'.join(references) + '\n'
+              '  </ItemGroup>\n'
+              '  <ItemGroup>\n' + '\n'.join(compile_items) + '\n'
+              '  </ItemGroup>\n'
+              '</Project>\n'
+          )
+          Path("SourceCompile/LocManagerLogicTests.csproj").write_text(project, encoding="utf-8")
+          print("Prepared " + str(len(sources)) + " source files and " + str(len(dlls)) + " recovered references.")
+          PY
+          dotnet build SourceCompile/LocManagerLogicTests.csproj --configuration Release --nologo
+
+      - name: Run LocManager state regression tests under Mono
+        env:
+          MONO_PATH: refs
+        run: mono SourceCompile/bin/Release/net471/LocManagerLogicTests.exe
+
+      - name: Report scope
+        if: always()
+        run: |
+          {
+            echo "### Verified"
+            echo "- LobbyOnly unload clears translation slots and sets Cleared flags."
+            echo "- Cleared entries restore with overwrite=false and preserve use-case bits."
+            echo "- Live overwrite preserves stored use-case flags."
+            echo "- Duplicate-text first indices remain correct after slot replacement."
+            echo "- Tests execute restored C# methods, not Unity Play Mode."
+          } >> "$GITHUB_STEP_SUMMARY"

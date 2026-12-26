@@ -15,7 +15,7 @@ CELLS = [
     (0x0405606C, "TypeInfo indirection before the +1608 read guard"),
     (0x04055D6C, "destination TypeInfo indirection before the +8 static write"),
 ]
-HELPER = 0x00775150
+HELPER = 0x00775150\nHELPER_LENGTH = 0x414  # .ARM.exidx next function start is 0x00775564
 
 class Elf32Arm:
     def __init__(self, path: Path):
@@ -55,7 +55,7 @@ def main():
     report = {"binary_size": len(elf.data),
               "sha256": hashlib.sha256(elf.data).hexdigest(),
               "segments": elf.segments, "cells": [],
-              "helper": {"address": f"0x{HELPER:08X}", "requested_bytes": 128}}
+              "helper": {"address": f"0x{HELPER:08X}", "requested_bytes": HELPER_LENGTH}}
     for va, label in CELLS:
         value, state, seg = elf.u32(va)
         row = {"address": f"0x{va:08X}", "label": label, "state": state,
@@ -74,7 +74,7 @@ def main():
                     "segment": sf_seg["index"] if sf_seg else None,
                     "pointer": f"0x{sf:08X}" if sf is not None else None}
         report["cells"].append(row)
-    helper, state, seg = elf.read(HELPER, 128)
+    helper, state, seg = elf.read(HELPER, HELPER_LENGTH)
     report["helper"].update({"state": state,
                              "segment": seg["index"] if seg else None,
                              "raw_hex": helper.hex() if helper else None})

@@ -325,8 +325,8 @@ namespace GCommon
                     LocUseCase useCase = LocUseCase.Both;
                     if (columns.Length >= 3)
                     {
-                        int rawUseCase;
-                        if (int.TryParse(columns[2], out rawUseCase) &&
+                        byte rawUseCase;
+                        if (byte.TryParse(columns[2], out rawUseCase) &&
                             Enum.IsDefined(typeof(LocUseCase), rawUseCase))
                             useCase = (LocUseCase)rawUseCase;
                     }

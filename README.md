@@ -57,6 +57,14 @@ The custom FFNOVA TCP handshake is an FFNOVA guest-session protocol, not Garena'
 
 
 
+## Latest whole-type recovery audit (verified 2026-12-26)
+
+- Repository Integrity run [51879435462](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51879435462) passed. It validates the Launcher scene's 13 script component references / 11 unique non-null GUIDs against unique tracked source and metadata files.
+- Whole-type recovery run 51879026148: AppsFlyerObject passed its 10-method CIL and generated-C# checks. SDKManager (24 methods) and MonoSingleton<T> (8 methods) had clear CIL audits but generated C# was rejected by static checks for unresolved stack categories / unsafe native reads. FrontEndClickEffect (9 methods) retains one blocked CIL method due to unrecovered input/projection operands.
+- The managed MonoSingleton<T> reconstruction was corrected in commit 022cee26a2ef168d1aeceb790251d1cad1ccda7f: OnApplicationQuit now clears the static singleton reference unconditionally, matching the recovered method's control flow. A fresh 17-source compile after this correction is still pending.
+- SingletonModule<T>, ISingletonModule and SingletonModuleAppContext artifacts were still queued at the last check. No lifecycle implementation is claimed.
+- None of these checks is a Unity Editor compile or Play Mode test. Unity 2018.4.11f1 compilation, Launcher runtime, APK startup, native Garena login and online Clash Squad remain unverified.
+
 ## Local Unity Editor compile check
 
 After closing any Unity Editor instance that has the project open, run this on

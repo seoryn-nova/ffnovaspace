@@ -1,0 +1,114 @@
+name: FFNOVA Localization Data Contract Audit (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-localization-data-contract.yml'
+      - 'Assets/Resources/localization/loc_id.txt'
+      - 'Assets/Resources/localization/loc_en.txt'
+      - 'Assets/Resources/localization/LocLauncher.txt'
+      - 'Assets/Resources/localization/LocImage.txt'
+      - 'Assets/Resources/localization/LocGlobal.prefab'
+      - 'Assets/Scripts/COW/LocManager.cs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout original localization data and restored parser
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Resources/localization/loc_id.txt
+            Assets/Resources/localization/loc_en.txt
+            Assets/Resources/localization/LocLauncher.txt
+            Assets/Resources/localization/LocImage.txt
+            Assets/Resources/localization/LocGlobal.prefab
+            Assets/Scripts/COW/LocManager.cs
+          sparse-checkout-cone-mode: false
+
+      - name: Validate CSV pair and XML resource contracts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import xml.etree.ElementTree as ET
+          import re
+
+          root = Path("Assets/Resources/localization")
+          ids = (root / "loc_id.txt").read_text(encoding="utf-8-sig").splitlines()
+          values = (root / "loc_en.txt").read_text(encoding="utf-8-sig").splitlines()
+
+          if len(ids) != len(values):
+              raise SystemExit(f"CSV line count mismatch: ids={len(ids)} values={len(values)}")
+          records = []
+          use_cases = Counter()
+          for line_no, line in enumerate(ids, 1):
+              if not line:
+                  raise SystemExit(f"Empty key line at {line_no}")
+              columns = line.split(",")
+              if len(columns) not in (2, 3):
+                  raise SystemExit(f"Unexpected ID schema at {line_no}: {line!r}")
+              key, kind = columns[:2]
+              if not key or kind != "text":
+                  raise SystemExit(f"Unexpected ID/type at {line_no}: {line!r}")
+              use_case = columns[2] if len(columns) == 3 else "0"
+              if use_case not in ("0", "1", "2", "3"):
+                  raise SystemExit(f"Unknown LocUseCase value {use_case!r} at {line_no}")
+              use_cases[use_case] += 1
+              records.append((key, values[line_no - 1]))
+
+          if len(records) != 29140:
+              raise SystemExit(f"Unexpected 1.62.2 localization row count: {len(records)}")
+          if use_cases["1"] != 4576:
+              raise SystemExit(f"LobbyOnly count changed: {use_cases['1']}")
+
+          launcher = ET.parse(root / "LocLauncher.txt").getroot()
+          images = ET.parse(root / "LocImage.txt").getroot()
+          launcher_entries = launcher.findall("./l")
+          image_entries = images.findall("./l")
+          if not launcher_entries or not image_entries:
+              raise SystemExit("Launcher or image XML contains no <l> entries")
+
+          for entry in launcher_entries:
+              if not entry.get("id") or entry.get("type") not in ("text", "sprite", "atlas"):
+                  raise SystemExit(f"Invalid launcher localization XML entry: {ET.tostring(entry, encoding='unicode')}")
+          for entry in image_entries:
+              if not entry.get("id") or entry.get("type") not in ("sprite", "atlas"):
+                  raise SystemExit(f"Invalid image localization XML entry: {ET.tostring(entry, encoding='unicode')}")
+
+          # Validate that the restored implementation uses the same original
+          # serialized field names and both parser input formats.
+          source = Path("Assets/Scripts/COW/LocManager.cs").read_text(encoding="utf-8")
+          for token in [
+              "StringReader", "idLine.Split(',')", "EnableNewLocParse",
+              "SelectNodes(\"/localization/l\")", "m_CurrentLangAbbr",
+              "LocUseCase.LobbyOnly", "nameHashCollided"
+          ]:
+              if token not in source:
+                  raise SystemExit(f"LocManager parser implementation missing {token!r}")
+
+          print(f"CSV pair validated: {len(records)} aligned entries; use cases={dict(use_cases)}")
+          print(f"Launcher XML validated: {len(launcher_entries)} entries")
+          print(f"Image XML validated: {len(image_entries)} entries")
+          print("Restored LocManager source contains both required parser paths.")
+          PY
+
+      - name: Report scope
+        if: always()
+        run: |
+          {
+            echo "### Verified"
+            echo "- Original loc_id.txt / loc_en.txt row alignment and use-case encoding."
+            echo "- Original LocLauncher.txt / LocImage.txt XML entry structure."
+            echo "- Restored C# parser contains both CSV and XML paths."
+            echo "- This validates serialized data contracts, not Unity runtime execution."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -165,3 +165,24 @@ The independent source audit remains BLOCKED:
 - 0 null-pointer dereferences.
 
 The combined dependency artifact is run 51969794648, artifact 17920138684, SHA-256 62ee51bbd6a9d109bd7113d23e0e550a30846a422a323c149a0f00814a63199c. No Unity source file was created or replaced for UIBaseController. The base close behavior is now semantically mapped but is NOT safe to integrate from generated C#.
+
+
+## 11. Close() list dependencies and empty lifecycle hooks
+
+The additional UI lifecycle recovery workflow [51971163914](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51971163914) recovered five dependencies:
+
+| Method | VA | Native bytes | ISIL / CIL | C# audit |
+|---|---:|---:|---:|---|
+| UIBaseController.RemoveChild | 0x01E81B18 | 116 | 54 / 51 | BLOCKED |
+| UIBaseController.OnUIClose | 0x01E82294 | 4 | 1 / 1 | CLEAR_STATIC_SCREEN |
+| UIBaseController.OnUIDestory | 0x01E82298 | 4 | 1 / 1 | CLEAR_STATIC_SCREEN |
+| UIBaseController.OnUIDestroy | 0x01E8229C | 4 | 1 / 1 | CLEAR_STATIC_SCREEN |
+| UIBaseScene.RemoveRootController | 0x01E81AA4 | 116 | 54 / 51 | BLOCKED |
+
+All five native bodies generated with zero NotImplemented, no analysis warnings and a passing CIL stack audit. Metadata confirms m_ChildControllers is List<UIBaseController> at offset +20 and m_RootControllers is List<UIBaseController> at offset +8. The two removal bodies implement List.Remove(controller), but their C# audits remain blocked by one emitted null-pointer marker, four raw pointers and three static fallbacks apiece.
+
+The base implementations of OnUIClose, OnUIDestory (original spelling), and OnUIDestroy are empty method bodies. The three emitted C# method-scoped audits are CLEAR_STATIC_SCREEN. The UILauncherController metadata has no overrides with these names, so its Close() path invokes the empty base hooks.
+
+This clarifies the parent Close order: unregister root controller; remove from parent list; repeatedly clear each child's ParentController, remove the first child from the list, and recursively Close() it; invoke OnUIClose; unparent the GameObject transform; set IsClosed; invoke OnUIDestory and OnUIDestroy; then UnityEngine.Object.Destroy(gameObject).
+
+Detailed report: [UIBaseController.Close.dependencies.md](UIBaseController.Close.dependencies.md). The combined C# quality workflow remained BLOCKED with 11 reports after three base lifecycle hooks passed; this is expected and does not mean native CIL recovery failed. No Unity Assets were modified.

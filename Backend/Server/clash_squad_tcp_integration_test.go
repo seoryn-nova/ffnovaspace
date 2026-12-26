@@ -207,3 +207,102 @@ func TestClashSquadEightTCPClientsReceiveSameFourVersusFourMatch(t *testing.T) {
 		}
 	}
 }
+
+
+func TestClientHelloAndHeartbeatOverRawTCP(t *testing.T) {
+	gw := gateway.NewGateway()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen for raw TCP handshake test: %v", err)
+	}
+	defer listener.Close()
+
+	serverConnCh := make(chan net.Conn, 1)
+	serverErrCh := make(chan error, 1)
+	go func() {
+		conn, acceptErr := listener.Accept()
+		if acceptErr != nil {
+			serverErrCh <- acceptErr
+			return
+		}
+		serverConnCh <- conn
+	}()
+
+	clientConn, err := net.DialTimeout("tcp", listener.Addr().String(), 3*time.Second)
+	if err != nil {
+		t.Fatalf("dial raw TCP handshake test: %v", err)
+	}
+	defer clientConn.Close()
+
+	var serverConn net.Conn
+	select {
+	case serverConn = <-serverConnCh:
+	case acceptErr := <-serverErrCh:
+		t.Fatalf("accept raw TCP handshake test: %v", acceptErr)
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out accepting raw TCP handshake test")
+	}
+
+	serverSession := session.NewTCPSession(serverConn, gw)
+	go serverSession.Run()
+	t.Cleanup(func() {
+		serverSession.Close()
+		_ = serverConn.Close()
+	})
+
+	writeCSTestEnvelope(t, clientConn, protocol.MessageId_ClientHello, &protocol.ClientHello{
+		ClientVersion:   "1.62.2",
+		ProtocolVersion: "1",
+		DeviceId:        "ffnova-tcp-integration-test",
+		Platform:        "test",
+	})
+
+	helloEnvelope := readCSTestEnvelope(t, clientConn)
+	if got := protocol.MessageId(helloEnvelope.MessageId); got != protocol.MessageId_ServerHello {
+		t.Fatalf("expected ServerHello after ClientHello, got message ID %d", got)
+	}
+
+	var hello protocol.ServerHello
+	if err := proto.Unmarshal(helloEnvelope.Payload, &hello); err != nil {
+		t.Fatalf("unmarshal ServerHello: %v", err)
+	}
+	if hello.ProtocolVersion != protocol.ProtocolVersion {
+		t.Fatalf("protocol version = %d, want %d", hello.ProtocolVersion, protocol.ProtocolVersion)
+	}
+	if hello.SessionToken == "" {
+		t.Fatal("ServerHello returned an empty guest session token")
+	}
+	if hello.ServerId != "ffnova-1.62.2" {
+		t.Fatalf("server ID = %q, want %q", hello.ServerId, "ffnova-1.62.2")
+	}
+	if serverSession.Player().AccountID == 0 {
+		t.Fatal("ClientHello did not initialize a guest account")
+	}
+
+	const sequence = uint32(77)
+	const timestamp = uint64(1770000000123)
+	writeCSTestEnvelope(t, clientConn, protocol.MessageId_Heartbeat, &protocol.Heartbeat{
+		Timestamp: timestamp,
+		Sequence:  sequence,
+	})
+
+	ackEnvelope := readCSTestEnvelope(t, clientConn)
+	if got := protocol.MessageId(ackEnvelope.MessageId); got != protocol.MessageId_HeartbeatAck {
+		t.Fatalf("expected HeartbeatAck, got message ID %d", got)
+	}
+
+	var ack protocol.HeartbeatAck
+	if err := proto.Unmarshal(ackEnvelope.Payload, &ack); err != nil {
+		t.Fatalf("unmarshal HeartbeatAck: %v", err)
+	}
+	if ack.OriginalTimestamp != timestamp {
+		t.Fatalf("heartbeat timestamp echo = %d, want %d", ack.OriginalTimestamp, timestamp)
+	}
+	if ack.Sequence != sequence {
+		t.Fatalf("heartbeat sequence = %d, want %d", ack.Sequence, sequence)
+	}
+	if ack.ServerTime == 0 {
+		t.Fatal("HeartbeatAck did not include server time")
+	}
+}

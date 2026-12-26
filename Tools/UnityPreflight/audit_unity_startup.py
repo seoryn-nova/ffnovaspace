@@ -323,6 +323,7 @@ def audit_project(root: Path) -> dict[str, Any]:
             "missing_source_sample": missing_project_sources[:100],
         },
         "duplicate_asset_guids": duplicate_guids[:100],
+        "script_meta_without_source_count": len(meta_without_source),
         "script_meta_without_source": meta_without_source[:100],
         "blockers": blockers,
         "warnings": warnings,

@@ -310,7 +310,7 @@ jobs:
                   List<string> texts = GetField<List<string>>(manager, "m_LocTextTranslations");
                   Assert(texts[0] == "restored lobby text", "Cleared entry not restored.");
                   Assert((names["lobby.name"] & ClearedFlag) == 0, "Cleared bit not removed.");
-                  Assert((names["lobby.name"] & 0x00FFFFFFu) == LobbyOnlyFlag,
+                  Assert((names["lobby.name"] & 0x7F000000u) == LobbyOnlyFlag,
                       "Original use-case bits changed on restore.");
                   Console.WriteLine("PASS: Cleared entry restores with overwrite=false and original use-case.");
               }

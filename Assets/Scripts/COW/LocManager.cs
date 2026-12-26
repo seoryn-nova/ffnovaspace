@@ -323,15 +323,26 @@ namespace GCommon
 
                     string type = columns[1].Trim();
                     LocUseCase useCase = LocUseCase.Both;
-                    if (columns.Length >= 3)
+                    if (columns.Length >= 3 && !string.IsNullOrEmpty(columns[2]))
                     {
-                        byte rawUseCase;
-                        if (byte.TryParse(columns[2], out rawUseCase) &&
-                            Enum.IsDefined(typeof(LocUseCase), rawUseCase))
-                            useCase = (LocUseCase)rawUseCase;
+                        // The original client uses Enum.Parse, so both the
+                        // serialized numeric values ("1") and enum names
+                        // ("LobbyOnly") are valid in this column.
+                        try
+                        {
+                            useCase = (LocUseCase)Enum.Parse(typeof(LocUseCase), columns[2]);
+                        }
+                        catch (ArgumentException)
+                        {
+                            useCase = LocUseCase.Both;
+                        }
+                        catch (OverflowException)
+                        {
+                            useCase = LocUseCase.Both;
+                        }
                     }
 
-                    bool nameHashCollided = columns.Length >= 4 && columns[3].Trim() == "1";
+                    bool nameHashCollided = columns.Length >= 4 && columns[3] == "1";
                     if (useCase == LocUseCase.LobbyOnly)
                         HasLobbyOnlyStrings = true;
 

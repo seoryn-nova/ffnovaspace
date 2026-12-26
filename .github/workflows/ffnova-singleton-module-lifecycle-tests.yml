@@ -1,0 +1,29 @@
+name: FFNOVA Singleton Module Lifecycle Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-singleton-module-lifecycle-tests.yml'
+      - 'Assets/Scripts/GCommon/ISingletonModule.cs'
+      - 'Assets/Scripts/GCommon/SingletonModule.cs'
+      - 'Assets/Scripts/GCommon/SingletonModuleAppContext.cs'
+      - 'Tests/RuntimeRecovery/SingletonModuleLifecycle/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout FFNOVA lifecycle sources and tests
+        uses: actions/checkout@v4
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Run C# 7.3 lifecycle regression tests
+        run: dotnet run --project Tests/RuntimeRecovery/SingletonModuleLifecycle/SingletonModuleLifecycle.csproj --configuration Release

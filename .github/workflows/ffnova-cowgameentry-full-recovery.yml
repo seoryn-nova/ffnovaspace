@@ -154,9 +154,6 @@ jobs:
           echo "TRIVIAL_CLOSURE_CTOR_AUDIT_EXIT=$ctor_code"
           if [ "$ctor_code" -ne 0 ]; then blocked=$((blocked+1)); fi
 
-          audit "dummy" unused-dummy  # no matching body expected; removed from the blocked count below
-          rm -f cowgameentry-full/unused-dummy.quality.json
-          blocked=$((blocked-1))
           echo "COWGAMEENTRY_BLOCKED_METHODS=$blocked"
           python3 - <<'PY'
           import json

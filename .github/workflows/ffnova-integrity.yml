@@ -129,7 +129,7 @@ jobs:
 
           print("VERIFIED: FrontEndClickEffect.m_ClickEffect -> UI_touchHint Animator (fileID 26); parent hierarchy and ripple clip are intact.")
           controller_reference = re.search(
-              r"(?m)^  m_Controller: \\{fileID: 9100000, guid: ([0-9a-f]{32}), type: 2\\}$",
+              r"(?m)^  m_Controller: \{fileID: 9100000, guid: ([0-9a-f]{32}), type: 2\}$",
               animator
           )
           if not controller_reference:
@@ -144,7 +144,7 @@ jobs:
           if not clip_meta_path.is_file():
               raise SystemExit("UI_touchHint animation clip metadata is missing.")
           clip_meta = clip_meta_path.read_text(encoding="utf-8", errors="replace")
-          clip_guid_match = re.search(r"(?m)^guid:\\s*([0-9a-f]{32})\\s*$", clip_meta)
+          clip_guid_match = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", clip_meta)
           if not clip_guid_match or all_locations.get(clip_guid_match.group(1), []) != [clip_meta_path.as_posix()]:
               raise SystemExit("UI_touchHint animation clip GUID is missing, duplicated or not mapped to its metadata path.")
           print(f"VERIFIED: UI_touchHint Animator controller GUID {controller_guid} -> {controller_locations[0]}")

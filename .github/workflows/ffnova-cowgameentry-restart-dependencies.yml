@@ -98,6 +98,8 @@ jobs:
           recover_one "GCommon.SingletonModuleAppContext::.cctor" "restart-dependencies/module-context-cctor"
           recover_one "COW.COWGameEntry::RefreshConfigData" "restart-dependencies/refresh-config-data"
           recover_one "COW.COWGameEntry::EnterFrontEndGame" "restart-dependencies/enter-front-end-game"
+          recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor" "restart-dependencies/enter-front-end-game-closure-ctor"
+          recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" "restart-dependencies/enter-front-end-game-closure-action"
 
       - name: Decompile each recovered type
         timeout-minutes: 10
@@ -141,6 +143,18 @@ jobs:
             restart-dependencies/enter-front-end-game/Assembly-CSharp.dll \
             >restart-dependencies/enter-front-end-game/ilspy.stdout.log \
             2>restart-dependencies/enter-front-end-game/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/enter-front-end-game-closure-ctor/decompiled \
+            restart-dependencies/enter-front-end-game-closure-ctor/Assembly-CSharp.dll \
+            >restart-dependencies/enter-front-end-game-closure-ctor/ilspy.stdout.log \
+            2>restart-dependencies/enter-front-end-game-closure-ctor/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/enter-front-end-game-closure-action/decompiled \
+            restart-dependencies/enter-front-end-game-closure-action/Assembly-CSharp.dll \
+            >restart-dependencies/enter-front-end-game-closure-action/ilspy.stdout.log \
+            2>restart-dependencies/enter-front-end-game-closure-action/ilspy.stderr.log
 
       - name: Audit all extracted methods and preserve every report
         shell: bash
@@ -171,7 +185,7 @@ jobs:
             "GCommon.SingletonModuleAppContext::CleanupModules" \
             restart-dependencies/cleanup-modules/csharp-quality-report.json
           audit_one restart-dependencies/module-context-cctor/decompiled \
-            "GCommon.SingletonModuleAppContext::.cctor" \
+            "GCommon.SingletonModuleAppContext::SingletonModuleAppContext" \
             restart-dependencies/module-context-cctor/csharp-quality-report.json
           audit_one restart-dependencies/refresh-config-data/decompiled \
             "COW.COWGameEntry::RefreshConfigData" \
@@ -179,6 +193,12 @@ jobs:
           audit_one restart-dependencies/enter-front-end-game/decompiled \
             "COW.COWGameEntry::EnterFrontEndGame" \
             restart-dependencies/enter-front-end-game/csharp-quality-report.json
+          audit_one restart-dependencies/enter-front-end-game-closure-ctor/decompiled \
+            "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<EnterFrontEndGame>c__AnonStorey0" \
+            restart-dependencies/enter-front-end-game-closure-ctor/csharp-quality-report.json
+          audit_one restart-dependencies/enter-front-end-game-closure-action/decompiled \
+            "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" \
+            restart-dependencies/enter-front-end-game-closure-action/csharp-quality-report.json
           echo "ALL_METHOD_AUDITS_COMPLETED=1 BLOCKED_REPORTS=$failed"
           exit "$failed"
 

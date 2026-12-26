@@ -37,7 +37,16 @@ internal static class Program
             foreach (var expectedOffset in new[] { 1608, 8 })
                 SearchStaticFieldOffset(context, expectedOffset);
 
-            Console.WriteLine("PASS: raw TypeInfo slots and metadata static-field tables were inspected.");
+            VerifyStaticField(context,
+                "COW.GameVarDef", "TcpBackgroundDeactiveTime_Android",
+                1608, "System.Single");
+            VerifyStaticField(context,
+                "GCommon.TCPParameters", "BACKGROUND_DEACTIVE_TIME",
+                8, "System.Double");
+
+            Console.WriteLine("PASS: original Restart static transfer verified: " +
+                "COW.GameVarDef.TcpBackgroundDeactiveTime_Android (float, +1608) -> " +
+                "GCommon.TCPParameters.BACKGROUND_DEACTIVE_TIME (double, +8).");
             return 0;
         }
         catch (Exception ex)
@@ -137,6 +146,51 @@ internal static class Program
             return null;
 
         return System.Text.Encoding.ASCII.GetString(binaryBytes, start, end - start);
+    }
+
+
+    private static void VerifyStaticField(
+        LibMC2ILContext context,
+        string typeName,
+        string fieldName,
+        int expectedOffset,
+        string expectedFieldType)
+    {
+        var typeMatches = context.Metadata.typeDefs
+            .Where(type => type.FullName == typeName)
+            .ToArray();
+
+        if (typeMatches.Length != 1)
+            throw new InvalidOperationException(
+                "Expected one metadata type " + typeName + "; found " + typeMatches.Length + ".");
+
+        var typeDefinition = typeMatches[0];
+        var fieldMatches = (typeDefinition.FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
+            .Where(field =>
+                field.Field.Name == fieldName &&
+                (field.Attributes & FieldAttributes.Static) != 0)
+            .ToArray();
+
+        if (fieldMatches.Length != 1)
+            throw new InvalidOperationException(
+                "Expected one static field " + typeName + "." + fieldName +
+                "; found " + fieldMatches.Length + ".");
+
+        var fieldInfo = fieldMatches[0];
+        var actualFieldType = fieldInfo.Field.FieldType?.ToString() ?? "<null>";
+
+        if (fieldInfo.FieldOffset != expectedOffset || actualFieldType != expectedFieldType)
+            throw new InvalidOperationException(
+                "Static field metadata mismatch for " + typeName + "." + fieldName +
+                ": expected offset=" + expectedOffset + " type=" + expectedFieldType +
+                ", got offset=" + fieldInfo.FieldOffset + " type=" + actualFieldType + ".");
+
+        Console.WriteLine(
+            "VERIFIED_STATIC_TRANSFER_FIELD type=" + typeName +
+            " field=" + fieldName +
+            " fieldType=" + actualFieldType +
+            " offset=" + fieldInfo.FieldOffset +
+            " hasCctor=" + typeDefinition.HasCctor);
     }
 
     private static void SearchStaticFieldOffset(LibMC2ILContext context, int expectedOffset)

@@ -1903,3 +1903,87 @@ It is NOT ready to integrate into Unity. No Unity Assets were modified.
 PR #34 is still OPEN and NOT MERGED. The COWGameEntry Awake/Start paths remain
 separate work. Full Unity compilation, Play Mode, APK launch, login, and online
 Clash Squad remain unverified.
+
+
+======================================================================
+CHECKPOINT #49 — 2026-12-26 — RESTART SEMANTIC AUDIT AND DEPENDENCIES
+======================================================================
+
+The initial semantic-probe workflow run 51957890442 exposed a metadata-reader
+revision issue: the PR #34 head was suitable for the lifter fix but did not
+contain the validated 24.1 field-offset decoding. Its piped shell command also
+masked the probe exit code. Do not rely on its incorrect field offset.
+
+Corrected semantic probe:
+  Workflow: 51958532901 — SUCCESS.
+  Commit: e0ff7a040db5a4f000edf7467072ade8f36b7708.
+  Metadata reader pinned separately to:
+    5a35682c647e82ddb1104e3c0f36912b987c0899
+  PR #34 lifter remains pinned at:
+    2ed29d59d562ebe511524f13f304eadf81b867a2
+
+Exact method identity from metadata 24.1:
+  COW.COWGameEntry::Awake
+    0x00A11110, instance, System.Void(), token 0x06000863.
+  COW.COWGameEntry::Start
+    0x00A16648, instance, System.Void(), token 0x06000864.
+  COW.COWGameEntry::Restart
+    0x00A183A4, instance, System.Void(), token 0x0600086C.
+  COW.COWGameEntry::RefreshConfigData
+    0x00A12384, instance, System.Void(), token 0x0600086E.
+  COW.COWGameEntry::EnterFrontEndGame
+    0x00A16EC8, instance, System.Void(), token 0x0600086D.
+  GCommon.SingletonModuleAppContext::InitModules
+    0x01E68A5C, static, System.Void(), token 0x0600F03E;
+    type HasCctor=true.
+
+Exact fields:
+  COW.GameVarDef.TcpBackgroundDeactiveTime_Android
+    System.Single, static offset 1608, HasCctor=true.
+  GCommon.TCPParameters.BACKGROUND_DEACTIVE_TIME
+    System.Double, static offset 8, HasCctor=true.
+
+Native pointer / GOT facts:
+  - 0x04134C60 is a memory-only BSS/runtime class-initialization byte flag.
+  - TypeInfo indirection cells 0x0404C3D8, 0x0405606C and 0x04055D6C
+    resolve to BSS addresses 0x040E41D8, 0x04120BF4 and 0x040E44C0.
+  - Those class objects cannot be read from the static ELF file; no class names
+    are inferred from their absent runtime contents.
+  - Cell 0x040560E8 resolves to file-backed rodata 0x0365B8B0.
+  - Cell 0x040560EC resolves to BSS/runtime address 0x040E452C.
+  - Target helper 0x00775150 was extracted as 128 bytes and disassembled in ARM
+    and forced-Thumb modes. Neither decode is sufficiently convincing to assign
+    its semantic identity. It remains unresolved; inspect its unwind/function
+    boundary before naming it.
+  - Restart calls InitModules with r0 explicitly zero, then calls the instance
+    RefreshConfigData without an intervening reload of saved this (r4). Metadata
+    confirms this method is instance. This call sequence is unresolved until
+    the recovered InitModules epilogue/return-register effects and
+    RefreshConfigData body are examined. Do not rewrite as a normal this-call
+    based only on the decompiler output.
+
+Semantic evidence artifact:
+  ffnova-cowgameentry-restart-semantic-probe
+  Workflow run 51958532901.
+  Artifact ID 17916262150.
+  SHA-256 e944236f52869927f80ccabd926372c552ffca994e88b8b8ac9e0e2d0ad49185.
+  Contains native-reference-map.json, original helper bytes, ARM/Thumb decodes,
+  InitModules / RefreshConfigData / Restart disassembly, and method-metadata.txt.
+
+New dependency recovery workflow:
+  .github/workflows/ffnova-cowgameentry-restart-dependencies.yml
+  Commit: 7fb3ed83e76092792acfad6b6cbd31ead4c2de53.
+  Run: 51958998190.
+  Targets separate method recoveries for:
+    GCommon.SingletonModuleAppContext::InitModules
+    COW.COWGameEntry::RefreshConfigData
+    COW.COWGameEntry::EnterFrontEndGame
+  At checkpoint creation, the workflow was still building the tested MC2IL PR
+  #34 revision; no dependency C# artifact was yet verified.
+  Repository integrity run 51958998188 completed SUCCESS.
+
+No Unity Assets were changed by this diagnostic round.
+PR #34 remains OPEN and NOT MERGED.
+Restart's earlier CIL recovery success remains true, while the C# audit remains
+BLOCKED by 24 raw pointer dereferences and 8 native static fallbacks.
+No Unity compile, Play Mode, APK, Garena login, or online Clash Squad proof.

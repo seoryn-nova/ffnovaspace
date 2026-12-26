@@ -83,7 +83,9 @@ def main():
                              "raw_hex": helper.hex() if helper else None})
     a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if helper:\n        a.output.with_name("class-init-helper.bin").write_bytes(helper)\n    print(json.dumps(report, indent=2))
+    if helper:
+        a.output.with_name("class-init-helper.bin").write_bytes(helper)
+    print(json.dumps(report, indent=2))
 
 if __name__ == "__main__":
     main()

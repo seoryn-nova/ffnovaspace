@@ -125,6 +125,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          set +e
           failed=0
           audit_one() {
             local dir="$1"

@@ -1062,3 +1062,136 @@ Immediate next action:
 Release risk:
   The 2026-12-31 target is at high risk until an Editor launch,
   scene load, Play-mode smoke test, and device build are verified.
+
+======================================================================
+CHECKPOINT 36 — 2026-12-26 — LAUNCHER CORE / BACKEND TCP VERIFICATION
+======================================================================
+
+Repository state:
+  Main branch after this checkpoint: see the latest GitHub main HEAD.
+  Game target remains Free Fire 1.62.2 / Unity 2018.4.11f1.
+  Release target remains 2026-12-31; Beta target remains high risk.
+
+1) VERIFIED C# LAUNCHER CORE COMPILE
+- Focused workflow: .github/workflows/ffnova-launcher-core-source-compile.yml
+- Successful run: 51877244650
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/51877244650
+- Compiled 14 Launcher-core / FFNOVA transport source files against 31
+  recovered Free Fire 1.62.2 reference assemblies using C# 7.3.
+- Result: 0 compiler errors, 1 warning. The warning is a test-only field in
+  SourceCompile/AccessStubs.cs, not a file under Assets.
+- This is a focused external C# compile harness, NOT Unity Editor compilation.
+- The actual Unity Editor compile remains unverified.
+
+2) UNITY SOURCE-CLOSURE / PROJECT MANIFEST
+- Assets/Scripts contains 127 tracked .cs files and 127 tracked .meta files.
+- All 127 tracked .cs files are now present in Assembly-CSharp.csproj.
+- Assembly-CSharp.csproj contains 9,049 unique Compile Include paths.
+- Exact path comparison still finds 8,922 referenced source paths absent.
+  The current 127-script closure is only a small subset of the original project.
+- Added 16 restored source paths to the csproj manifest: AnimationOrTween,
+  COW localization components / LocManager / LocLang, LanguageSelection,
+  Localization, MinMaxRangeAttribute, NGUIAtlas, NGUIDebug, NGUIFont,
+  TweenLetters, UILocalize, UIPopupList, UISavedOption, UISpriteCollection.
+- NGUI Unity 2018-compatible closure was synced from branch
+  ffnova-ngui-unity2018-compat; only that restored subset is supported
+  by the current compile harness.
+
+3) LAUNCHER SCENE / TLS GATEWAY
+- Launcher scene has 11 non-empty MonoBehaviour m_Script GUID references.
+  Ten have matching tracked script metadata. The remaining unresolved GUID:
+  COW.FrontEndClickEffect = f769e1854050a0e418cf1e783fc7147c.
+- The inert null-script component (fileID 32) was removed previously.
+- NetworkInitializer GUID remains cf8211cdd6089334f86147c336f6d71c.
+- Scene endpoint remains 10.21.248.113:39001 and now explicitly sets _useTls: 1.
+- The backend refuses a non-loopback listener without a TLS certificate/key.
+  The client falls back to _gatewayHost when _tlsServerName is blank; the
+  certificate therefore needs that IP as an IP SAN or a configured DNS name.
+- 10.21.248.113 is a private-network address. An external client needs private
+  routing, VPN, or a public endpoint; do not assume it is publicly routable.
+- Backend defaults remain 127.0.0.1:7777 and 127.0.0.1:7778. Deployment must
+  explicitly bind a reachable server address/port matching the scene.
+- Added Backend/DEPLOYMENT.md documenting secure listener command, TLS SAN,
+  firewall, address reachability, and protocol limits.
+
+4) CUSTOM FFNOVA TCP PROTOCOL — BACKEND CI PASSED
+- Added a raw TCP integration test in
+  Backend/Server/clash_squad_tcp_integration_test.go.
+- New test verifies ClientHello -> ServerHello (version, guest token, server ID)
+  -> Heartbeat -> HeartbeatAck (timestamp echo, sequence echo, server time).
+- Successful backend CI run: 51877814243
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/51877814243
+- Verified protocol go test/vet, server go test, go test -race, go vet,
+  and go build.
+- This proves the custom FFNOVA guest TCP protocol inside the Go backend.
+  It does NOT prove Unity client reachability over VPS/network/TLS, Garena login,
+  original Free Fire wire compatibility, or game movement/combat replication.
+
+5) UNITY BATCH COMPILE SCRIPT
+- Updated FFNOVA_OPEN_UNITY.ps1 with optional -BatchCompile.
+- It checks that the project is not already open in another Unity.exe process,
+  runs Unity 2018.4.11f1 in batch mode to import/compile, writes a fresh Editor
+  log/report under FFNOVA_Diagnostics, and returns failure on a non-zero Unity
+  exit or detected C# compiler errors.
+- Interactive open/preflight behavior remains unchanged when the switch is absent.
+- The script has NOT been executed on the user's Windows machine in this chat.
+- Command on the project PC, after closing Unity Editor:
+  powershell -ExecutionPolicy Bypass -File C:\FFNOVA\FFNOVA_OPEN_UNITY.ps1 -BatchCompile
+
+6) WHOLE-TYPE RECOVERY RESULTS — DO NOT IMPORT BLOCKED SOURCE
+- Latest whole-type recovery run: 51877205634.
+- AppsFlyerObject: CIL audit 10 methods, 0 blocked; source quality
+  INSPECT_MANUALLY with one native-pointer fallback and no Unsafe.Read calls.
+  Existing managed AppsFlyerObject source is consistent with recovered methods.
+- SDKManager: CIL audit 24 methods, 0 blocked, 19 Generated / 5 warnings.
+  Generated C# is BLOCKED by 8 stack-category mismatch comments, 2 Unsafe.Read
+  calls and 10 native-pointer fallbacks. Keep the safe managed reconstruction;
+  do not copy the generated pointer source.
+- FrontEndClickEffect: CIL audit 9 methods; OnUICameraCustomInput is BLOCKED
+  because the touch-derived Vector2, ScreenToWorldPoint argument and
+  Transform.position argument were emitted as defaults, with one NotImplemented
+  ISIL instruction. C# source audit is BLOCKED by 2 Unsafe.Read calls and
+  6 native-pointer fallbacks. Do not add this decompiled body to Assets.
+- MonoSingleton`1: CIL audit 8 methods, 0 blocked; C# source quality BLOCKED
+  by 16 stack-category mismatch comments, 8 Unsafe.Read calls and 5 native
+  pointer fallbacks. Do not add this generated generic base to Assets.
+- GameStartup / SDKManager / GlobalUIEditorHelper jobs failed source/CIL
+  quality gates in the latest run. Their artifacts are diagnostic only.
+- TsiU.TSingleton`1, UILabel and NGUIText recovery jobs were still pending
+  or running at the last check. Recheck run 51877205634 before continuing.
+- The recovery workflow uses exact generic IL2CPP names:
+  MonoSingleton`1, TsiU.TSingleton`1 and GCommon.SingletonModule`1.
+
+7) CURRENT NOT-DONE / RELEASE BLOCKERS
+- COW.FrontEndClickEffect source and exact .meta GUID are not integrated.
+  Start/OnDestroy/Init/Show/Hide/delegate registration logic is understood;
+  input position handling still needs verified recovery.
+- MonoSingleton`1 and TsiU.TSingleton`1 managed sources remain unintegrated
+  because generated C# failed static audit.
+- UILabel Arabic flags map to original backing fields, but actual Arabic/Hindi
+  shaping/rendering logic is not restored or tested.
+- 8,922 Assembly-CSharp.csproj source paths remain absent.
+- No Unity Editor batch compile has been run on C:\FFNOVA from this session.
+- No Launcher Play Mode success, APK smoke test, native Garena login, or
+  two-client online Clash Squad session has been demonstrated.
+- Custom FFNOVA TCP handshake is not native Free Fire online gameplay.
+
+8) NEXT PRIORITIES
+P0:
+  a. Finish and review TsiU.TSingleton`1, UILabel and NGUIText artifacts.
+  b. Reconstruct only needed safe MonoSingleton lifecycle methods using
+     per-method CIL and original type behavior; do not paste blocked output.
+  c. Reconstruct FrontEndClickEffect input handling from exact native method
+     semantics, assign original scene GUID to .meta, and compile/validate.
+  d. Run FFNOVA_OPEN_UNITY.ps1 -BatchCompile on the Windows project PC and
+     inspect the generated Editor log.
+  e. Fix the first real Unity compiler error, then open Launcher.unity and run
+     Play Mode; audit missing MonoBehaviours in Launcher dependencies.
+  f. Deploy backend with matching reachable TCP endpoint and valid TLS SAN,
+     then verify Unity ClientHello / ServerHello / Heartbeat from the actual PC.
+P1:
+  Restore remaining launcher/login/lobby dependencies; build Android ARMv7 APK;
+  verify authenticated client/session handling and Clash Squad gameplay state.
+
+Checkpoint #36 — 2026-12-26 — Backend handshake CI and Launcher core compile
+verified; Unity Editor Play Mode still unverified.

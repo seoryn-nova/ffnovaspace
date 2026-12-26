@@ -138,6 +138,17 @@ jobs:
               failures.append(f"incomplete shards: {report['failed_or_incomplete_shards']}")
           if report.get("observed_unique_selector_count") != report.get("expected_type_count"):
               failures.append("selector coverage does not match the generated type manifest")
+          if report.get("diagnostic_missing_count", 0):
+              failures.append(
+                  "IL2CPP type metadata diagnostics are missing for "
+                  + str(report["diagnostic_missing_count"])
+                  + " type definition(s)"
+              )
+          if report.get("same_assembly_duplicate_type_name_count", 0):
+              failures.append(
+                  "duplicate full type names remain inside Assembly-CSharp: "
+                  + str(report["same_assembly_duplicate_type_name_count"])
+              )
           if report.get("source_path_collisions"):
               failures.append(f"source path collisions: {len(report['source_path_collisions'])}")
           if report.get("selected_methods_with_codegen_or_stack_failures", 0):
@@ -155,6 +166,9 @@ jobs:
 
           print(json.dumps({
               "merged_source_file_count": report.get("merged_source_file_count"),
+              "duplicate_type_name_count": report.get("duplicate_type_name_count"),
+              "same_assembly_duplicate_type_name_count": report.get("same_assembly_duplicate_type_name_count"),
+              "diagnostic_missing_count": report.get("diagnostic_missing_count"),
               "merged_selected_method_audit_records": report.get("merged_selected_method_audit_records"),
               "selected_method_status_counts": report.get("selected_method_status_counts"),
               "source_quality": quality.get("quality"),

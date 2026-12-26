@@ -35,19 +35,7 @@ jobs:
           dll="refs/Assembly-CSharp.dll"
           test -s "$dll"
           mkdir -p output
-          types=(
-            "COW.ResourceManager"
-            "GCommon.ResourceManager"
-            "COW.LocLangConvert"
-            "GCommon.LocLangConvert"
-            "COW.GameVarDef"
-            "GCommon.GameVarDef"
-            "COW.ResourceIDDef"
-            "GCommon.ResourceIDDef"
-            "COW.ResourceID"
-            "GCommon.ResourceID"
-          )
-          for type in "${{ types[@] }}"; do
+          while IFS= read -r type; do
             dir="output/$(echo "$type" | tr '.' '_')"
             mkdir -p "$dir"
             echo "===== $type =====" | tee -a output/INDEX.txt
@@ -56,7 +44,18 @@ jobs:
               --outputdir "$dir" "$dll" \
               >>output/INDEX.txt 2>>output/errors.log || true
             find "$dir" -type f -name '*.cs' -size +0c -print >>output/INDEX.txt
-          done
+          done <<'TYPES'
+          COW.ResourceManager
+          GCommon.ResourceManager
+          COW.LocLangConvert
+          GCommon.LocLangConvert
+          COW.GameVarDef
+          GCommon.GameVarDef
+          COW.ResourceIDDef
+          GCommon.ResourceIDDef
+          COW.ResourceID
+          GCommon.ResourceID
+          TYPES
           find output -type f -name '*.cs' -size +0c -print
 
       - name: Upload localization support source

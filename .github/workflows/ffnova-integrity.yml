@@ -88,6 +88,25 @@ jobs:
               raise SystemExit(f"Launcher contains GUIDs without a verified source mapping: {unresolved}")
 
           print("PASS: every Launcher m_Script GUID maps to exactly one tracked C# source and .meta file.")
+          # Restored GCommon support sources are not serialized in Launcher,
+          # but their metadata must still have unique GUIDs for Unity import.
+          auxiliary = {
+              "72a1fb124fba45499dbd511585623ea1": "Assets/Scripts/GCommon/ISingletonModule.cs.meta",
+              "fef4e1980e43416f92121df49f28eb58": "Assets/Scripts/GCommon/SingletonModule.cs.meta",
+              "9e589b4e07494199b69943170d1530bb": "Assets/Scripts/GCommon/SingletonModuleAppContext.cs.meta",
+          }
+          for guid, expected_path in auxiliary.items():
+              matches = all_locations.get(guid, [])
+              if matches != [expected_path]:
+                  raise SystemExit(
+                      f"GCommon support GUID {guid} expected exactly once at {expected_path}; found {matches}"
+                  )
+              source_path = Path(expected_path[:-5])
+              if not source_path.is_file():
+                  raise SystemExit(f"GCommon metadata has no matching source file: {source_path}")
+              print(f"VERIFIED auxiliary GUID {guid} -> {source_path}")
+
+
 
           # The click effect owns the UI_touchHint ripple Animator as a direct child.
           # Keep the serialized field binding and its animated children intact.

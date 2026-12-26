@@ -50,7 +50,8 @@ public abstract class MonoSingleton<T> : MonoBehaviour where T : MonoSingleton<T
 
     private void OnApplicationQuit()
     {
-        if (m_Instance == this)
-            m_Instance = null;
+        // The recovered 1.62.2 method clears the static singleton reference
+        // unconditionally when the application is quitting.
+        m_Instance = null;
     }
 }

@@ -34,7 +34,7 @@ The emitted methods are direct, deterministic unsigned arithmetic:
 The recovered C# for division/remainder uses 274877907uL and a 38-bit shift. The test harness compares its result against C# unsigned division and remainder for boundary values and 100,000 deterministic samples across the uint32 domain.
 
 The source fragment is stored at:
-Recovered/FreeFire-1.62-2/Methods/MapConfigData.ConfigId.csfrag
+Recovered/FreeFire-1.62.2/Methods/MapConfigData.ConfigId.csfrag
 
 The executable test mirror is deliberately outside Assets:
 Tests/RecoveryAudit/MapConfigId/

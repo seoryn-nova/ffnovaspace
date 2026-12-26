@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s refs/Assembly-CSharp.dll
+          test -s refs/Assembly-CSharp-firstpass.dll
           mkdir -p output
           while IFS= read -r type; do
             dir="output/$(echo "$type" | tr '.' '_')"
@@ -40,7 +40,7 @@ jobs:
             echo "===== $type =====" | tee -a output/INDEX.txt
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
               --type "$type" --languageversion CSharp7_3 \
-              --outputdir "$dir" refs/Assembly-CSharp.dll \
+              --outputdir "$dir" refs/Assembly-CSharp-firstpass.dll \
               >>output/INDEX.txt 2>>output/errors.log || true
             find "$dir" -type f -name '*.cs' -size +0c -print >>output/INDEX.txt
           done <<'TYPES'

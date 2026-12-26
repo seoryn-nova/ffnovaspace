@@ -143,11 +143,13 @@ def main() -> int:
             fail(report, f"Launcher required GameObject has no MonoBehaviour: {object_name}")
             continue
         script_paths = [row["script_path"] for row in matching if row["script_path"]]
-        # script_path is an AssetDatabase metadata path (*.cs.meta), so strip
-        # the trailing ".meta" before comparing the C# source filename.
+        # Unity MonoScript metadata is stored as <source>.cs.meta. Compare
+        # the normalized basename directly: Path semantics can differ when
+        # auditing repositories produced on Windows vs Linux.
+        expected_meta_name = (type_name + ".cs.meta").casefold()
         type_candidates = [
             path for path in script_paths
-            if path.endswith(".cs.meta") and Path(path[:-5]).name == type_name + ".cs"
+            if path.replace("\\", "/").rsplit("/", 1)[-1].casefold() == expected_meta_name
         ]
         if not type_candidates:
             fail(report, f"Launcher {object_name} has no resolved {type_name}.cs component; resolved={script_paths}")

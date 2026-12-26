@@ -142,3 +142,26 @@ Metadata confirms COW.UILauncherController (token 0x0200279F) derives from GComm
 
 
 The standalone COW.GameStartup.CloseLauncher recovery (0x010E9300, token 0x0600DC1F) generated CIL and decompiled C#. Its source body confirms null-check → inherited Close() → clear m_LaucherController. The separate C# source screen remains BLOCKED only by 8 raw pointer dereferences and 4 native static fallbacks; it has no stack-category mismatch, Unsafe.Read, or null-pointer dereference. The current Assets managed body follows the same high-level sequence, but native base Close behavior must still be inspected.
+
+
+## 10. Inherited UIBaseController.Close recovery
+
+The follow-up dependency workflow [51969794648](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51969794648) recovered the inherited GCommon.UIBaseController.Close() body from its exact native method:
+
+- Native VA: 0x01E815E0.
+- Metadata token: 0x0600FF14.
+- Native size: 1,220 bytes.
+- ISIL: 575 instructions.
+- CIL: 693 instructions.
+- Status: Generated; NotImplemented=0; CIL stack audit passed; no analysis warnings.
+
+The decompiled control flow indicates that Close() is idempotent (returns if IsClosed), removes a root controller from UIBaseScene when applicable, detaches itself from its parent controller, recursively closes child controllers, calls OnUIClose(), detaches its GameObject transform from its parent, sets IsClosed=true, calls OnUIDestory() and OnUIDestroy(), then destroys the GameObject.
+
+The independent source audit remains BLOCKED:
+- 1 evaluation-stack category mismatch (Expected Obj, got I4).
+- 5 Unsafe.Read calls.
+- 51 raw-pointer dereferences.
+- 13 native static fallbacks.
+- 0 null-pointer dereferences.
+
+The combined dependency artifact is run 51969794648, artifact 17920138684, SHA-256 62ee51bbd6a9d109bd7113d23e0e550a30846a422a323c149a0f00814a63199c. No Unity source file was created or replaced for UIBaseController. The base close behavior is now semantically mapped but is NOT safe to integrate from generated C#.

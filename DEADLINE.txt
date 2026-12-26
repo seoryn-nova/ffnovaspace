@@ -1,5 +1,5 @@
 FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
-Last updated: 2026-12-26 01:58 UTC (Africa/Algiers +01)
+Last updated: 2026-12-26 01:56 UTC (Africa/Algiers +01)
 Release target: 2026-12-31
 Project: FFNOVA | Free Fire Nova Space
 Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
@@ -1419,3 +1419,31 @@ NEXT:
 Checkpoint #40 — integrity workflow passed; MonoSingleton quit cleanup was
 corrected to match recovered 1.62.2 CIL; fresh compile and all runtime tests
 remain pending.
+
+
+======================================================================
+CHECKPOINT #41 — 2026-12-26 — POST-FIX LAUNCHER CORE COMPILE PASSED
+======================================================================
+
+- Reran the existing focused Launcher core compile job:
+  Workflow run: 51878927672
+  Rerun job ID: 160398278023
+  Result: SUCCESS
+- The workflow explicitly checked out branch main, so it compiled the current
+  MonoSingleton.cs after commit 022cee26a2ef168d1aeceb790251d1cad1ccda7f.
+- Exact scope: 17 C# source files, 31 recovered 1.62.2 reference assemblies,
+  language version C# 7.3.
+- Build result: 0 errors, 2 warnings.
+  Warning 1: FrontEndClickEffect.m_ClickEffect is not assigned in scene/source.
+  Warning 2: HttpRequestMonitor.LoginTime is a test-only access-stub field.
+- The successful run confirms the MonoSingleton quit-cleanup correction
+  compiles within this focused harness.
+- It is not a complete Unity 2018.4.11f1 Editor build. It does not verify
+  serialized scene references, Play Mode, APK launch or gameplay.
+- Repository Integrity run 51879435462 passed on the prior source head; the
+  latest code-only edit did not change scene GUIDs or .meta files.
+- Current release state remains non-playable/unverified until Unity Editor,
+  APK and real online Clash Squad tests pass.
+
+Checkpoint #41 — post-fix focused Launcher compile: SUCCESS, 17 sources,
+31 references, 0 errors, 2 warnings; Unity runtime remains unverified.

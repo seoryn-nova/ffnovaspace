@@ -1,0 +1,119 @@
+name: FFNOVA LocGlobalComponent Source Compile (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-locglobalcomponent-source-compile.yml'
+      - 'Assets/Scripts/COW/LocGlobalComponent.cs'
+      - 'Assets/Scripts/COW/LocGlobalComponent.cs.meta'
+      - 'Assets/Resources/localization/LocGlobal.prefab'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source and serialized prefab
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/COW/LocGlobalComponent.cs
+            Assets/Scripts/COW/LocGlobalComponent.cs.meta
+            Assets/Resources/localization/LocGlobal.prefab
+          sparse-checkout-cone-mode: false
+
+      - name: Download recovered Free Fire 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Verify original prefab GUID and serialized fields
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          expected = "17f14795919ea93ababc9a10fc80834d"
+          meta = Path("Assets/Scripts/COW/LocGlobalComponent.cs.meta").read_text()
+          m = re.search(r"(?m)^guid: ([0-9a-f]{32})$", meta)
+          if not m or m.group(1) != expected:
+              raise SystemExit("LocGlobalComponent MonoScript GUID mismatch")
+          prefab = Path("Assets/Resources/localization/LocGlobal.prefab").read_text()
+          if f"guid: {expected}" not in prefab:
+              raise SystemExit("LocGlobal.prefab does not reference the restored component")
+          for field in ["SupportedLanguages:", "FontSetting:", "Name:", "Fonts:", "Lang:", "FontResource:"]:
+              if field not in prefab:
+                  raise SystemExit(f"Serialized field missing from LocGlobal.prefab: {field}")
+          for font_set in ["BigFont", "NormalFont", "NEWFont"]:
+              if f"Name: {font_set}" not in prefab:
+                  raise SystemExit(f"Serialized font set missing: {font_set}")
+          print("LocGlobalComponent original GUID and serialized font schema verified.")
+          PY
+
+      - name: Prepare isolated C# 7.3 compile harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p SourceCompile
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.sax.saxutils as xml
+          refs = Path("refs")
+          excluded = {"mscorlib.dll", "system.dll", "system.core.dll", "system.xml.dll", "mono.security.dll"}
+          dlls = sorted(p for p in refs.glob("*.dll") if p.name.lower() not in excluded)
+          for name in ["Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll"]:
+              if not (refs / name).is_file():
+                  raise SystemExit(f"Missing recovered reference: {name}")
+          references = [
+              f'<Reference Include="{xml.escape(p.stem)}"><HintPath>../refs/{xml.escape(p.name)}</HintPath><Private>false</Private></Reference>'
+              for p in dlls
+          ]
+          project = """<Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net471</TargetFramework>
+              <LangVersion>7.3</LangVersion>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+              <NoWarn>0436;0618</NoWarn>
+              <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(references) + """
+            </ItemGroup>
+            <ItemGroup>
+              <Compile Include="../Assets/Scripts/COW/LocGlobalComponent.cs" />
+            </ItemGroup>
+          </Project>
+          """
+          Path("SourceCompile/LocGlobalComponent.csproj").write_text(project, encoding="utf-8")
+          print(f"Prepared LocGlobalComponent with {len(dlls)} recovered references.")
+          PY
+
+      - name: Compile LocGlobalComponent
+        run: dotnet build SourceCompile/LocGlobalComponent.csproj --configuration Release --nologo
+
+      - name: Report scope
+        if: always()
+        run: |
+          {
+            echo "### Verified"
+            echo "- Isolated C# 7.3 compile against recovered Free Fire 1.62.2 references."
+            echo "- Original LocGlobal.prefab GUID and serialized field names verified."
+            echo "- Not a Unity Editor compile or runtime font-resource test."
+          } >> "$GITHUB_STEP_SUMMARY"

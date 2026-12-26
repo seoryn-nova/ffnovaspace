@@ -119,7 +119,8 @@ def main() -> int:
             selected_set = set(names)
             records = [
                 item for item in audit.get("Methods", [])
-                if item.get("Type") in selected_set
+                if item.get("Assembly") == "Assembly-CSharp"
+                and item.get("Type") in selected_set
             ]
             merged_records.extend(records)
             counts = collections.Counter(item.get("Status", "UNKNOWN") for item in records)

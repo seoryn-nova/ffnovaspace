@@ -1,5 +1,5 @@
 FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
-Last updated: 2026-12-26 01:56 UTC (Africa/Algiers +01)
+Last updated: 2026-12-26 02:05 UTC (Africa/Algiers +01)
 Release target: 2026-12-31
 Project: FFNOVA | Free Fire Nova Space
 Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
@@ -1447,3 +1447,76 @@ CHECKPOINT #41 — 2026-12-26 — POST-FIX LAUNCHER CORE COMPILE PASSED
 
 Checkpoint #41 — post-fix focused Launcher compile: SUCCESS, 17 sources,
 31 references, 0 errors, 2 warnings; Unity runtime remains unverified.
+
+
+======================================================================
+CHECKPOINT #42 — 2026-12-26 — MODULE LIFECYCLE + LAUNCHER CLICK RIPPLE
+======================================================================
+
+New managed sources committed:
+- Assets/Scripts/GCommon/ISingletonModule.cs
+- Assets/Scripts/GCommon/SingletonModule.cs
+- Assets/Scripts/GCommon/SingletonModuleAppContext.cs
+- Matching .meta files with new unique GUIDs.
+The Assembly-CSharp.csproj manifest already contained all three Compile
+entries; the missing source closure was restored. Total tracked Assets/Scripts
+source/meta count is now 133 / 133 (130 previous + 3 recovered module files).
+The project manifest remains 9,049 unique Compile Include paths; 8,916 are
+still missing, so this remains only a partial source closure.
+
+Recovery evidence reviewed from workflow 51879026148 artifacts:
+- GCommon.SingletonModule<T>: 11 methods audited, 0 blocked CIL methods
+  (9 Generated / 2 NoManagedBody); generated C# was BLOCKED due to 6 stack
+  category mismatches, 5 Unsafe.Read calls, and 5 native-pointer fallbacks.
+- GCommon.SingletonModuleAppContext: 4 methods audited, 0 blocked CIL methods;
+  generated C# was BLOCKED due to 14 stack category mismatches, 2 Unsafe.Read
+  calls, and 6 native-pointer fallbacks.
+- GCommon.ISingletonModule: 2 interface methods, both NoManagedBody; no unsafe
+  implementation was present to copy.
+- Implemented managed lifecycle control flow: register module from constructor,
+  preserve registration order, lazy T instance, Init guard flag, Cleanup callback
+  and state reset, partial-memory unload/reload state, and foreach dispatch.
+  These are scoped managed reconstructions, not proven behaviorally identical
+  until Unity runtime tests.
+
+Launcher click ripple binding:
+- Launcher.unity FrontEndClickEffect component (fileID 40) now serializes
+  m_ClickEffect -> Animator component fileID 26 on child UI_touchHint.
+- Confirmed UI_touchHint.anim has tracks for Hint01 and Hint02: scales and alpha
+  values animate two ripple sprites during the 0.41666666 second clip. The child
+  is directly parented under ClickEffectPanel.
+- Integrity run 51880981384 PASSED the script GUID, serialized field, Animator
+  component, parent-child hierarchy, and ripple clip checks.
+- Further Integrity run 51881377239 (current head 0696ff46773d...) was pending
+  at this checkpoint; it checks the Animator controller GUID against unique
+  tracked .controller.meta files.
+
+Focused compile:
+- Workflow run 51881377244 passed after adding the module sources to the
+  1.62.2 Launcher-core harness.
+- 20 C# source files / 31 recovered references / language C# 7.3.
+- SUCCESS: 0 errors, 2 warnings.
+  Warnings: FrontEndClickEffect.m_ClickEffect (scene-serialized field; the
+  standalone C# compiler does not load Launcher.unity) and test-only
+  HttpRequestMonitor.LoginTime access stub.
+
+Legacy broad NGUI source harness:
+- Run 51881361565 FAILED with 104 compiler errors against downloaded recovered
+  reference assemblies. The reference set is missing Unity 2018 members (e.g.
+  Mathf.PI, Profiler, Collider2D.offset getter and API overloads) required by
+  NGUI. This does not mean Unity Editor itself rejects the code; it means this
+  partial reference set cannot validate the wider NGUI source closure. Do not
+  rewrite correct NGUI API usage to fit stripped reference DLLs.
+
+Unchanged critical blockers:
+- No full Unity 2018.4.11f1 Editor compilation from the Windows project machine.
+- No Launcher Play Mode, APK smoke test, native Garena login, or real online
+  two-client Clash Squad verification.
+- No proof that custom FFNOVA TCP session protocol matches Garena native protocol
+  or provides match movement/combat replication.
+- Launcher Animator Controller GUID existence check remained pending.
+
+Checkpoint #42 — GCommon managed module lifecycle restored and included in a
+20-source C# 7.3 CI compile (0 errors); Launcher click ripple Animator bound
+to its existing child Animator and verified by Integrity run 51880981384.
+Final controller-asset GUID integrity check pending; Unity runtime unverified.

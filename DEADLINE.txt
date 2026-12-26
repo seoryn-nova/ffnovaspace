@@ -1317,3 +1317,32 @@ the Launcher is runnable.
 
 Checkpoint #38 — TsiU.TSingleton added; 17-source core compile passes; all
 Launcher GUIDs resolve; SingletonModule and Unity Play Mode remain open.
+======================================================================
+CHECKPOINT #39 — 2026-12-26 — GUID AUDIT REGEX FIX / TSIU STATUS
+======================================================================
+
+- Current exact source tree: 130 C# files + 130 .meta files under Assets/Scripts;
+  all 130 C# sources are included in Assembly-CSharp.csproj.
+- Manifest count remains 9,049 unique includes; 8,919 original source paths
+  remain missing.
+- Focused Launcher core compile run 51878927672 passed with 17 sources,
+  31 references, C# 7.3, zero errors and two warnings.
+- Launcher scene was parsed directly: 13 script-component references,
+  11 unique GUIDs, zero null m_Script references; all 11 unique GUIDs resolve
+  to the expected unique .cs.meta and .cs files.
+- Repository Integrity run 51879099472 failed only because the new Python
+  GUID-audit regexes were over-escaped and matched zero GUIDs. This was a CI
+  script bug; direct scene/metadata inspection still passed 11/11.
+- Fixed the regexes in commit 8c5bdc9be9b00e1558024a0a5edecdb61baa6809.
+- Corrected rerun 51879276548 was in progress when this checkpoint was written.
+  Do not claim automated integrity pass until the corrected workflow completes.
+- Added TsiU.TSingleton<T> source and metadata; the 17-source core compile
+  confirms it compiles with the Launcher localization closure.
+- Whole-type recovery matrix now includes GCommon.ISingletonModule and
+  GCommon.SingletonModuleAppContext in addition to GCommon.SingletonModule<T>.
+  Run 51879026148 remains queued/running; do not implement module lifecycle
+  until the interface and context artifacts have been reviewed.
+- No Unity Editor batch compile or Launcher Play Mode test has been run.
+
+Checkpoint #39 — direct Launcher GUID audit 11/11; TsiU singleton source added;
+automated integrity rerun pending; SingletonModule context pending.

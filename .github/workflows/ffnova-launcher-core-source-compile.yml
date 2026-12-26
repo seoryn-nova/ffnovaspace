@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-launcher-core-source-compile.yml'
-      - 'Assets/Scripts/UILabel.cs'
+      - 'Assets/Scripts/COW/UIUtils.cs'
       - 'Assets/Scripts/NetworkInitializer.cs'
       - 'Assets/Scripts/COW/PlatformType.cs'
       - 'Assets/Scripts/COW/SDKType.cs'
@@ -153,6 +153,7 @@ jobs:
                   raise SystemExit(f"Missing recovered reference: {name}")
           sources = [
               "../Assets/Scripts/NetworkInitializer.cs",
+              "../Assets/Scripts/COW/UIUtils.cs",
               "../Assets/Scripts/COW/PlatformType.cs",
               "../Assets/Scripts/COW/SDKType.cs",
               "../Assets/Scripts/COW/SDKManager.cs",

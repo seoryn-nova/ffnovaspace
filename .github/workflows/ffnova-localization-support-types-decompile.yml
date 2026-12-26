@@ -1,0 +1,69 @@
+name: FFNOVA Localization Support Type Decompilation (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-localization-support-types-decompile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download recovered 1.62.2 Assembly-CSharp reference
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Install ILSpy
+        run: dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+
+      - name: Decompile localization dependency types
+        shell: bash
+        run: |
+          set -uo pipefail
+          dll="refs/Assembly-CSharp.dll"
+          test -s "$dll"
+          mkdir -p output
+          types=(
+            "COW.ResourceManager"
+            "GCommon.ResourceManager"
+            "COW.LocLangConvert"
+            "GCommon.LocLangConvert"
+            "COW.GameVarDef"
+            "GCommon.GameVarDef"
+            "COW.ResourceIDDef"
+            "GCommon.ResourceIDDef"
+            "COW.ResourceID"
+            "GCommon.ResourceID"
+          )
+          for type in "${{ types[@] }}"; do
+            dir="output/$(echo "$type" | tr '.' '_')"
+            mkdir -p "$dir"
+            echo "===== $type =====" | tee -a output/INDEX.txt
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "$dir" "$dll" \
+              >>output/INDEX.txt 2>>output/errors.log || true
+            find "$dir" -type f -name '*.cs' -size +0c -print >>output/INDEX.txt
+          done
+          find output -type f -name '*.cs' -size +0c -print
+
+      - name: Upload localization support source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-localization-support-types-1-62-2
+          path: output/**
+          if-no-files-found: warn
+          retention-days: 14

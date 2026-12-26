@@ -149,13 +149,13 @@ jobs:
             >restart-dependencies/enter-front-end-game/ilspy.stdout.log \
             2>restart-dependencies/enter-front-end-game/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-            --type "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0" --languageversion CSharp7_3 \
+            --type "COW.COWGameEntry" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/enter-front-end-game-closure-ctor/decompiled \
             restart-dependencies/enter-front-end-game-closure-ctor/Assembly-CSharp.dll \
             >restart-dependencies/enter-front-end-game-closure-ctor/ilspy.stdout.log \
             2>restart-dependencies/enter-front-end-game-closure-ctor/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-            --type "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0" --languageversion CSharp7_3 \
+            --type "COW.COWGameEntry" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/enter-front-end-game-closure-action/decompiled \
             restart-dependencies/enter-front-end-game-closure-action/Assembly-CSharp.dll \
             >restart-dependencies/enter-front-end-game-closure-action/ilspy.stdout.log \

@@ -96,23 +96,35 @@ The targeted recoveries show:
 | `EnterFrontEndGame` closure constructor | `0x00A184CC` | 8 | pending separate selector | pending | now in recovery scope |
 | `EnterFrontEndGame` callback `<>m__0` | `0x00A184F0` | 184 | pending separate selector | pending | now in recovery scope |
 
-### RefreshConfigData — explicit blocker
+### RefreshConfigData — receiver resolved, method still blocked
 
-Metadata says `RefreshConfigData()` is an instance method, but the generated body has no recovered `this` local and its only analyzer warning is `'this' local not found (operand: r0)`. The caller's ARM sequence sets `r0=0` for static `InitModules`, then immediately branches to `RefreshConfigData` without reloading the saved `this` register. This is not yet a proven safe call convention. The callee does not use `this` in the generated C# body, but its 16,296-byte body still has major static-screen blockers: 373 stack-category annotations, 80 `Unsafe.Read` calls, 46 null-pointer dereferences, 391 raw-pointer dereferences and 104 native static fallbacks. Do not integrate this method yet.
+Metadata says `RefreshConfigData()` is an instance method. The caller's ARM sequence sets `r0=0` for static `InitModules`, then calls `RefreshConfigData` without restoring the saved `this` register. The native callee prologue at `0x00A12384` immediately overwrites incoming `r0` with its class-initialization guard address before preserving or reading a receiver. The generated body does not use `this`; its only analyzer warning is `'this' local not found (operand: r0)`. The null receiver is therefore unused by this native method body; this receiver concern is resolved.
 
-### EnterFrontEndGame — closure dependency
+The 16,296-byte method remains unsafe to integrate. Its independent source audit found 373 stack-category annotations, 80 `Unsafe.Read` calls, 46 null-pointer dereferences, 391 raw-pointer dereferences and 104 native static fallbacks.
 
-The emitted body creates a closure carrying the active `Scene`, reads the `GameEngine` field, clears the pause flag, builds an `Action` targeting `<EnterFrontEndGame>c__AnonStorey0.<>m__0`, and passes that delegate to `GameEngine.LoadAndRun<T>`. The closure constructor and callback were intentionally excluded by the earlier single-method recovery. They are now added as separate recovery selectors in the dependency workflow.
+### EnterFrontEndGame — parent method and closure
 
-The C# auditor has also been corrected to understand IL2CPP nested type names using `+` and compiler-generated method names beginning with `<` (such as `<>m__0`). This prevents false `NO_SOURCE` results for nested closure methods.
+A combined recover-only selector recovers the parent method, closure constructor and callback into one DLL. The nested type is preserved in the same C# file as the parent. Workflow [51965631199](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51965631199) confirmed generation of all three native bodies.
+
+Metadata for the nested type is exact:
+- Type: `COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0`, token `0x020001AE`.
+- Captured field: `scene`, type `UnityEngine.SceneManagement.Scene`, offset +8.
+- Constructor: `0x00A184CC`, token `0x06000873`, 8 native bytes, 3 ISIL, 1 CIL.
+- Callback: `<>m__0`, `0x00A184F0`, token `0x06000874`, 184 native bytes, 76 ISIL, 117 CIL.
+- Parent fields: `m_GameEngine` at +12 and `<Paused>k__BackingField` at +20.
+
+The parent body captures the active Unity Scene, reads GameEngine, clears Paused, creates an Action targeting `<>m__0`, and calls `GameEngine.LoadAndRun<T>(null, true, action)`. The callback invokes `GameStartup.CloseLauncher()` and then `SceneManager.UnloadSceneAsync(scene)`.
+
+The parent C# audit is BLOCKED by 1 Unsafe.Read, 2 null-pointer dereferences, 10 raw-pointer dereferences and 5 native-static fallbacks. The callback audit is BLOCKED by 1 stack-category mismatch (Expected VT, got I4), 1 Unsafe.Read, 12 raw-pointer dereferences and 5 native-static fallbacks. Neither is safe to integrate yet.
+
+ILSpy suppresses the explicit parameterless closure constructor from C# output because it is equivalent to a default constructor. The dedicated native-evidence-gated checker now verifies the exact nested type, absence of an explicit C# body, and native record (pointer `0x00A184CC`, 8 bytes, 3 ISIL, 1 CIL, 0 NotImplemented, no stack failure, no warnings). It returns `TRIVIAL_DEFAULT_CONSTRUCTOR` only when all evidence matches. Workflow [51966643845](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51966643845) verified that result.
 
 ## 4. Remaining blockers
 
-1. Recover and audit the closure constructor and `<>m__0`; do not treat `EnterFrontEndGame` as self-contained until the callback is understood.
-2. Resolve IL2CPP runtime static/type references and raw-pointer operations before integrating recovered methods.
-3. Resolve the `RefreshConfigData` receiver / `r0` call convention against both native caller and callee behavior.
-4. Keep `Restart` C# quality gate blocked until all 24 raw pointer expressions and 8 native-static fallbacks are resolved.
-5. Recover `COWGameEntry.Awake` and `Start` independently; neither is validated as integrated.
-6. Run Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android build and device startup only after the source/scene bindings have been validated.
+1. Resolve parent/callback IL2CPP runtime static and raw-pointer operations before integrating either method.
+2. Resolve the callback's VT/I4 evaluation-stack mismatch and verify the GameStartup singleton reference.
+3. Keep `Restart` C# quality gate blocked until its 24 raw pointer expressions and 8 native-static fallbacks are resolved.
+4. Recover `COWGameEntry.Awake` and `Start` independently; neither is validated as integrated.
+5. Run Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android build and device startup only after source/scene bindings have been validated.
 
 **No Unity Assets were changed in this audit.** PR #34 remains open/unmerged. No claim is made that the game currently boots, authenticates with Garena, or completes online Clash Squad.

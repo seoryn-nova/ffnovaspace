@@ -11,12 +11,9 @@ CELLS = [
     (0x04134C60, "class-init byte flag checked and set by Restart"),
     (0x040560E8, "PIC indirection used by initial runtime helper"),
     (0x040560EC, "PIC indirection used by class-init lazy helper"),
-    (0x0404C3D8, "TypeInfo indirection used before the +1608 static read"),
+    (0x0404C3D8, "source TypeInfo indirection before the +1608 static read"),
     (0x0405606C, "TypeInfo indirection before the +1608 read guard"),
-    (0x04055D6C, "TypeInfo indirection before the +8 static write"),
-    (0x04055D68, "candidate class/type slot adjacent to prior candidate"),
-    (0x04055D6C, "candidate class/type slot from prior lookup"),
-    (0x0404C3D8, "prior source TypeInfo candidate"),
+    (0x04055D6C, "destination TypeInfo indirection before the +8 static write"),
 ]
 HELPER = 0x00775150
 

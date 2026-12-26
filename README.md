@@ -34,7 +34,7 @@ A partial, version-aligned C# source closure is now tracked under `Assets/Script
 - **127 C# source files** and **127 matching .meta files** are currently tracked.
 - The restored subset includes Unity-2018-compatible NGUI sources, Launcher SDK / startup components, localization sources, and the custom FFNOVA network initializer.
 - This remains a dependency subset, not the complete original Unity source tree.
-- `Assembly-CSharp.csproj` contains **9,033 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,922 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
+- `Assembly-CSharp.csproj` contains **9,049 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,922 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
 - The Launcher scene currently has 11 non-empty `m_Script` GUID references. Ten have matching tracked script metadata. The remaining unresolved reference is `COW.FrontEndClickEffect` with GUID `f769e1854050a0e418cf1e783fc7147c`; its source is pending complete recovery and audit.
 - A focused CI harness compiled 14 Launcher-core / FFNOVA transport source files against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 1 warning**. The warning is in a test-only access stub. This is not a Unity Editor compile.
 - Repository structure validation passed for the source-closure update.

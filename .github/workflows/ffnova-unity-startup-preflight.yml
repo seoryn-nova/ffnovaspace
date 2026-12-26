@@ -1,0 +1,65 @@
+name: FFNOVA Unity Startup Preflight
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-unity-startup-preflight.yml'
+      - 'Assets/Scenes/Launcher.unity'
+      - 'Assets/Scenes/Launcher.unity.meta'
+      - 'Assets/Scripts/**'
+      - 'ProjectSettings/EditorBuildSettings.asset'
+      - 'ProjectSettings/ProjectVersion.txt'
+      - 'Assembly-CSharp.csproj'
+      - 'Tools/UnityPreflight/**'
+      - 'Tests/UnityPreflight/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  startup-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test Unity startup auditor
+        run: python -m unittest discover -s Tests/UnityPreflight -p 'test_*.py' -v
+      - name: Audit Launcher scene and source closure
+        id: audit
+        continue-on-error: true
+        run: |
+          mkdir -p Reports/UnityPreflight
+          python Tools/UnityPreflight/audit_unity_startup.py \\
+            --project-root . \\
+            --output Reports/UnityPreflight/startup-preflight.json
+      - name: Publish startup preflight report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-unity-startup-preflight
+          path: Reports/UnityPreflight/startup-preflight.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Fail if Unity startup is not ready
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("Reports/UnityPreflight/startup-preflight.json").read_text())
+          print("STATUS:", report["status"])
+          print("ACTUAL_CSHARP_FILES:", report["actual_asset_csharp_files"])
+          print("MISSING_STARTUP_SOURCES:", len(report["missing_required_startup_sources"]))
+          print("LAUNCHER_SCRIPT_REFERENCE_ERRORS:", len(report["launcher_scene"]["unresolved_script_references"]))
+          print("MISSING_PROJECT_SOURCES:", report["project_compile_list"]["missing_source_count"])
+          for blocker in report["blockers"]:
+              print("BLOCKER:", blocker)
+          raise SystemExit(0 if report["status"] != "BLOCKED" else 1)
+          PY

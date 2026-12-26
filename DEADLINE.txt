@@ -2068,3 +2068,50 @@ No Unity Assets were modified.
 PR #34 remains OPEN / NOT MERGED.
 No Unity Editor compile, Play Mode, APK launch, Garena authentication or
 online Clash Squad proof is claimed.
+
+======================================================================
+CHECKPOINT #51 — 2026-12-26 — LAUNCHER CLOSE INHERITANCE RECOVERED
+======================================================================
+
+Metadata confirms:
+  GameStartup.instance: static COW.GameStartup field offset +0.
+  GameStartup.CloseLauncher(): instance VA 0x010E9300, token 0x0600DC1F.
+  GameStartup.m_LaucherController: COW.UILauncherController offset +52.
+  COW.UILauncherController token 0x0200279F, base type GCommon.UIBaseController.
+  It does not declare a Close override.
+  GCommon.UIBaseController.Close(): instance VA 0x01E815E0, token 0x0600FF14.
+
+GameStartup.CloseLauncher recovery:
+  Generated CIL and C# confirms null-check -> inherited Close() -> null field.
+  C# screen BLOCKED: 8 raw pointer dereferences, 4 static fallbacks.
+
+UIBaseController.Close native recovery:
+  Workflow 51969794648; method 0x01E815E0; 1,220 bytes;
+  575 ISIL / 693 CIL; 0 NotImplemented; CIL stack audit passed;
+  no analysis warnings.
+  C# screen BLOCKED: 1 stack category mismatch, 5 Unsafe.Read,
+  51 raw pointers, 13 native static fallbacks.
+  Recovered semantic flow: idempotent IsClosed check; remove root and parent
+  controller links; recursively close child controllers; OnUIClose; detach
+  transform parent; set IsClosed; OnUIDestory + OnUIDestroy; Destroy GameObject.
+
+UIBaseController is not yet restored as a Unity source file and no Assets were
+modified. The callback close chain is semantically mapped but not Unity-ready.
+Artifact ID 17920138684; SHA-256
+62ee51bbd6a9d109bd7113d23e0e550a30846a422a323c149a0f00814a63199c.
+
+Scene value type:
+  UnityEngine.SceneManagement.Scene is a value type, native size 4 bytes;
+  m_Handle is System.Int32 at offset 0. SceneManager.UnloadSceneAsync(Scene)
+  is static VA 0x029E6598 / token 0x060009A2. The VT/I4 callback stack warning
+  remains blocked; this layout may explain the representation but is not
+  sufficient to waive the audit.
+
+The callback chain is now:
+  EnterFrontEndGame -> closure Action -> GameStartup.CloseLauncher
+    -> UIBaseController.Close -> SceneManager.UnloadSceneAsync(Scene).
+The parent/closure and inherited close methods have native bodies recovered,
+but their generated C# outputs remain blocked by raw pointers/static refs.
+
+PR #34 remains OPEN / NOT MERGED. No Unity Editor compile, Play Mode, APK,
+Garena authentication, or online Clash Squad proof. No Unity Assets changed.

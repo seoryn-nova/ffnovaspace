@@ -58,7 +58,7 @@ public sealed class NetworkInitializer : MonoBehaviour
             return;
         }
 
-        _deviceId = SystemInfo.deviceUniqueIdentifier ?? "";
+        _deviceId = string.Empty; // device_id is optional in the FFNOVA guest ClientHello.
         _platform = Application.platform.ToString();
         _running = true;
         _connectionLoop = Task.Run((Func<Task>)RunConnectionLoopAsync);

@@ -78,6 +78,31 @@ jobs:
           printf '%s\n' "$code" > merged-recovery/csharp-quality-exit-code.txt
           cat merged-recovery/csharp-quality-report.json
 
+      - name: Compile merged recovered CSharp at C# 7.3
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          source_dir="merged-recovery/Source/Assembly-CSharp"
+          reference_dir="merged-recovery/References"
+          if [ -d "$source_dir" ] && [ -d "$reference_dir" ]; then
+            python3 Tools/RecoveryAudit/compile_recovered_csharp73.py \
+              --source-dir "$source_dir" \
+              --reference-dir "$reference_dir" \
+              --work-dir merged-recovery/csharp73-build \
+              --report merged-recovery/csharp73-compile-report.json \
+              > merged-recovery/csharp73-compile-screen.log 2>&1
+            code=$?
+          else
+            mkdir -p merged-recovery
+            code=3
+            echo '{"source_compile_passed":false,"fatal":"Merged CSharp source or references are missing."}' \
+              > merged-recovery/csharp73-compile-report.json
+          fi
+          printf '%s\n' "$code" > merged-recovery/csharp73-compile-exit-code.txt
+          cat merged-recovery/csharp73-compile-report.json
+          tail -n 80 merged-recovery/csharp73-compile-screen.log 2>/dev/null || true
+
       - name: Preserve merged recovery artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -103,6 +128,8 @@ jobs:
           report = json.loads(report_path.read_text(encoding="utf-8"))
           quality_path = root / "csharp-quality-report.json"
           quality = json.loads(quality_path.read_text(encoding="utf-8")) if quality_path.exists() else {"quality": "NO_SOURCE"}
+          compile_path = root / "csharp73-compile-report.json"
+          compile_report = json.loads(compile_path.read_text(encoding="utf-8")) if compile_path.exists() else {}
 
           failures = []
           if report.get("failed_or_incomplete_shards"):
@@ -118,12 +145,20 @@ jobs:
               )
           if quality.get("quality") in {"NO_SOURCE", "BLOCKED"}:
               failures.append("merged CSharp static source screen is " + str(quality.get("quality")))
+          if compile_report.get("build_exit_code") != 0:
+              failures.append(
+                  "merged recovered CSharp did not compile at language version 7.3; errors: "
+                  + str(compile_report.get("compiler_error_count", "unknown"))
+              )
 
           print(json.dumps({
               "merged_source_file_count": report.get("merged_source_file_count"),
               "merged_selected_method_audit_records": report.get("merged_selected_method_audit_records"),
               "selected_method_status_counts": report.get("selected_method_status_counts"),
               "source_quality": quality.get("quality"),
+              "csharp73_compile_passed": compile_report.get("build_exit_code") == 0,
+              "csharp73_compiler_error_count": compile_report.get("compiler_error_count"),
+              "unity_editor_compile_passed": False,
               "integration_ready": False,
               "failures": failures,
           }, indent=2))

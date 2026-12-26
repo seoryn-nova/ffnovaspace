@@ -57,7 +57,7 @@ internal static class Program
             "Partial-memory hooks should preserve their observed state behavior.");
 
         Console.WriteLine("PASS: GCommon singleton module lifecycle regression suite.");
-        Console.WriteLine("Assertions: 12; modules: 2; registry order: A -> B.");
+        Console.WriteLine("Checks: lazy singleton creation, constructor registration, init idempotence, cleanup reset, unload/reload flags, and registration order.");
     }
 
     private static void Assert(bool condition, string message)

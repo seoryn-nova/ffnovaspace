@@ -48,17 +48,17 @@ jobs:
                   text = meta.read_text(encoding="utf-8", errors="replace")
               except OSError:
                   continue
-              match = re.search(r"(?m)^guid:\\s*([0-9a-f]{32})\\s*$", text)
+              match = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", text)
               if match:
                   all_locations.setdefault(match.group(1), []).append(meta.as_posix())
 
           scene = Path("Assets/Scenes/Launcher.unity").read_text(encoding="utf-8", errors="replace")
-          null_script_refs = re.findall(r"m_Script:\\s*\\{fileID:\\s*0\\}", scene)
+          null_script_refs = re.findall(r"m_Script:\s*\{fileID:\s*0\}", scene)
           if null_script_refs:
               raise SystemExit(f"Launcher contains {len(null_script_refs)} MonoBehaviour components with a null m_Script reference.")
 
           scene_guids = re.findall(
-              r"m_Script:\\s*\\{fileID:\\s*11500000,\\s*guid:\\s*([0-9a-f]{32}),\\s*type:\\s*3\\}",
+              r"m_Script:\s*\{fileID:\s*11500000,\s*guid:\s*([0-9a-f]{32}),\s*type:\s*3\}",
               scene
           )
           unique = sorted(set(scene_guids))

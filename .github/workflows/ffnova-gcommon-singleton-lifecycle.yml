@@ -19,8 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout current sources
+      - name: Checkout GCommon lifecycle source closure
         uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/GCommon/ISingletonModule.cs
+            Assets/Scripts/GCommon/SingletonModule.cs
+            Assets/Scripts/GCommon/SingletonModuleAppContext.cs
+            Tests/GCommonSingletonModules/GCommonSingletonModules.csproj
+            Tests/GCommonSingletonModules/Program.cs
+          sparse-checkout-cone-mode: false
 
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4

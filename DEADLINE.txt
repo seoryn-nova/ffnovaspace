@@ -1578,3 +1578,12 @@ Checkpoint #43 — verified the soft-restart cleanup/reinit call chain from
 repository source plus the recovered COWGameEntry artifact; added an executable
 module lifecycle regression test; passed full Launcher touchHint Animator and
 GCommon metadata integrity checks. This is not a playable Unity build.
+Method-level recovery audit for the call chain (workflow run 51879026148):
+  GameStartup.Restart(): Generated; 272 ISIL; 0 NotImplemented; no warnings.
+  GameStartup.LaunchGame(bool): GeneratedWithWarnings; 430 ISIL; 0 NotImplemented;
+    one stack-height-divergence analysis warning.
+  COWGameEntry.Restart(): GeneratedWithNotImplemented; 113 ISIL; 2 NotImplemented;
+    no CIL stack-audit failure.
+Do not treat the full call chain as fully recovered: LaunchGame has a warning and
+COWGameEntry.Restart retains two unsupported instructions. The method-level call
+order is visible; the full COWGameEntry class remains blocked by native-layout issues.

@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -152,22 +152,13 @@ public class ByteReader
 				if (end < max)
 				{
 					int ch = mBuffer[end++];
-					
-					if (ch == '\r' && end < max && mBuffer[end] == '\n')
-					{
-						var line = ReadLine(mBuffer, mOffset, end - mOffset - 1);
-						mOffset = ++end;
-						return line;
-					}
-					else if (ch != '\n') continue;
+					if (ch != '\n' && ch != '\r') continue;
 				}
 				else ++end;
 
-				{
-					string line = ReadLine(mBuffer, mOffset, end - mOffset - 1);
-					mOffset = end;
-					return line;
-				}
+				string line = ReadLine(mBuffer, mOffset, end - mOffset - 1);
+				mOffset = end;
+				return line;
 			}
 		}
 		mOffset = max;
@@ -185,11 +176,15 @@ public class ByteReader
 
 		while (canRead)
 		{
-			var line = ReadLine();
+			string line = ReadLine();
 			if (line == null) break;
 			if (line.StartsWith("//")) continue;
 
-			var split = line.Split(separator, 2, System.StringSplitOptions.RemoveEmptyEntries);
+#if UNITY_FLASH
+			string[] split = line.Split(separator, System.StringSplitOptions.RemoveEmptyEntries);
+#else
+			string[] split = line.Split(separator, 2, System.StringSplitOptions.RemoveEmptyEntries);
+#endif
 
 			if (split.Length == 2)
 			{
@@ -249,15 +244,13 @@ public class ByteReader
 					{
 						if (i + 1 >= imax)
 						{
-							var s = line.Substring(wordStart, i - wordStart).Replace("\"\"", "\"");
-							mTemp.Add(s);
+							mTemp.Add(line.Substring(wordStart, i - wordStart).Replace("\"\"", "\""));
 							return mTemp;
 						}
 
 						if (line[i + 1] != '"')
 						{
-							var s = line.Substring(wordStart, i - wordStart).Replace("\"\"", "\"");
-							mTemp.Add(s);
+							mTemp.Add(line.Substring(wordStart, i - wordStart).Replace("\"\"", "\""));
 							insideQuotes = false;
 
 							if (line[i + 1] == ',')

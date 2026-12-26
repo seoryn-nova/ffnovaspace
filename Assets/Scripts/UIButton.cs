@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -77,8 +77,7 @@ public class UIButton : UIButtonColor
 	[System.NonSerialized] UISprite mSprite;
 	[System.NonSerialized] UI2DSprite mSprite2D;
 	[System.NonSerialized] string mNormalSprite;
-	[System.NonSerialized] Sprite mNormalSprite2D;
-	[System.NonSerialized] int mIgnoreFrame = 0;
+	[System.NonSerialized] UnityEngine.Sprite mNormalSprite2D;
 
 	/// <summary>
 	/// Whether the button should be enabled.
@@ -89,34 +88,39 @@ public class UIButton : UIButtonColor
 		get
 		{
 			if (!enabled) return false;
-			Collider c;
-			if (TryGetComponent(out c)) return c.enabled;
-			Collider2D c2;
-			if (TryGetComponent(out c2)) return c2.enabled;
-			return true;
+#if UNITY_4_3 || UNITY_4_5 || UNITY_4_6 || UNITY_4_7
+			var col = collider;
+#else
+			var col = gameObject.GetComponent<Collider>();
+#endif
+			if (col && col.enabled) return true;
+			var c2d = GetComponent<Collider2D>();
+			return (c2d && c2d.enabled);
 		}
 		set
 		{
 			if (isEnabled != value)
 			{
-				Collider c;
-				var instant = !gameObject.activeInHierarchy;
-
-				if (TryGetComponent(out c))
+#if UNITY_4_3 || UNITY_4_5 || UNITY_4_6 || UNITY_4_7
+				var col = collider;
+#else
+				var col = gameObject.GetComponent<Collider>();
+#endif
+				if (col != null)
 				{
-					c.enabled = value;
-					var buttons = GetComponents<UIButtonColor>();
-					foreach (var btn in buttons) btn.SetState(value ? State.Normal : State.Disabled, instant);
+					col.enabled = value;
+					var buttons = GetComponents<UIButton>();
+					foreach (UIButton btn in buttons) btn.SetState(value ? State.Normal : State.Disabled, false);
 				}
 				else
 				{
-					Collider2D c2;
+					var c2d = GetComponent<Collider2D>();
 
-					if (TryGetComponent(out c2))
+					if (c2d != null)
 					{
-						c2.enabled = value;
-						var buttons = GetComponents<UIButtonColor>();
-						foreach (var btn in buttons) btn.SetState(value ? State.Normal : State.Disabled, instant);
+						c2d.enabled = value;
+						var buttons = GetComponents<UIButton>();
+						foreach (UIButton btn in buttons) btn.SetState(value ? State.Normal : State.Disabled, false);
 					}
 					else enabled = value;
 				}
@@ -205,8 +209,6 @@ public class UIButton : UIButtonColor
 			return;
 		}
 #endif
-		mIgnoreFrame = Time.frameCount;
-
 		if (isEnabled)
 		{
 			if (mInitDone) OnHover(UICamera.hoveredObject == gameObject);
@@ -240,12 +242,9 @@ public class UIButton : UIButtonColor
 
 	protected virtual void OnClick ()
 	{
-		if (mIgnoreFrame == Time.frameCount) return;
-
 		if (current == null && isEnabled && UICamera.currentTouchID != -2 && UICamera.currentTouchID != -3)
 		{
 			current = this;
-			mIgnoreFrame = Time.frameCount;
 			EventDelegate.Execute(onClick);
 			current = null;
 		}

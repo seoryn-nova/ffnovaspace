@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -34,7 +34,6 @@ public abstract class UITweener : MonoBehaviour
 		Once,
 		Loop,
 		PingPong,
-		PersistentLoop,		// Persistent style is like normal Loop, except it uses Time.time/duration rather than elapsed time
 	}
 
 	/// <summary>
@@ -71,16 +70,6 @@ public abstract class UITweener : MonoBehaviour
 
 	[HideInInspector]
 	public float delay = 0f;
-
-	public enum DelayAffects
-	{
-		Forward,
-		Reverse,
-		Both,
-	}
-
-	[HideInInspector]
-	public DelayAffects delayAffects = DelayAffects.Both;
 
 	/// <summary>
 	/// How long is the duration of the tween?
@@ -181,67 +170,48 @@ public abstract class UITweener : MonoBehaviour
 	protected void Update () { if (!useFixedUpdate) DoUpdate(); }
 	protected void FixedUpdate () { if (useFixedUpdate) DoUpdate(); }
 
-	static double Fract (double val) { return val - System.Math.Floor(val); }
-
 	/// <summary>
 	/// Update the tweening factor and call the virtual update function.
 	/// </summary>
 
 	protected void DoUpdate ()
 	{
-		if (style == Style.PersistentLoop)
+		float delta = ignoreTimeScale && !useFixedUpdate ? Time.unscaledDeltaTime : Time.deltaTime;
+		float time = ignoreTimeScale && !useFixedUpdate ? Time.unscaledTime : Time.time;
+
+		if (!mStarted)
 		{
-			var time = useFixedUpdate ? Time.unscaledTimeAsDouble : Time.timeAsDouble;
-
-			if (!mStarted)
-			{
-				mStarted = true;
-				mStartTime = (float)time;
-			}
-
-			mFactor = (duration > 0f) ? (float)Fract((time + delay) / duration) : 0f;
+			delta = 0;
+			mStarted = true;
+			mStartTime = time + delay;
 		}
-		else
+
+		if (time < mStartTime) return;
+
+		// Advance the sampling factor
+		mFactor += (duration == 0f) ? 1f : amountPerDelta * delta * timeScale;
+
+		// Loop style simply resets the play factor after it exceeds 1.
+		if (style == Style.Loop)
 		{
-			float delta = ignoreTimeScale && !useFixedUpdate ? Time.unscaledDeltaTime : Time.deltaTime;
-			float time = ignoreTimeScale && !useFixedUpdate ? Time.unscaledTime : Time.time;
-
-			if (!mStarted)
+			if (mFactor > 1f)
 			{
-				delta = 0;
-				mStarted = true;
-				mStartTime = time;
-				if (amountPerDelta > 0f && (delayAffects == DelayAffects.Both || delayAffects == DelayAffects.Forward)) mStartTime += delay;
-				else if (amountPerDelta < 0f && (delayAffects == DelayAffects.Both || delayAffects == DelayAffects.Reverse)) mStartTime += delay;
+				mFactor -= Mathf.Floor(mFactor);
 			}
-
-			if (time < mStartTime) return;
-
-			// Advance the sampling factor
-			mFactor += (duration == 0f) ? 1f : amountPerDelta * delta * timeScale;
-
-			// Loop style simply resets the play factor after it exceeds 1.
-			if (style == Style.Loop)
+		}
+		else if (style == Style.PingPong)
+		{
+			// Ping-pong style reverses the direction
+			if (mFactor > 1f)
 			{
-				if (mFactor > 1f)
-				{
-					mFactor -= Mathf.Floor(mFactor);
-				}
+				mFactor = 1f - (mFactor - Mathf.Floor(mFactor));
+				mAmountPerDelta = -mAmountPerDelta;
 			}
-			else if (style == Style.PingPong)
+			else if (mFactor < 0f)
 			{
-				// Ping-pong style reverses the direction
-				if (mFactor > 1f)
-				{
-					mFactor = 1f - (mFactor - Mathf.Floor(mFactor));
-					mAmountPerDelta = -mAmountPerDelta;
-				}
-				else if (mFactor < 0f)
-				{
-					mFactor = -mFactor;
-					mFactor -= Mathf.Floor(mFactor);
-					mAmountPerDelta = -mAmountPerDelta;
-				}
+				mFactor = -mFactor;
+				mFactor -= Mathf.Floor(mFactor);
+				mAmountPerDelta = -mAmountPerDelta;
 			}
 		}
 
@@ -324,7 +294,7 @@ public abstract class UITweener : MonoBehaviour
 	/// Mark as not started when finished to enable delay on next play.
 	/// </summary>
 
-	protected virtual void OnDisable () { mStarted = false; }
+	void OnDisable () { mStarted = false; }
 
 	/// <summary>
 	/// Immediately finish the tween animation, if it's active.
@@ -426,14 +396,12 @@ public abstract class UITweener : MonoBehaviour
 	/// Play the tween forward.
 	/// </summary>
 
-	[ContextMenu("Play forward")]
 	public void PlayForward () { Play(true); }
 
 	/// <summary>
 	/// Play the tween in reverse.
 	/// </summary>
 	
-	[ContextMenu("Play in reverse")]
 	public void PlayReverse () { Play(false); }
 
 	/// <summary>

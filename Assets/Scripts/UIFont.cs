@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 // Dynamic font support contributed by the NGUI community members:
@@ -36,21 +36,6 @@ public class UIFont : MonoBehaviour, INGUIFont
 	[System.NonSerialized] UISpriteData mSprite = null;
 	[System.NonSerialized] int mPMA = -1;
 	[System.NonSerialized] int mPacked = -1;
-
-	/// <summary>
-	/// Explicitly specified font type. Legacy behaviour would always determine this automatically in the past.
-	/// </summary>
-
-	public NGUIFontType type
-	{
-		get
-		{
-			if (replacement != null) return NGUIFontType.Reference;
-			if (dynamicFont != null) return NGUIFontType.Dynamic;
-			return NGUIFontType.Bitmap;
-		}
-		set { }
-	}
 
 	/// <summary>
 	/// Access to the BMFont class directly.
@@ -181,8 +166,6 @@ public class UIFont : MonoBehaviour, INGUIFont
 			}
 		}
 	}
-
-	public INGUIAtlas symbolAtlas { get { return atlas; } }
 
 	/// <summary>
 	/// Convenience method that returns the chosen sprite inside the atlas.
@@ -397,25 +380,6 @@ public class UIFont : MonoBehaviour, INGUIFont
 	}
 
 	/// <summary>
-	/// This feature was added after deprecating this class, so it's not actually used here.
-	/// </summary>
-
-	public int spaceWidth
-	{
-		get
-		{
-			var rep = replacement;
-			if (rep != null) return rep.spaceWidth;
-			return 0;
-		}
-		set
-		{
-			var rep = replacement;
-			if (rep != null) rep.spaceWidth = value;
-		}
-	}
-
-	/// <summary>
 	/// Retrieves the sprite used by the font, if any.
 	/// </summary>
 
@@ -435,8 +399,7 @@ public class UIFont : MonoBehaviour, INGUIFont
 				if (mSprite == null) mFont.spriteName = null;
 				else UpdateUVRect();
 
-				var sym = symbols;
-				for (int i = 0, imax = sym.Count; i < imax; ++i) sym[i].MarkAsChanged();
+				for (int i = 0, imax = mSymbols.Count; i < imax; ++i) symbols[i].MarkAsChanged();
 			}
 			return mSprite;
 		}
@@ -620,17 +583,16 @@ public class UIFont : MonoBehaviour, INGUIFont
 		{
 			var lbl = labels[i];
 
-			if (lbl.enabled && NGUITools.GetActive(lbl.gameObject) && NGUITools.CheckIfRelated(this, lbl.font as INGUIFont))
+			if (lbl.enabled && NGUITools.GetActive(lbl.gameObject) && NGUITools.CheckIfRelated(this, lbl.bitmapFont as INGUIFont))
 			{
-				var fnt = lbl.font;
-				lbl.font = null;
-				lbl.font = fnt;
+				var fnt = lbl.bitmapFont;
+				lbl.bitmapFont = null;
+				lbl.bitmapFont = fnt;
 			}
 		}
 
 		// Clear all symbols
-		var sym = symbols;
-		for (int i = 0, imax = sym.Count; i < imax; ++i) sym[i].MarkAsChanged();
+		for (int i = 0, imax = symbols.Count; i < imax; ++i) symbols[i].MarkAsChanged();
 	}
 
 	/// <summary>
@@ -683,13 +645,13 @@ public class UIFont : MonoBehaviour, INGUIFont
 	{
 		for (int i = 0, imax = mSymbols.Count; i < imax; ++i)
 		{
-			var sym = mSymbols[i];
+			BMSymbol sym = mSymbols[i];
 			if (sym.sequence == sequence) return sym;
 		}
 
 		if (createIfMissing)
 		{
-			var sym = new BMSymbol();
+			BMSymbol sym = new BMSymbol();
 			sym.sequence = sequence;
 			mSymbols.Add(sym);
 			return sym;
@@ -711,13 +673,13 @@ public class UIFont : MonoBehaviour, INGUIFont
 		// Run through all symbols
 		for (int i = 0; i < count; ++i)
 		{
-			var sym = mSymbols[i];
+			BMSymbol sym = mSymbols[i];
 
 			// If the symbol's length is longer, move on
 			int symbolLength = sym.length;
 			if (symbolLength == 0 || textLength < symbolLength) continue;
 
-			var match = true;
+			bool match = true;
 
 			// Match the characters
 			for (int c = 0; c < symbolLength; ++c)
@@ -739,12 +701,11 @@ public class UIFont : MonoBehaviour, INGUIFont
 	/// Add a new symbol to the font.
 	/// </summary>
 
-	public BMSymbol AddSymbol (string sequence, string spriteName)
+	public void AddSymbol (string sequence, string spriteName)
 	{
-		var symbol = GetSymbol(sequence, true);
+		BMSymbol symbol = GetSymbol(sequence, true);
 		symbol.spriteName = spriteName;
 		MarkAsChanged();
-		return symbol;
 	}
 
 	/// <summary>
@@ -753,7 +714,7 @@ public class UIFont : MonoBehaviour, INGUIFont
 
 	public void RemoveSymbol (string sequence)
 	{
-		var symbol = GetSymbol(sequence, false);
+		BMSymbol symbol = GetSymbol(sequence, false);
 		if (symbol != null) symbols.Remove(symbol);
 		MarkAsChanged();
 	}
@@ -764,7 +725,7 @@ public class UIFont : MonoBehaviour, INGUIFont
 
 	public void RenameSymbol (string before, string after)
 	{
-		var symbol = GetSymbol(before, false);
+		BMSymbol symbol = GetSymbol(before, false);
 		if (symbol != null) symbol.sequence = after;
 		MarkAsChanged();
 	}

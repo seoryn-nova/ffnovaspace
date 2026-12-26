@@ -1,6 +1,6 @@
 //-------------------------------------------------
 //            NGUI: Next-Gen UI kit
-// Copyright © 2011-2023 Tasharen Entertainment Inc
+// Copyright © 2011-2019 Tasharen Entertainment Inc
 //-------------------------------------------------
 
 using UnityEngine;
@@ -462,9 +462,9 @@ public class UIAtlas : MonoBehaviour, INGUIAtlas
 			if (NGUITools.CheckIfRelated(this, lbl.atlas))
 			{
 				var atl = lbl.atlas;
-				var font = lbl.font;
-				lbl.font = null;
-				lbl.font = font;
+				var font = lbl.bitmapFont;
+				lbl.bitmapFont = null;
+				lbl.bitmapFont = font;
 #if UNITY_EDITOR
 				NGUITools.SetDirty(lbl);
 #endif

@@ -1,0 +1,117 @@
+name: FFNOVA Localization Type Recovery (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-ngui-localization-types-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-ngui-localization-types-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover-localization-types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 APK
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/ffnovaspace
+          ref: main
+          path: native
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+          sparse-checkout-cone-mode: false
+
+      - name: Verify exact MC2IL revision and checkout tool
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+
+      - name: Record input and tool provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk='native/free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk'
+          test -s "$apk"
+          stat -c 'APK bytes=%s' "$apk"
+          sha256sum "$apk"
+          actual="$(git -C mc2il rev-parse HEAD)"
+          test "$actual" = '5a35682c647e82ddb1104e3c0f36912b987c0899'
+          echo "MC2IL=$actual"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover localization and configuration types to C#
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p localization-type-recovery
+          set +e
+          timeout --signal=TERM --kill-after=60s 150m dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path native/free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only 'GCommon.LocManager,GCommon.LocComponent,GCommon.LocGlobalComponent,GCommon.LocLang,COW.GameConfig,COW.DefaultLanguageConfig' \
+            --output-to localization-type-recovery > localization-type-recovery/run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > localization-type-recovery/exit-code.txt
+          grep -E 'Generated CIL bodies:|ERROR|Exception|Failed|WARNING|CIL_STACK_AUDIT|Recovered' localization-type-recovery/run.log | tail -n 160 || true
+          find localization-type-recovery -type f -name '*.cs' | sort > localization-type-recovery/csharp-files.txt
+          echo "SOURCE_FILES=$(wc -l < localization-type-recovery/csharp-files.txt | tr -d ' ')"
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          test -s localization-type-recovery/csharp-files.txt
+
+      - name: Static audit recovered localization C#
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,re
+          root=Path('localization-type-recovery')
+          files=sorted(root.rglob('*.cs'))
+          reports=[]
+          patterns={
+            'unsafe_pointer':re.compile(r'\*\s*\([^\n;]*\*\)\s*(?!null\b)'),
+            'unsafe_read':re.compile(r'Unsafe\.Read\s*<'),
+            'native_static_fallback':re.compile(r'\(0uL\s*\+\s*\d+uL\)'),
+            'not_implemented':re.compile(r'NotImplementedException|NotImplemented'),
+            'excluded_body':re.compile(r'Method body excluded by --recover-only'),
+          }
+          for p in files:
+            s=p.read_text(encoding='utf-8',errors='replace')
+            counts={k:len(v.findall(s)) for k,v in patterns.items()}
+            reports.append({'file':str(p.relative_to(root)),'bytes':len(s.encode()),'counts':counts,'raw_pointer_or_placeholder':any(counts.values())})
+          summary={'source_file_count':len(files),'total_source_bytes':sum(p.stat().st_size for p in files),'files':reports,'status':'INSPECT_REQUIRED' if any(x['raw_pointer_or_placeholder'] for x in reports) else ('SOURCE_PRESENT' if files else 'NO_SOURCE')}
+          (root/'source-audit.json').write_text(json.dumps(summary,indent=2),encoding='utf-8')
+          print(json.dumps(summary,indent=2))
+          PY
+
+      - name: Upload recovered C# and source audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-localization-types-csharp-1-62-2
+          path: localization-type-recovery/**
+          if-no-files-found: warn
+          retention-days: 14

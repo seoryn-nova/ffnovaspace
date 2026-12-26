@@ -116,3 +116,10 @@ public void CloseLauncher()
 ```
 
 This source body is a plausible match to the named native method and the field metadata identifies m_LaucherController at offset +52. The original method body has now been added to the targeted dependency recovery workflow using selector COW.GameStartup::CloseLauncher; its CIL/C# audit result is pending. Do not treat the managed reconstruction as natively confirmed until that recovered body is compared.
+
+
+## 8. Scene value-type layout and callback stack note
+
+The later metadata probe [51968704058](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51968704058) confirms UnityEngine.SceneManagement.Scene is a value type with native size 4 bytes. Its only instance field is m_Handle (System.Int32) at offset 0. It also confirms SceneManager.UnloadSceneAsync(Scene) is a static overload returning AsyncOperation at VA 0x029E6598; the string overload is a different method at 0x029E6564.
+
+The callback CIL audit annotation `Expected VT, but got I4` may be related to Scene's 4-byte integer-handle representation, but this is not sufficient proof that the CIL stack category is safe. The callback remains BLOCKED until the actual CIL evaluation-stack type and native argument passing are reconciled; the source gate is not relaxed.

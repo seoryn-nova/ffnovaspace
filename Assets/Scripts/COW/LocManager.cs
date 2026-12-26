@@ -47,6 +47,9 @@ namespace GCommon
         private Dictionary<int, uint> m_LocTextHash;
         private Dictionary<string, uint> m_LocTextName;
         private List<string> m_LocTextTranslations;
+        // Preserves List.IndexOf semantics while avoiding repeated O(n) scans
+        // when loading the ~29k entries in loc_id.txt / loc_en.txt.
+        private Dictionary<string, int> m_LocTextFirstIndex;
         private string[] m_TypeList;
 
         public bool FlagFixArabicNameInOtherLanguage;
@@ -67,7 +70,8 @@ namespace GCommon
             m_LocAtlasSprite = new Dictionary<string, string>();
             m_LocTextHash = new Dictionary<int, uint>(CapacityLocTextHash);
             m_LocTextName = new Dictionary<string, uint>(CapacityLocTextName);
-            m_LocTextTranslations = new List<string>();
+            m_LocTextTranslations = new List<string>(1000);
+            m_LocTextFirstIndex = new Dictionary<string, int>(1000);
             m_DefaultFont = new Dictionary<string, Font>();
             m_TypeList = new[] { "text", "image" };
             NoArabicSupport = new LocOptions { NoArabic = true };
@@ -86,6 +90,7 @@ namespace GCommon
             m_LocTextName.Clear();
             m_LocAtlasSprite.Clear();
             m_LocTextTranslations.Clear();
+            m_LocTextFirstIndex.Clear();
 
             UIInput.DisplayModifier_Global = FixArabicCustomInput;
             UIInput.DefaultTextProvider_Global = GetUnfixedLocText;
@@ -321,35 +326,81 @@ namespace GCommon
             LocUseCase useCase,
             bool needOverWrite)
         {
+            translation = translation ?? string.Empty;
+
             uint oldFlag;
             if (dictionary.TryGetValue(key, out oldFlag))
             {
-                int oldIndex = (int)(oldFlag & LocTextIdxMask);
                 bool wasCleared = (oldFlag & LocTextFlagCleared) != 0;
 
+                // Existing live entries are left untouched when overwrite is
+                // disabled. Cleared entries are always eligible for restoration.
                 if (!needOverWrite && !wasCleared)
                     return;
 
+                int oldIndex = (int)(oldFlag & LocTextIdxMask);
                 if (oldIndex >= 0 && oldIndex < m_LocTextTranslations.Count)
                 {
-                    m_LocTextTranslations[oldIndex] = translation ?? string.Empty;
-                    uint useCaseBits = (uint)useCase << 24;
-                    dictionary[key] = useCaseBits | (uint)oldIndex;
+                    ReplaceTranslationAtIndex(oldIndex, translation);
+
+                    // The original code preserves the old LocUseCase bits when
+                    // restoring a Cleared entry; it only clears the high bit.
+                    if (wasCleared)
+                        dictionary[key] = oldFlag & ~LocTextFlagCleared;
+
                     return;
                 }
+
+                // A corrupt index should not poison the dictionary; allow the
+                // normal insertion path to allocate a fresh, valid index.
+                dictionary.Remove(key);
             }
 
-            int index = m_LocTextTranslations.IndexOf(translation ?? string.Empty);
-            if (index < 0)
+            int index;
+            if (!m_LocTextFirstIndex.TryGetValue(translation, out index))
             {
                 index = m_LocTextTranslations.Count;
                 if (index >= ushort.MaxValue)
                     return;
 
-                m_LocTextTranslations.Add(translation ?? string.Empty);
+                m_LocTextTranslations.Add(translation);
+                m_LocTextFirstIndex.Add(translation, index);
             }
 
             dictionary[key] = ((uint)useCase << 24) | (uint)index;
+        }
+
+        private void ReplaceTranslationAtIndex(int index, string translation)
+        {
+            string oldValue = m_LocTextTranslations[index];
+            if (string.Equals(oldValue, translation, StringComparison.Ordinal))
+                return;
+
+            m_LocTextTranslations[index] = translation;
+
+            int firstIndex;
+            if (m_LocTextFirstIndex.TryGetValue(oldValue, out firstIndex) &&
+                firstIndex == index)
+            {
+                m_LocTextFirstIndex.Remove(oldValue);
+
+                // If this text exists at another index, preserve the same
+                // first-match result that List<string>.IndexOf would return.
+                for (int i = 0; i < m_LocTextTranslations.Count; i++)
+                {
+                    if (string.Equals(m_LocTextTranslations[i], oldValue, StringComparison.Ordinal))
+                    {
+                        m_LocTextFirstIndex[oldValue] = i;
+                        break;
+                    }
+                }
+            }
+
+            if (!m_LocTextFirstIndex.TryGetValue(translation, out firstIndex) ||
+                index < firstIndex)
+            {
+                m_LocTextFirstIndex[translation] = index;
+            }
         }
 
         private bool TryGetTranslationFlagIndex(string stringID, out uint flagIndex)

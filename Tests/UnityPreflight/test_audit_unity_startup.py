@@ -86,7 +86,9 @@ MonoBehaviour:
         report = audit_project(self.root)
         self.assertEqual("STATIC_PREFLIGHT_PASS", report["status"])
         self.assertEqual([], report["blockers"])
-        self.assertEqual(1, len(report["launcher_scene"]["game_startup_components"]))
+        startup_components = report["launcher_scene"]["game_startup_components"]
+        self.assertEqual(2, len(startup_components))
+        self.assertEqual(1, sum(1 for component in startup_components if component["enabled"]))
 
     def test_duplicate_active_game_startup_is_blocked(self):
         scene = self.root / "Assets/Scenes/Launcher.unity"

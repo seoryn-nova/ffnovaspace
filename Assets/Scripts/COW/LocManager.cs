@@ -183,10 +183,6 @@ namespace GCommon
                 if (languageFonts.TryGetValue(language, out fontData) &&
                     fontData != null && fontData.Font != null)
                     return fontData.Font;
-
-                if (languageFonts.TryGetValue(LocLang.None, out fontData) &&
-                    fontData != null && fontData.Font != null)
-                    return fontData.Font;
             }
 
             return GetDefaultFont(fontSetName);
@@ -529,12 +525,12 @@ namespace GCommon
                 return;
 
             LocComponent component = label.GetComponent<LocComponent>();
-            if (component != null)
-            {
-                Font font = GetFont(component.FontSetName, language);
-                if (font != null)
-                    label.ambigiousFont = font;
-            }
+            if (component == null)
+                return;
+
+            Font font = GetFont(component.FontSetName, language);
+            if (font != null)
+                label.ambigiousFont = font;
 
             label.text = DoLoc(stringID, parameters);
         }

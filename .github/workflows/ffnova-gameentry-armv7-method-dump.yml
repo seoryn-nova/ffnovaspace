@@ -1,0 +1,66 @@
+name: FFNOVA COWGameEntry ARMv7 Method Byte Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Tools/RecoveryAudit/dump_armv7_method.py'
+      - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
+      - '.github/workflows/ffnova-gameentry-armv7-method-dump.yml'
+      - 'MC2IL_Input/libil2cpp.so'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-gameentry-armv7-method-dump
+  cancel-in-progress: true
+
+jobs:
+  extract-and-disassemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact ARMv7 native input and forensic tooling
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            Tools/RecoveryAudit/dump_armv7_method.py
+            Tests/RecoveryAudit/test_dump_armv7_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify the exact 1.62.2 IL2CPP binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fc b90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | tr -d ' ' | sha256sum -c -
+
+      - name: Test ELF32 ARM extraction logic
+        run: python3 -m unittest Tests/RecoveryAudit/test_dump_armv7_method.py -v
+
+      - name: Install ARMv7 disassembler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+
+      - name: Extract and disassemble COWGameEntry methods
+        run: |
+          set -euo pipefail
+          python3 Tools/RecoveryAudit/dump_armv7_method.py \
+            --binary MC2IL_Input/libil2cpp.so \
+            --output artifacts/cowgameentry-armv7 \
+            --target COWGameEntry.Awake \
+            --target COWGameEntry.Start \
+            --target COWGameEntry.Restart
+
+      - name: Upload method bytes and both disassembly modes
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cowgameentry-armv7-method-dump-1-62-2
+          path: artifacts/cowgameentry-armv7/**
+          if-no-files-found: error
+          retention-days: 14

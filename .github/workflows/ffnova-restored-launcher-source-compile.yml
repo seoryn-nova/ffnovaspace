@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-restored-launcher-source-compile.yml'
+      - 'Assets/Scripts/**/*.cs'
+      - 'Assets/Scripts/**/*.meta'
+      - 'Assembly-CSharp.csproj'
   workflow_dispatch:
 
 permissions:

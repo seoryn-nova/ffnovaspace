@@ -30,6 +30,12 @@ REQUIRED = {
     "NetworkInitializer": "NetworkInitializer",
 }
 
+def script_meta_matches_type(script_path: str, type_name: str) -> bool:
+    """Match <Type>.cs.meta paths independent of the host OS path separator."""
+    basename = script_path.replace("\\", "/").rsplit("/", 1)[-1]
+    return basename.casefold() == (type_name + ".cs.meta").casefold()
+
+
 def fail(report: dict, message: str) -> None:
     report["errors"].append(message)
 
@@ -146,10 +152,9 @@ def main() -> int:
         # Unity MonoScript metadata is stored as <source>.cs.meta. Compare
         # the normalized basename directly: Path semantics can differ when
         # auditing repositories produced on Windows vs Linux.
-        expected_meta_name = (type_name + ".cs.meta").casefold()
         type_candidates = [
             path for path in script_paths
-            if path.replace("\\", "/").rsplit("/", 1)[-1].casefold() == expected_meta_name
+            if script_meta_matches_type(path, type_name)
         ]
         if not type_candidates:
             fail(report, f"Launcher {object_name} has no resolved {type_name}.cs component; resolved={script_paths}")

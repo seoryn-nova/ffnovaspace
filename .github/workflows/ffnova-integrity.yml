@@ -88,6 +88,47 @@ jobs:
               raise SystemExit(f"Launcher contains GUIDs without a verified source mapping: {unresolved}")
 
           print("PASS: every Launcher m_Script GUID maps to exactly one tracked C# source and .meta file.")
+
+          # The click effect owns the UI_touchHint ripple Animator as a direct child.
+          # Keep the serialized field binding and its animated children intact.
+          def unity_object_block(text, class_id, file_id):
+              marker = f"--- !u!{class_id} &{file_id}"
+              start = text.find(marker)
+              if start < 0:
+                  raise SystemExit(f"Missing Unity object {marker}")
+              next_header = re.search(r"(?m)^--- !u!", text[start + len(marker):])
+              end = start + len(marker) + next_header.start() if next_header else len(text)
+              return text[start:end]
+
+          click_component = unity_object_block(scene, 114, 40)
+          if not re.search(r"(?m)^  m_ClickEffect: \{fileID: 26\}$", click_component):
+              raise SystemExit("FrontEndClickEffect.m_ClickEffect must reference Animator component fileID 26.")
+
+          animator = unity_object_block(scene, 95, 26)
+          if not re.search(r"(?m)^  m_GameObject: \{fileID: 2\}$", animator):
+              raise SystemExit("Click-effect Animator fileID 26 is not on UI_touchHint (GameObject fileID 2).")
+
+          click_panel = unity_object_block(scene, 1, 11)
+          hint_object = unity_object_block(scene, 1, 2)
+          if "m_Name: ClickEffectPanel" not in click_panel or "m_Name: UI_touchHint" not in hint_object:
+              raise SystemExit("Click-effect parent/child GameObject names do not match the expected hierarchy.")
+
+          panel_transform = unity_object_block(scene, 4, 13)
+          hint_transform = unity_object_block(scene, 4, 16)
+          if "m_GameObject: {fileID: 11}" not in panel_transform or "m_Children:\n  - {fileID: 16}" not in panel_transform:
+              raise SystemExit("UI_touchHint is no longer a direct child of ClickEffectPanel.")
+          if "m_GameObject: {fileID: 2}" not in hint_transform or "m_Father: {fileID: 13}" not in hint_transform:
+              raise SystemExit("UI_touchHint transform parent does not point back to ClickEffectPanel.")
+
+          touch_clip_path = Path("Assets/AnimationClip/UI_touchHint.anim")
+          if not touch_clip_path.is_file():
+              raise SystemExit("The UI_touchHint animation clip is missing.")
+          touch_clip = touch_clip_path.read_text(encoding="utf-8", errors="replace")
+          if "m_Name: UI_touchHint" not in touch_clip or "path: Hint01" not in touch_clip or "path: Hint02" not in touch_clip:
+              raise SystemExit("UI_touchHint animation no longer contains both ripple child tracks.")
+
+          print("VERIFIED: FrontEndClickEffect.m_ClickEffect -> UI_touchHint Animator (fileID 26); parent hierarchy and ripple clip are intact.")
+
           PY
 
       - name: Validate project metadata

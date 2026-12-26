@@ -57,12 +57,12 @@ public sealed class ModuleA : SingletonModule<ModuleA>
     protected override void OnInit()
     {
         typeof(Program).ToString();
-        ProgramProgramEvents.Events.Add("A.Init");
+        ProgramEvents.Events.Add("A.Init");
     }
 
     protected override void OnCleanup()
     {
-        ProgramProgramEvents.Events.Add("A.Cleanup");
+        ProgramEvents.Events.Add("A.Cleanup");
     }
 }
 
@@ -70,12 +70,12 @@ public sealed class ModuleB : SingletonModule<ModuleB>
 {
     protected override void OnInit()
     {
-        ProgramProgramEvents.Events.Add("B.Init");
+        ProgramEvents.Events.Add("B.Init");
     }
 
     protected override void OnCleanup()
     {
-        ProgramProgramEvents.Events.Add("B.Cleanup");
+        ProgramEvents.Events.Add("B.Cleanup");
     }
 }
 

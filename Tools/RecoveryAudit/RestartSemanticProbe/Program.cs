@@ -33,6 +33,7 @@ internal static class Program
 
             DumpTypeMethods(context, "GCommon.ISingletonModule");
             DumpTypeMethods(context, "GCommon.SingletonModuleAppContext");
+            DumpTypeMethods(context, "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0");
             DumpInstanceFields(context, "COW.COWGameEntry");
             DumpMethodsNamed(context, "LoadAndRun");
             DumpTypesContaining(context, "EnterFrontEndGame");

@@ -28,6 +28,7 @@ jobs:
             MC2IL_Input/libil2cpp.so
             MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_method.py
+            Tools/RecoveryAudit/audit_trivial_nested_constructor.py
             Tools/RecoveryAudit/dump_armv7_method.py
             Tests/RecoveryAudit
           sparse-checkout-cone-mode: false
@@ -219,9 +220,12 @@ jobs:
           audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
             "COW.COWGameEntry::EnterFrontEndGame" \
             restart-dependencies/enter-front-end-game-combined/enter-front-end-game-quality-report.json
-          audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
-            "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<EnterFrontEndGame>c__AnonStorey0" \
-            restart-dependencies/enter-front-end-game-combined/closure-ctor-quality-report.json
+          python3 Tools/RecoveryAudit/audit_trivial_nested_constructor.py \
+            restart-dependencies/enter-front-end-game-combined/decompiled \
+            --recovery-audit restart-dependencies/enter-front-end-game-combined/recovery-audit.json \
+            --type "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0" \
+            --pointer "0x00A184CC" --raw-bytes 8 --isil 3 --cil 1 \
+            --output restart-dependencies/enter-front-end-game-combined/closure-ctor-quality-report.json
           audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
             "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" \
             restart-dependencies/enter-front-end-game-combined/closure-action-quality-report.json

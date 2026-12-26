@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Merge disjoint per-type MC2IL C# recovery artifacts and method audits."""
+from __future__ import annotations
+
+import argparse
+import collections
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+
+def read_selectors(path: Path) -> list[str]:
+    names = [
+        line.strip()
+        for line in path.read_text(encoding="utf-8-sig").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    return names
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--shards-root", type=Path, required=True)
+    parser.add_argument("--selectors-root", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+
+    manifest_path = args.selectors_root / "selector-shards" / "shard-manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected_shards = int(manifest["shard_count"])
+    all_selectors: set[str] = set()
+
+    output_sources = args.output / "Source" / "Assembly-CSharp"
+    output_sources.mkdir(parents=True, exist_ok=True)
+
+    merged_records: list[dict] = []
+    merged_statuses: collections.Counter[str] = collections.Counter()
+    shard_results: list[dict] = []
+    copied_sources = 0
+    source_bytes = 0
+    collisions: list[str] = []
+
+    for shard in manifest["shards"]:
+        index = int(shard["index"])
+        selector_file = args.shards_root / f"ffnova-1-62-2-assembly-csharp-shard-{index}" / "selector-input" / "selector-shards" / shard["file"]
+        shard_root = args.shards_root / f"ffnova-1-62-2-assembly-csharp-shard-{index}"
+        recovery_root = shard_root / "recovery-out"
+        source_root = recovery_root / "CSharp" / "Assembly-CSharp"
+        audit_path = recovery_root / "recovery-audit.json"
+        process_path = recovery_root / "process-exit-code.txt"
+        summary_path = recovery_root / "shard-summary.json"
+        quality_path = recovery_root / "csharp-quality-report.json"
+
+        row: dict = {
+            "shard": index,
+            "selector_file_present": selector_file.is_file(),
+            "artifact_present": shard_root.is_dir(),
+            "process_exit_code": None,
+            "audit_present": audit_path.is_file(),
+            "summary_present": summary_path.is_file(),
+            "quality_present": quality_path.is_file(),
+            "source_file_count": 0,
+            "source_bytes": 0,
+            "selected_method_records": 0,
+            "status_counts": {},
+        }
+
+        if selector_file.is_file():
+            names = read_selectors(selector_file)
+        else:
+            names = []
+        all_selectors.update(names)
+
+        if process_path.is_file():
+            try:
+                row["process_exit_code"] = int(process_path.read_text().strip())
+            except ValueError:
+                row["process_exit_code"] = -1
+
+        if source_root.is_dir():
+            for source in sorted(source_root.rglob("*.cs")):
+                relative = source.relative_to(source_root)
+                target = output_sources / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists():
+                    if hashlib.sha256(target.read_bytes()).digest() != hashlib.sha256(source.read_bytes()).digest():
+                        collisions.append(str(relative))
+                        continue
+                else:
+                    shutil.copy2(source, target)
+                    copied_sources += 1
+                    source_bytes += source.stat().st_size
+                row["source_file_count"] += 1
+                row["source_bytes"] += source.stat().st_size
+
+        if audit_path.is_file() and names:
+            audit = json.loads(audit_path.read_text(encoding="utf-8"))
+            selected_set = set(names)
+            records = [
+                item for item in audit.get("Methods", [])
+                if item.get("Type") in selected_set
+            ]
+            merged_records.extend(records)
+            counts = collections.Counter(item.get("Status", "UNKNOWN") for item in records)
+            merged_statuses.update(counts)
+            row["selected_method_records"] = len(records)
+            row["status_counts"] = dict(sorted(counts.items()))
+
+        if summary_path.is_file():
+            try:
+                row["shard_summary"] = json.loads(summary_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                row["shard_summary"] = {"error": "invalid JSON"}
+
+        if quality_path.is_file():
+            try:
+                q = json.loads(quality_path.read_text(encoding="utf-8"))
+                row["csharp_quality"] = q.get("quality", "UNKNOWN")
+                row["csharp_blockers"] = q.get("blocking_reasons", [])
+            except json.JSONDecodeError:
+                row["csharp_quality"] = "INVALID_JSON"
+
+        shard_results.append(row)
+
+    duplicates = len(all_selectors) != sum(int(s["type_count"]) for s in manifest["shards"])
+    failed_shards = [
+        row["shard"] for row in shard_results
+        if row["process_exit_code"] != 0 or not row["audit_present"]
+        or not row["selector_file_present"]
+    ]
+
+    fatal_statuses = {
+        "AnalysisOrCodegenFailed",
+        "GeneratedWithNotImplemented",
+    }
+    semantic_failures = [
+        item for item in merged_records
+        if item.get("Status") in fatal_statuses or item.get("CilStackAuditFailed") is True
+    ]
+
+    audit_document = {
+        "SchemaVersion": "FFNOVA-MERGED-SHARD-AUDIT-1",
+        "Target": {
+            "Game": "Free Fire 1.62.2",
+            "UnityVersion": "2018.4.11f1",
+            "Assembly": "Assembly-CSharp",
+        },
+        "SelectorManifest": manifest,
+        "MergedSelectedMethodCount": len(merged_records),
+        "SelectedMethodStatusCounts": dict(sorted(merged_statuses.items())),
+        "Methods": sorted(
+            merged_records,
+            key=lambda item: (
+                item.get("Type", ""),
+                item.get("Method", ""),
+                item.get("MetadataToken", 0),
+            ),
+        ),
+    }
+    args.output.mkdir(parents=True, exist_ok=True)
+    (args.output / "recovery-audit-selected-methods.json").write_text(
+        json.dumps(audit_document, indent=2), encoding="utf-8"
+    )
+    (args.output / "selectors-all.txt").write_text(
+        "".join(name + "\n" for name in sorted(all_selectors, key=lambda value: value.encode("utf-8"))),
+        encoding="utf-8",
+    )
+
+    report = {
+        "schema_version": 1,
+        "expected_shard_count": expected_shards,
+        "observed_shard_count": len(shard_results),
+        "expected_type_count": int(manifest["total_type_count"]),
+        "observed_unique_selector_count": len(all_selectors),
+        "duplicate_selector_count_detected": duplicates,
+        "failed_or_incomplete_shards": failed_shards,
+        "shards": shard_results,
+        "merged_source_file_count": copied_sources,
+        "merged_source_bytes": source_bytes,
+        "merged_selected_method_audit_records": len(merged_records),
+        "selected_method_status_counts": dict(sorted(merged_statuses.items())),
+        "selected_methods_with_codegen_or_stack_failures": len(semantic_failures),
+        "selected_method_failure_samples": semantic_failures[:200],
+        "source_path_collisions": sorted(set(collisions)),
+        "integration_ready": False,
+        "integration_gate_note": (
+            "Merged C# output is not integrated into Unity Assets. A clean source screen is not "
+            "proof of semantic equivalence. Unity 2018 compile, field-layout/GUID binding, "
+            "scene/prefab validation, native comparisons, and runtime tests remain mandatory."
+        ),
+    }
+    (args.output / "merge-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "expected_type_count": report["expected_type_count"],
+        "observed_unique_selector_count": report["observed_unique_selector_count"],
+        "failed_or_incomplete_shards": failed_shards,
+        "merged_source_file_count": copied_sources,
+        "merged_selected_method_audit_records": len(merged_records),
+        "selected_method_status_counts": report["selected_method_status_counts"],
+        "selected_methods_with_codegen_or_stack_failures": len(semantic_failures),
+        "source_path_collisions": len(report["source_path_collisions"]),
+        "integration_ready": False,
+    }, indent=2))
+
+    if duplicates or len(all_selectors) != report["expected_type_count"] or failed_shards or collisions:
+        return 2
+    if semantic_failures:
+        return 3
+    if len(shard_results) != expected_shards:
+        return 4
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -210,7 +210,10 @@ namespace GCommon
 
         public void AddTranslation(string translation, bool use_new = true, bool is_hotfix = false)
         {
-            if (!use_new || string.IsNullOrEmpty(translation))
+            // The native implementation gates the XML localization parser behind
+            // both the caller's use_new flag and GameVarDef.EnableNewLocParse.
+            // Keep this gate: 1.62.2 also contains a separate legacy line parser.
+            if (!use_new || !GameVarDef.EnableNewLocParse || string.IsNullOrEmpty(translation))
                 return;
 
             XmlDocument document = new XmlDocument();

@@ -13,11 +13,11 @@ Repository: https://github.com/seoryn-nova/ffnovaspace
 Branch: main
 Visibility: Public (temporarily, for GitHub Actions hosted-runner availability)
 Latest source/documentation commit before this deadline correction:
-  1db4b55931fef908c86fa03033d9e02a825ac3f8
+  18b7c3d14f86818e73f25b33a6a4c2d8481df553
 Latest README update:
-  1db4b55931fef908c86fa03033d9e02a825ac3f8
+  18b7c3d14f86818e73f25b33a6a4c2d8481df553
 Latest DEADLINE update before this checkpoint:
-  6e03dbc6d0e8b97bbd0b101528dfa37283d04501
+  a3f425eba5ff66aa2605fcb199b5a406e2197754
 Latest key earlier commits include:
   58a9ea50071e45a7ae88819ddeb3873e196a7590 — targeted recovery pins resolver patch
   7dd3cb914ece2282c7f37d2a4960ad71c716a58e — original APK analysis inputs import
@@ -1787,3 +1787,50 @@ Checkpoint #46 — isolated and implemented the ARMv7 lifter support needed for
 the exact 1.62.2 COWGameEntry.Restart method; the exact native method fixture
 passes in CI. The change is awaiting PR checks/review and merge; Unity/gameplay
 verification remains outstanding.
+======================================================================
+CHECKPOINT #47 — 2026-12-26 — MC2IL PR CI CLEAN / REVIEW READY
+======================================================================
+
+MC2IL PR #34 status rechecked:
+  https://github.com/seoryn-nova/MC2IL-NOVA/pull/34
+  State: OPEN; Merged: false.
+  Base: ffnova-recovery-1.62.2 @ 5f382285ac9551786e5cc59e42664c54ab5b9194
+  Head: ffnova-vfp-stack-transfer-20261226
+  Head SHA: 2ed29d59d562ebe511524f13f304eadf81b867a2
+  GitHub API mergeable=true; mergeable_state=clean.
+
+Both CI entry points passed on the exact PR head:
+  Push workflow 51955311600 SUCCESS.
+  Pull-request workflow 51955765813 SUCCESS.
+  Build: SUCCESS.
+  MC2IL.Core.Tests: 365 passed / 0 failed / 1 skipped.
+  LibMC2ILTests: 5 passed / 0 failed.
+  Single skip is the existing DumpTakeDamageNeonOperands environment-dependent
+  probe, requiring MC2IL_ARMV7_PROBE_BINARY.
+
+Current consequence:
+  The exact Free Fire 1.62.2 COWGameEntry.Restart (VA 0x00A183A4, 296 bytes)
+  has a passing no-NotImplemented regression fixture against the PR lifter.
+  The test validates D8 VFP save/restore and stack adjustments, plus dynamic
+  PC-indexed memory operands. Cyclic metadata graph tests also pass.
+
+Merge status / ownership:
+  PR #34 is open, clean, and awaiting review/merge. It has NOT been merged.
+  Do not assume the patch is present in the active release recovery branch yet.
+  No merge or protected release action was performed.
+
+Main repository documentation:
+  README commit: 18b7c3d14f86818e73f25b33a6a4c2d8481df553
+  It now records both successful PR workflows and the clean mergeability state.
+
+Next engineering step after authorized merge:
+  - Rebuild/use the merged MC2IL recovery tool revision in the FFNOVA recovery
+    workflow and rerun the targeted COWGameEntry.Restart extraction.
+  - Regenerate/re-audit the managed method source output from that merged binary.
+  - Continue recovery of COWGameEntry.Awake and Start independently.
+  - Only after type/scene identity is safe, integrate any recovered method into
+    Unity Assets and validate bindings, compile, Play Mode, APK and online flow.
+
+Checkpoint #47 — PR #34 is fully green on push and pull_request CI and has no
+merge conflict. It remains open/unmerged. No Unity runtime or gameplay validation
+is implied by these toolchain tests.

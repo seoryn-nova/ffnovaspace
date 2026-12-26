@@ -34,6 +34,8 @@ internal static class Program
             DumpTypeMethods(context, "GCommon.ISingletonModule");
             DumpTypeMethods(context, "GCommon.SingletonModuleAppContext");
             DumpInstanceFields(context, "COW.COWGameEntry");
+            DumpMethodsNamed(context, "LoadAndRun");
+            DumpTypesContaining(context, "EnterFrontEndGame");
 
             foreach (var target in Targets)
             {
@@ -126,6 +128,38 @@ internal static class Program
         }
     }
 
+
+
+    private static void DumpMethodsNamed(LibMC2ILContext context, string methodName)
+    {
+        foreach (var type in context.Metadata.typeDefs)
+        {
+            foreach (var method in type.Methods ?? Array.Empty<Il2CppMethodDefinition>())
+            {
+                if (method.Name != methodName)
+                    continue;
+
+                Console.WriteLine($"METHOD_SEARCH type={type.FullName} name={method.Name} pointer=0x{method.MethodPointer:X8} static={method.IsStatic} slot={method.slot} token=0x{method.token:X8} signature={method.HumanReadableSignature}");
+            }
+        }
+    }
+
+    private static void DumpTypesContaining(LibMC2ILContext context, string fragment)
+    {
+        foreach (var type in context.Metadata.typeDefs.Where(t =>
+                     t.FullName != null && t.FullName.IndexOf(fragment, StringComparison.Ordinal) >= 0))
+        {
+            Console.WriteLine($"NESTED_TYPE type={type.FullName} token=0x{type.Token:X8} has_cctor={type.HasCctor}");
+            foreach (var method in type.Methods ?? Array.Empty<Il2CppMethodDefinition>())
+            {
+                Console.WriteLine($"NESTED_METHOD type={type.FullName} name={method.Name} pointer=0x{method.MethodPointer:X8} static={method.IsStatic} slot={method.slot} token=0x{method.token:X8} signature={method.HumanReadableSignature}");
+            }
+            foreach (var field in type.FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
+            {
+                Console.WriteLine($"NESTED_FIELD type={type.FullName} name={field.Field.Name} field_type={field.Field.FieldType} static={((field.Attributes & FieldAttributes.Static) != 0)} offset={field.FieldOffset}");
+            }
+        }
+    }
 
     private static void DumpInstanceFields(LibMC2ILContext context, string typeName)
     {

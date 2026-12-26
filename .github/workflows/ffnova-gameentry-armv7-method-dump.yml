@@ -57,6 +57,37 @@ jobs:
             --target COWGameEntry.Start \
             --target COWGameEntry.Restart
 
+
+      - name: Checkout the validated MC2IL metadata reader
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          path: mc2il
+
+      - name: Verify MC2IL reader revision
+        run: |
+          set -euo pipefail
+          test "$(git -C mc2il rev-parse HEAD)" = "5a35682c647e82ddb1104e3c0f36912b987c0899"
+
+      - name: Set up .NET 10 for IL2CPP metadata resolution
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve TypeInfo slots and static field offsets
+        run: |
+          set -euo pipefail
+          dotnet run --project Tools/RecoveryAudit/TypeInfoLookup/TypeInfoLookup.csproj --configuration Release --             MC2IL_Input/libil2cpp.so MC2IL_Input/global-metadata.dat | tee artifacts/cowgameentry-armv7/typeinfo-static-fields.txt
+
+      - name: Upload TypeInfo and field resolution report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cowgameentry-typeinfo-static-fields-1-62-2
+          path: artifacts/cowgameentry-armv7/typeinfo-static-fields.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload method bytes and both disassembly modes
         uses: actions/upload-artifact@v4
         with:

@@ -178,9 +178,9 @@ def audit(root: Path, selector: str) -> dict:
         source = path.read_text(encoding="utf-8", errors="replace")
         matches = extract_method_bodies(source, csharp_method_name)
         for signature, body in matches:
-            if constructor_kind == ".ctor" and re.search(r"\\bstatic\\b", signature):
+            if constructor_kind == ".ctor" and re.search(r"\bstatic\b", signature):
                 continue
-            if constructor_kind == ".cctor" and not re.search(r"\\bstatic\\b", signature):
+            if constructor_kind == ".cctor" and not re.search(r"\bstatic\b", signature):
                 continue
             extracted.append((path, signature, body))
 

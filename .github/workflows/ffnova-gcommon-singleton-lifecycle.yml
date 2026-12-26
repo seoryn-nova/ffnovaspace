@@ -1,0 +1,31 @@
+name: FFNOVA GCommon Singleton Lifecycle Regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Assets/Scripts/GCommon/ISingletonModule.cs'
+      - 'Assets/Scripts/GCommon/SingletonModule.cs'
+      - 'Assets/Scripts/GCommon/SingletonModuleAppContext.cs'
+      - 'Tests/GCommonSingletonModules/**'
+      - '.github/workflows/ffnova-gcommon-singleton-lifecycle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout current sources
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Execute singleton lifecycle regression tests
+        run: dotnet run --project Tests/GCommonSingletonModules/GCommonSingletonModules.csproj --configuration Release

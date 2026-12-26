@@ -81,6 +81,10 @@ errors are detected. This is a prepared local test path; it has not been run
 on the user's Windows machine from this session. Review the generated log
 before treating the project as compiled.
 
+## Post-fix Launcher core compile (verified 2026-12-26)
+
+The focused CI harness was rerun after the latest MonoSingleton.cs correction: [workflow run 51878927672](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51878927672), rerun job **160398278023** — **SUCCESS**. It explicitly checked out current `main` and compiled 17 C# files against 31 recovered Free Fire 1.62.2 reference assemblies with C# 7.3: **0 errors, 2 warnings**. The warnings are the unassigned `FrontEndClickEffect.m_ClickEffect` scene field and a test-only `HttpRequestMonitor.LoginTime` stub field. This is a focused source harness, not a Unity Editor compile or Play Mode test.
+
 ## Backend TCP handshake test (verified 2026-12-26)
 
 Backend CI run 51877814243 passed:

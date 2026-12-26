@@ -1,0 +1,92 @@
+# COWGameEntry.EnterFrontEndGame — closure recovery and source audit
+
+**Date:** 2026-12-26 (UTC+01)  
+**Native input:** Free Fire 1.62.2 ARMv7, Unity 2018.4.11f1, IL2CPP metadata 24.1.  
+**MC2IL revision:** 2ed29d59d562ebe511524f13f304eadf81b867a2 (PR #34 head; still open/unmerged).  
+**Metadata reader:** 5a35682c647e82ddb1104e3c0f36912b987c0899.
+
+## 1. Exact metadata identity
+
+The metadata probe run [51964636224](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51964636224) succeeded and identified:
+
+| Item | Metadata fact |
+|---|---|
+| Outer type | COW.COWGameEntry, token 0x020001AD |
+| m_GameEngine | GCommon.GameEngine, instance field offset +12 |
+| Paused backing field | System.Boolean, instance field offset +20 |
+| Nested closure type | COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0, token 0x020001AE |
+| Closure field scene | UnityEngine.SceneManagement.Scene, instance offset +8 |
+| Closure .ctor | 0x00A184CC, token 0x06000873, instance, no parameters |
+| Closure callback <>m__0 | 0x00A184F0, token 0x06000874, instance, no parameters |
+| GameEngine.LoadAndRun overload | 0x01E534E0, instance: LoadAndRun(BaseGameContext sharedData = null, Boolean useAdditiveLoading = false, Action onFinished = null) |
+
+The callback type, method pointers, exact tokens and field types/offsets are from the original metadata, not guessed from generated C#.
+
+## 2. Recovered native method bodies
+
+The combined recovery workflow [51965631199](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51965631199) recovered EnterFrontEndGame and both nested methods together in one output DLL. The run completed CIL generation, decompilation, and all source audits; it correctly exited non-zero because unsafe source patterns remain.
+
+| Method | Native VA | Native bytes | ISIL | CIL | NotImplemented | CIL stack audit |
+|---|---:|---:|---:|---:|---:|---|
+| COWGameEntry.EnterFrontEndGame | 0x00A16EC8 | 272 | 97 | 135 | 0 | pass |
+| closure .ctor | 0x00A184CC | 8 | 3 | 1 | 0 | pass |
+| closure <>m__0 | 0x00A184F0 | 184 | 76 | 117 | 0 | pass |
+
+All three selected bodies were generated. No selected body contained NotImplemented instructions, and there were no analysis warnings.
+
+## 3. Reconstructed control flow
+
+The parent method's emitted body shows this sequence:
+
+1. Runs a native class-initialization guard.
+2. Allocates the compiler-generated closure object.
+3. Reads the active Unity Scene using SceneManager.GetActiveScene().
+4. Stores that Scene into closure field scene at offset +8.
+5. Reads the GameEngine instance from COWGameEntry field offset +12.
+6. Sets Paused to false at field offset +20.
+7. Constructs an Action whose target is the closure instance and whose method pointer is <>m__0.
+8. Calls GameEngine.LoadAndRun<T>(null, true, action).
+
+The recovered callback body then:
+
+1. Runs its own type-initialization guard.
+2. Resolves the GameStartup singleton through native type/static references.
+3. Calls GameStartup.CloseLauncher().
+4. Calls SceneManager.UnloadSceneAsync() with the Scene captured in the closure's +8 field.
+
+This is the semantic interpretation of the generated method body. It is not yet a clean, source-safe C# reconstruction because several native memory references remain unresolved.
+
+## 4. C# audit result
+
+The parent method is BLOCKED by:
+- 1 Unsafe.Read
+- 2 null-pointer dereferences emitted by the lifter
+- 10 raw-pointer dereferences
+- 5 native static-address fallbacks
+
+The callback <>m__0 is BLOCKED by:
+- 1 evaluation-stack category mismatch (Expected VT, got I4)
+- 1 Unsafe.Read
+- 12 raw-pointer dereferences
+- 5 native static-address fallbacks
+- 0 null-pointer dereferences reported by the checker
+
+The constructor is an 8-byte native method with 3 ISIL instructions and one CIL instruction. ILSpy suppresses the explicit parameterless constructor when it is equivalent to an implicit default constructor in C#. A dedicated evidence-gated check was added: it only accepts this suppression if the nested type exists, no explicit constructor body is present, and the native recovery record exactly matches pointer 0x00A184CC, 8 bytes, 3 ISIL, 1 CIL, no NotImplemented, no stack-audit failure, and no analysis warnings.
+
+The latest dependency workflow is rerunning this dedicated constructor check. Until it passes, the constructor's C# audit is marked as pending specialized verification rather than clean.
+
+## 5. Why the combined DLL matters
+
+Recovering the nested callback alone produced a DLL in which the parent method no longer referenced the nested closure type. ILSpy consequently omitted the unreferenced nested type from the decompiled C# output. The combined selector recovers the parent method, closure constructor and callback together so the compiler-generated type remains linked through the delegate creation. ILSpy is also invoked with --no-dead-code.
+
+This fixed the source audit for <>m__0: the nested class and the actual callback body now appear in COW.COWGameEntry.decompiled.cs.
+
+## 6. Remaining blockers
+
+1. Resolve the 10 parent-method raw pointers and 5 native static fallbacks.
+2. Resolve the callback's 12 raw pointers, 5 native static fallbacks and VT/I4 mismatch.
+3. Verify the GameStartup singleton/static references and confirm the resolved object is correct at runtime.
+4. Preserve the captured Scene semantics and verify SceneManager.UnloadSceneAsync in Unity 2018.4.11f1.
+5. Only after those steps consider merging a clean source fragment into the Unity project and wiring it to the actual scene/prefab hierarchy.
+
+**No Unity Assets were modified.** No Unity Editor compile, Play Mode, APK, Garena login or online Clash Squad test is claimed.

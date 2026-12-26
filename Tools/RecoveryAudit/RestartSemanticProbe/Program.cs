@@ -37,6 +37,9 @@ internal static class Program
             DumpInstanceFields(context, "COW.COWGameEntry");
             DumpMethodsNamed(context, "LoadAndRun");
             DumpTypesContaining(context, "EnterFrontEndGame");
+            DumpTypesContaining(context, "GameStartup");
+            DumpMethodsNamed(context, "CloseLauncher");
+            DumpMethodsNamed(context, "UnloadSceneAsync");
 
             foreach (var target in Targets)
             {

@@ -1195,3 +1195,82 @@ P1:
 
 Checkpoint #36 — 2026-12-26 — Backend handshake CI and Launcher core compile
 verified; Unity Editor Play Mode still unverified.
+======================================================================
+CHECKPOINT #37 — 2026-12-26 — ALL LAUNCHER SCRIPT GUIDS RESOLVED
+======================================================================
+
+NEW SOURCE RESTORATION
+- Added Assets/Scripts/MonoSingleton.cs and its .meta file.
+- Added Assets/Scripts/COW/FrontEndClickEffect.cs with the original scene GUID:
+  f769e1854050a0e418cf1e783fc7147c.
+- MonoSingleton<T> is a manual managed reconstruction from the recovered
+  CIL call flow: lazy FindObjectOfType, create named singleton GameObject
+  when absent, claim instance in Awake, and clear on destruction/quit.
+- FrontEndClickEffect restores callback add/remove with typed delegate +=/-=,
+  mouse click selection, TouchPhase.Began selection, Animator activation and
+  the Start/OnDestroy/Init/Show/Hide method surface.
+- Its screen-to-world projection preserves the current Animator depth because
+  the original ScreenToWorldPoint argument was not fully recovered. This is
+  a deliberate managed fallback and still needs Play Mode verification.
+- Generated ILSpy sources for MonoSingleton and FrontEndClickEffect were NOT
+  imported: their static audits remained blocked by Unsafe.Read calls, stack
+  category mismatches, and one unresolved touch/screen-position CIL operand.
+
+LAUNCHER SCENE GUID AUDIT
+- Launcher.unity has 13 MonoBehaviour script references, 11 unique GUIDs,
+  and 0 null m_Script references.
+- All 11 unique GUIDs now map to exactly one tracked .cs.meta and corresponding
+  .cs source. This was verified by reading the scene and matching metadata.
+- The Repository Integrity workflow was expanded to enforce all 11 mappings,
+  reject missing/duplicate metadata, and reject null m_Script components.
+- The exact latest integrity run should be checked after this checkpoint;
+  manual GUID mapping currently passes 11/11.
+
+EXPANDED LAUNCHER CORE COMPILE
+- Successful run: 51878522949
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/51878522949
+- 16 Launcher-core / FFNOVA sources compiled against 31 recovered game
+  references using C# 7.3.
+- Result: Build succeeded, 0 errors, 2 warnings.
+- Warning 1: test-only AccessStubs.cs LoginTime field.
+- Warning 2: FrontEndClickEffect.m_ClickEffect is not assigned in the
+  current Launcher scene. ClickEffectPanel has no Animator on itself or its
+  direct descendants, so the visual click animation remains unconfigured.
+- This is still a focused C# compile harness, not Unity Editor or Play Mode.
+
+CURRENT SOURCE COUNTS
+- 129 tracked C# scripts and 129 tracked .meta files under Assets/Scripts.
+- 9,049 unique Assembly-CSharp.csproj Compile Include paths.
+- 8,920 old referenced source paths remain absent.
+- All currently tracked 129 C# source files are included in the project manifest.
+
+BACKEND / NETWORK
+- Backend CI run 51877814243 passed custom TCP ClientHello/ServerHello and
+  Heartbeat/HeartbeatAck integration, go test, go test -race, go vet and build.
+- Launcher scene uses TLS to the configured non-loopback endpoint
+  10.21.248.113:39001; this private IP still requires network reachability
+  and a certificate SAN matching the IP or configured DNS name.
+- Custom FFNOVA handshake is still not Garena protocol compatibility or
+  in-match state replication.
+
+REMAINING BLOCKERS
+- The current ClickEffectPanel lacks an assigned Animator; visual effect is
+  not verified and will be inert when m_ClickEffect remains null.
+- TsiU.TSingleton<T> and GCommon.SingletonModule<T> recoveries remain pending
+  or in progress; recheck latest Launcher Whole-Type Recovery run.
+- UILabel Arabic/Hindi shaping still requires restoration and runtime testing.
+- 8,920 project source paths remain missing.
+- No Unity 2018.4.11f1 Editor batch compile, Launcher Play Mode, APK smoke test,
+  native Garena authentication, or two-client Clash Squad has been demonstrated.
+
+NEXT ACTIONS
+1. Inspect the latest Repository Integrity result for the expanded 11-GUID audit.
+2. Finish and audit TsiU.TSingleton<T> / SingletonModule<T> recovery.
+3. Find the intended Animator asset for ClickEffectPanel and assign it using
+   the original scene/prefab reference, or confirm that the feature is unused.
+4. Run FFNOVA_OPEN_UNITY.ps1 -BatchCompile on the user's Windows project PC.
+5. Open Launcher.unity in Unity 2018.4.11f1, run Play Mode, and inspect Console.
+6. Test TLS TCP handshake from the actual Unity client to the deployed backend.
+
+Checkpoint #37 — all 11 Launcher script GUIDs now resolve; focused Launcher
+core compile succeeds; Unity Editor Play Mode remains unverified.

@@ -1520,3 +1520,61 @@ Checkpoint #42 — GCommon managed module lifecycle restored and included in a
 20-source C# 7.3 CI compile (0 errors); Launcher click ripple Animator bound
 to its existing child Animator and verified by Integrity run 51880981384.
 Final controller-asset GUID integrity check pending; Unity runtime unverified.
+======================================================================
+CHECKPOINT #43 — 2026-12-26 — LIFECYCLE CALL-CHAIN + REGRESSION + ANIMATOR
+======================================================================
+
+Repository head before this checkpoint append:
+  e450e0408047a27b196ff012f6bb725c118af2aa
+README now documents the full soft-restart call chain and its recovery caveat.
+
+Lifecycle call-chain was located in the actual MC2IL recovery artifact:
+  workflow run: 51879026148
+  artifact: 17886027309 (COW.COWGameEntry)
+  method: COW.COWGameEntry.Restart()
+  visible call order: InitModules() -> RefreshConfigData() -> EnterFrontEndGame().
+Current repository source call chain:
+  GameStartup.Restart() -> CleanupModules() -> StartLauncher(true)
+  GameStartup.LaunchGame(true) -> m_MainEntry.Restart()
+  recovered COWGameEntry.Restart() -> InitModules().
+Important limitation: COWGameEntry.Restart() is marked GeneratedWithNotImplemented
+with 2 unimplemented ISIL instructions; its method audit had no CIL stack audit
+failure, but the full COWGameEntry output is not safe to merge. The whole type
+has 3 blocked methods (Awake, Restart, Start), 306 stack-category mismatch
+comments, 22 Unsafe.Read calls, and 81 native-pointer fallbacks. The lifecycle
+call is found; the complete class is not recovered as production-quality source.
+
+Executable lifecycle regression:
+  workflow run 51882632893 SUCCESS (sparse checkout, .NET 8).
+  Covers lazy singleton creation, ctor registration, registration order, Init
+  idempotence, Cleanup state reset, unload/reload flags, and cleanup/reinit cycle.
+  This validates the managed implementation, not Unity runtime behavior.
+
+Animator/Unity metadata validation:
+  workflow run 51882837827 SUCCESS.
+  Verified FrontEndClickEffect.m_ClickEffect -> child Animator fileID 26;
+  Animator controller GUID 63dd48f83e23273478d150d55b215d6e resolves uniquely
+  to Assets/AnimatorController/touchHint.controller.meta; the controller's
+  default state UI_touchHint points to Assets/AnimationClip/UI_touchHint.anim
+  using fileID 7400000 and clip GUID 5d4ffdebba4ff8b4c80f9942b0b4e1e3.
+  Also verified unique .meta GUIDs for ISingletonModule, SingletonModule<T>,
+  and SingletonModuleAppContext.
+
+Recent commits:
+  Integrity controller-motion check: eaf2341e6f1062cb427f96d8f464b992664d68cb
+  README lifecycle correction: e450e0408047a27b196ff012f6bb725c118af2aa
+  Latest repo DEADLINE commit to be set after this file update.
+
+Still not verified:
+- Full Unity 2018.4.11f1 Editor compile/import of the entire project.
+- Play Mode, Launcher visual interaction, APK launch/install smoke test.
+- Garena native login, production backend compatibility, or online Clash Squad.
+- Full source closure: 8,916 of 9,049 Assembly-CSharp compile entries remain missing.
+- Initial cold-start module Init path: the recovered COWGameEntry Start method
+  enters the front-end; the explicit InitModules call located here is in Restart.
+  Do not add a speculative call to Start without further IL and lifecycle evidence.
+
+Checkpoint #43 — verified the soft-restart cleanup/reinit call chain from
+repository source plus the recovered COWGameEntry artifact; added an executable
+module lifecycle regression test; passed full Launcher touchHint Animator and
+GCommon metadata integrity checks. This is not a playable Unity build.

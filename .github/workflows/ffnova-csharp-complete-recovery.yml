@@ -60,16 +60,39 @@ jobs:
       - name: Export exact Assembly-CSharp type selectors
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           dotnet run --no-build --configuration Release \
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
             --list-types \
             --csharp-assemblies Assembly-CSharp \
-            > assembly-csharp-types.txt
-
+            > assembly-csharp-types.txt 2> mc2il-list-types.stderr.log
+          code=$?
+          printf '%s\\n' "$code" > mc2il-list-types.exit-code.txt
+          echo "MC2IL_LIST_TYPES_EXIT_CODE=$code"
+          tail -n 120 mc2il-list-types.stderr.log || true
+          if [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
           grep -q '^TYPE_SELECTOR: ' assembly-csharp-types.txt
+
+      - name: Upload type-discovery diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-1-62-2-type-discovery-diagnostics
+          path: |
+            assembly-csharp-types.txt
+            mc2il-list-types.stderr.log
+            mc2il-list-types.exit-code.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Build deterministic recovery shards
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p selector-shards
           python3 Tools/RecoveryAudit/build_recovery_shards.py \
             --types-file assembly-csharp-types.txt \

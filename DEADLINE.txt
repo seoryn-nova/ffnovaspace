@@ -2354,3 +2354,81 @@ Investor-facing state:
 ======================================================================
 END CHECKPOINT #54
 ======================================================================
+
+======================================================================
+CHECKPOINT #55 — 2026-12-26 — UNITY STARTUP READINESS AUDIT
+======================================================================
+
+Unity Launcher structure workflow:
+  Run 51980093363 — SUCCESS.
+  - Unity version declared: 2018.4.11f1.
+  - Assets/Scripts: 133 C# source files, 133 matching .cs.meta files,
+    133 unique script GUIDs.
+  - Launcher.unity: 13 MonoBehaviour components / 11 unique script GUIDs.
+  - EditorBuildSettings: 2,516 scene entries, all enabled; every scene file
+    exists and every scene GUID matches its .meta.
+  - Validator errors: 0.
+  - Launcher GameStartup duplicate: fileID 34 disabled; fileID 33 remains
+    as the only enabled GameStartup component.
+  - Artifact: 17924107617, SHA-256
+    37189002416ba9eb1c8e8ab5c971a4b43e507ac37ee0e0e474740b7115a20790.
+
+Unity startup source closure:
+  Run 51979874985 — unit tests SUCCESS (4/4); readiness gate correctly BLOCKED.
+  - Actual Assets C# sources: 134 (133 in Assets/Scripts plus the Editor
+    smoke test).
+  - Missing startup source files:
+      Assets/Scripts/COW/COWGameEntry.cs
+      Assets/Scripts/COW/COWGameBase.cs
+      Assets/Scripts/COW/UILauncherController.cs
+      Assets/Scripts/GCommon/UIBaseController.cs
+      Assets/Scripts/GCommon/UIBaseScene.cs
+  - Assembly-CSharp.csproj source includes: 9,049.
+  - Missing source paths in this checkout: 8,916.
+  - Launcher MonoBehaviour script references unresolved: 0.
+  - Duplicate enabled scripts on GameStartup object: 0.
+  - Missing Build Settings scene paths: 0.
+  - Artifact: 17924940667, SHA-256
+    b41859951faf3bacd5b4f7c8daddf5431253e4effa54a1c5a5276327bac3533a.
+
+Repairs and tools:
+  - Disabled duplicate GameStartup MonoBehaviour component fileID 34 in
+    Launcher.unity; preserved its serialized record and GUID. Commit
+    581a97a4b51c114fd2f3b7f099f084f56f7e46b8.
+  - Added Tools/UnityPreflight/audit_unity_startup.py and four unit tests.
+  - Added Tools/RecoveryAudit/validate_unity_launcher_structure.py and
+    path-normalization tests; structure validation now succeeds.
+  - Added Assets/Editor/FFNOVAEditorLaunchSmokeTest.cs and its .meta,
+    plus root PowerShell runner FFNOVA_EDITOR_LAUNCH_SMOKE.ps1. The smoke
+    test opens Launcher.unity in Unity 2018.4.11f1, checks required
+    GameObjects/components and missing MonoBehaviours, and requires exactly
+    one enabled GameStartup. The PowerShell runner accepts only a fresh
+    report from the current run.
+  - Detailed readiness report:
+    Reports/UnityPreflight/UNITY_STARTUP_READINESS_2026-12-26.md.
+
+Interpretation:
+  Launcher scene serialization and build-scene paths are sound under the
+  static validator. The project is still not compilable in the current
+  checkout because 8,916 source paths are absent, including five critical
+  startup types listed above. The old unity_compile.log contains historical
+  CS2001 missing-source errors; it is not a fresh Editor run.
+
+Next required actions:
+  1. Recover and safely integrate the five startup types using original
+     namespaces, inheritance, fields, methods, serialized field layouts and
+     original MonoScript GUIDs.
+  2. Restore the full source closure; do not fabricate empty classes.
+  3. Run FFNOVA_OPEN_UNITY.ps1 -BatchCompile on the local Windows project.
+  4. After compilation passes, run FFNOVA_EDITOR_LAUNCH_SMOKE.ps1.
+  5. Then validate Play Mode, FrontEnd, Main/GameEntry prefab, and the
+     priority online Clash Squad flow.
+
+No actual Unity Editor compile or local smoke test was executed in this
+hosted session. No Play Mode, Android APK, Garena authentication, backend
+handshake or online Clash Squad result is claimed. PR #34 remains OPEN and
+NOT MERGED. No empty stubs were introduced.
+
+======================================================================
+END CHECKPOINT #55
+======================================================================

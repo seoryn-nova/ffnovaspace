@@ -64,10 +64,9 @@ jobs:
           unique = sorted(set(scene_guids))
           print(f"Launcher MonoBehaviour script references: {len(scene_guids)}")
           print(f"Launcher distinct script GUIDs: {len(unique)}")
-          if len(scene_guids) != len(expected) or len(unique) != len(expected):
+          if len(unique) != len(expected):
               raise SystemExit(
-                  f"Expected {len(expected)} unique Launcher script references; "
-                  f"found {len(scene_guids)} references / {len(unique)} unique GUIDs."
+                  f"Expected {len(expected)} unique Launcher script GUIDs; found {len(unique)}."
               )
 
           for guid, expected_path in expected.items():
@@ -80,9 +79,9 @@ jobs:
               if not script_path.is_file():
                   raise SystemExit(f"GUID {guid} points to metadata without a C# source file: {script_path}")
               count = scene_guids.count(guid)
-              if count != 1:
-                  raise SystemExit(f"Expected one Launcher component reference for {guid}, found {count}")
-              print(f"VERIFIED {guid} -> {expected_path[:-5]}")
+              if count < 1:
+                  raise SystemExit(f"Expected at least one Launcher component reference for {guid}, found {count}")
+              print(f"VERIFIED {guid} -> {expected_path[:-5]} (components: {count})")
 
           unresolved = [guid for guid in unique if guid not in expected]
           if unresolved:

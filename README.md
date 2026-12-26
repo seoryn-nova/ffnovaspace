@@ -31,14 +31,17 @@ The release-critical implementation target remains a working online Clash Squad 
 ## Current source-recovery status (verified 2026-12-26)
 
 A partial, version-aligned C# source closure is now tracked under `Assets/Scripts/`:
-- **127 C# source files** and **127 matching .meta files** are currently tracked.
+- **129 C# source files** and **129 matching .meta files** are currently tracked.
 - The restored subset includes Unity-2018-compatible NGUI sources, Launcher SDK / startup components, localization sources, and the custom FFNOVA network initializer.
 - This remains a dependency subset, not the complete original Unity source tree.
-- `Assembly-CSharp.csproj` contains **9,049 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,922 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
-- The Launcher scene currently has 11 non-empty `m_Script` GUID references. Ten have matching tracked script metadata. The remaining unresolved reference is `COW.FrontEndClickEffect` with GUID `f769e1854050a0e418cf1e783fc7147c`; its source is pending complete recovery and audit.
-- A focused CI harness compiled 14 Launcher-core / FFNOVA transport source files against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 1 warning**. The warning is in a test-only access stub. This is not a Unity Editor compile.
+- `Assembly-CSharp.csproj` contains **9,049 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,920 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
+- The Launcher scene currently has 11 non-empty `m_Script` GUID references. **All 11 now map to exactly one tracked C# source and `.meta` file**, including `COW.FrontEndClickEffect` with its original GUID `f769e1854050a0e418cf1e783fc7147c`. The Repository Integrity workflow now checks this complete mapping and rejects null script references or duplicate/missing GUID metadata.
+- A focused CI harness compiled 16 Launcher-core / FFNOVA transport source files (including the managed MonoSingleton<T> and FrontEndClickEffect reconstructions) against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 2 warnings**. One warning is in a test-only access stub; the other is the unassigned Animator field in the Launcher scene. This is not a Unity Editor compile.
 - Repository structure validation passed for the source-closure update.
 - The full project has not yet been compiled by Unity 2018.4.11f1, and Launcher Play Mode, APK startup, and two-client online Clash Squad have not been verified.
+
+
+The MonoSingleton<T> and COW.FrontEndClickEffect sources are managed reconstructions rather than copied ILSpy output: the native singleton CIL had no blocked methods but the generated C# failed static review due pointer reads and stack mismatches; the click handler's touch-position and screen-projection operands were not fully recovered. The implementation uses the recovered control flow, typed delegate add/remove, TouchPhase.Began, and the current Animator depth for projection. Runtime behavior still needs Unity Play Mode verification.
 
 The earlier `Reports/FFNOVA/Phase2A/SCRIPT_GUID_REFERENCE_AUDIT.csv` remains unsuitable as a repair input: its header has 9 columns but its rows contain 8 fields, and the referenced-script column contains the literal `UNKNOWN_GUID`. Future repairs must parse Unity YAML `m_Script` GUIDs and match them to actual tracked `.cs.meta` files.
 
@@ -47,6 +50,8 @@ The current source-recovery pipeline targets confirmed Free Fire 1.62.2 types an
 ## Launcher gateway configuration note (verified 2026-12-26)
 
 The Launcher scene contains a gateway endpoint of `10.21.248.113:39001`. The backend executable defaults to `127.0.0.1:7777`, so deployment must explicitly bind the backend to a reachable address and port matching the client configuration. The backend security check also requires TLS for any non-loopback listener. The Launcher scene's `NetworkInitializer` is therefore configured to use TLS; its blank TLS server name falls back to the configured IP, so the server certificate must include that IP as a SAN or the scene must be configured with the certificate's DNS name. Do not disable certificate validation to work around a mismatch.
+
+Backend CI run [51877814243](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51877814243) also passed the raw TCP ClientHello / ServerHello / Heartbeat / HeartbeatAck round-trip integration test, server race tests, vet and build. This verifies only the custom FFNOVA backend session protocol, not native Garena login or live match replication.
 
 The custom FFNOVA TCP handshake is an FFNOVA guest-session protocol, not Garena's original Free Fire 1.62.2 wire protocol. It does not establish native in-match movement, combat, or state replication.
 

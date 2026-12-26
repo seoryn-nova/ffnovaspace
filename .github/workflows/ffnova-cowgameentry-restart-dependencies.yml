@@ -103,6 +103,7 @@ jobs:
           recover_one "GCommon.SingletonModuleAppContext::CleanupModules" "restart-dependencies/cleanup-modules"
           recover_one "GCommon.SingletonModuleAppContext::.cctor" "restart-dependencies/module-context-cctor"
           recover_one "COW.COWGameEntry::RefreshConfigData" "restart-dependencies/refresh-config-data"
+          recover_one "COW.GameStartup::CloseLauncher" "restart-dependencies/close-launcher"
           recover_one "COW.COWGameEntry::EnterFrontEndGame" "restart-dependencies/enter-front-end-game"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor" "restart-dependencies/enter-front-end-game-closure-ctor"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" "restart-dependencies/enter-front-end-game-closure-action"
@@ -145,6 +146,12 @@ jobs:
             restart-dependencies/refresh-config-data/Assembly-CSharp.dll \
             >restart-dependencies/refresh-config-data/ilspy.stdout.log \
             2>restart-dependencies/refresh-config-data/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "COW.GameStartup" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/close-launcher/decompiled \
+            restart-dependencies/close-launcher/Assembly-CSharp.dll \
+            >restart-dependencies/close-launcher/ilspy.stdout.log \
+            2>restart-dependencies/close-launcher/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
             --no-dead-code \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
@@ -208,6 +215,9 @@ jobs:
           audit_one restart-dependencies/refresh-config-data/decompiled \
             "COW.COWGameEntry::RefreshConfigData" \
             restart-dependencies/refresh-config-data/csharp-quality-report.json
+          audit_one restart-dependencies/close-launcher/decompiled \
+            "COW.GameStartup::CloseLauncher" \
+            restart-dependencies/close-launcher/csharp-quality-report.json
           audit_one restart-dependencies/enter-front-end-game/decompiled \
             "COW.COWGameEntry::EnterFrontEndGame" \
             restart-dependencies/enter-front-end-game/csharp-quality-report.json

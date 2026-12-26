@@ -81,9 +81,14 @@ jobs:
 
               public class ResourceIDDef { }
 
-              public struct ResourceID
+              public struct ResourceID : IEquatable<ResourceID>
               {
                   public static readonly ResourceID INVALID = new ResourceID();
+                  public bool Equals(ResourceID other) { return true; }
+                  public override bool Equals(object obj) { return obj is ResourceID; }
+                  public override int GetHashCode() { return 0; }
+                  public static bool operator ==(ResourceID left, ResourceID right) { return true; }
+                  public static bool operator !=(ResourceID left, ResourceID right) { return false; }
               }
 
               public class ResourceManager

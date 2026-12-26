@@ -1,0 +1,63 @@
+name: FFNOVA NGUI Extension Signature Recovery (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-ngui-extension-signatures.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download recovered Free Fire 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Install ILSpy
+        run: dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+
+      - name: Decompile original NGUI extension type declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s refs/Assembly-CSharp.dll
+          mkdir -p output
+          while IFS= read -r type; do
+            dir="output/$(echo "$type" | tr '.' '_')"
+            mkdir -p "$dir"
+            echo "===== $type =====" | tee -a output/INDEX.txt
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "$dir" refs/Assembly-CSharp.dll \
+              >>output/INDEX.txt 2>>output/errors.log || true
+            find "$dir" -type f -name '*.cs' -size +0c -print >>output/INDEX.txt
+          done <<'TYPES'
+          NGUITools
+          UIPanel
+          UILabel
+          UIRoot
+          UICamera
+          DebugLogType
+          TYPES
+          find output -type f -name '*.cs' -size +0c -print
+
+      - name: Upload NGUI extension declarations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-ngui-extension-signatures-1-62-2
+          path: output/**
+          if-no-files-found: warn
+          retention-days: 14

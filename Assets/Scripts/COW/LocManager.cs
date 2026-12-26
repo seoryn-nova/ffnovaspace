@@ -1,0 +1,594 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Xml;
+using ArabicSupport;
+using COW;
+using TsiU;
+using UnityEngine;
+
+namespace GCommon
+{
+    /// <summary>
+    /// Managed localization runtime reconstructed from the 1.62.2 CIL method
+    /// audit and the actual LocGlobal / localization text assets.
+    /// </summary>
+    public class LocManager : TSingleton<LocManager>
+    {
+        public enum LocUseCase : byte
+        {
+            Both = 0,
+            LobbyOnly = 1,
+            IngameOnly = 2,
+            HotFix = 3
+        }
+
+        public enum ImageLocalizeType
+        {
+            Sprite,
+            Atlas
+        }
+
+        public class LocOptions
+        {
+            public bool NoArabic;
+        }
+
+        private const int CapacityLocTextHash = 30000;
+        private const int CapacityLocTextName = 1000;
+        private const uint LocTextIdxMask = 0x0000FFFFu;
+        private const uint LocTextFlagCleared = 0x80000000u;
+
+        private LocGlobalComponent m_LocGlobal;
+        private LocLang m_CurrentLang;
+        private string m_CurrentLangAbbr = string.Empty;
+        private Dictionary<string, Dictionary<LocLang, LocGlobalComponent.LocFontSet.LocFont>> m_Fonts;
+        private Dictionary<string, string> m_LocAtlasSprite;
+        private Dictionary<int, uint> m_LocTextHash;
+        private Dictionary<string, uint> m_LocTextName;
+        private List<string> m_LocTextTranslations;
+        private string[] m_TypeList;
+
+        public bool FlagFixArabicNameInOtherLanguage;
+        public Dictionary<string, Font> m_DefaultFont;
+        public bool HasLobbyOnlyStrings;
+        public readonly LocOptions NoArabicSupport;
+
+        public LocLang CurrentLanguage
+        {
+            get { return m_CurrentLang; }
+        }
+
+        public LocManager()
+        {
+            m_CurrentLang = LocLang.None;
+            m_CurrentLangAbbr = string.Empty;
+            m_Fonts = new Dictionary<string, Dictionary<LocLang, LocGlobalComponent.LocFontSet.LocFont>>();
+            m_LocAtlasSprite = new Dictionary<string, string>();
+            m_LocTextHash = new Dictionary<int, uint>(CapacityLocTextHash);
+            m_LocTextName = new Dictionary<string, uint>(CapacityLocTextName);
+            m_LocTextTranslations = new List<string>();
+            m_DefaultFont = new Dictionary<string, Font>();
+            m_TypeList = new[] { "text", "image" };
+            NoArabicSupport = new LocOptions { NoArabic = true };
+        }
+
+        public void Init(LocGlobalComponent global, LocLang currentLang)
+        {
+            if (global == null)
+                throw new ArgumentNullException("global");
+
+            m_LocGlobal = global;
+            RefreshCurrLang(currentLang);
+            RefreshFont(currentLang);
+
+            m_LocTextHash.Clear();
+            m_LocTextName.Clear();
+            m_LocAtlasSprite.Clear();
+            m_LocTextTranslations.Clear();
+
+            UIInput.DisplayModifier_Global = FixArabicCustomInput;
+            UIInput.DefaultTextProvider_Global = GetUnfixedLocText;
+        }
+
+        public void RefreshCurrLang(LocLang currentLang)
+        {
+            if (currentLang == LocLang.None)
+            {
+                if (m_LocGlobal != null &&
+                    m_LocGlobal.SupportedLanguages != null &&
+                    m_LocGlobal.SupportedLanguages.Count > 0)
+                {
+                    currentLang = m_LocGlobal.SupportedLanguages[0];
+                }
+            }
+
+            m_CurrentLang = currentLang;
+            m_CurrentLangAbbr = GetLanguageAbbreviation(currentLang);
+        }
+
+        private static string GetLanguageAbbreviation(LocLang language)
+        {
+            switch (language)
+            {
+                case LocLang.English: return "en";
+                case LocLang.SimplifiedChinese: return "zh-cn";
+                case LocLang.TraditionalChinese: return "zh-tw";
+                case LocLang.Thai: return "th";
+                case LocLang.Vietnamese: return "vn";
+                case LocLang.Indonesia: return "ind";
+                case LocLang.BrazilianPortuguese: return "pt-br";
+                case LocLang.Spanish: return "es";
+                case LocLang.Russian: return "ru";
+                case LocLang.Korean: return "ko";
+                case LocLang.French: return "fr";
+                case LocLang.German: return "de";
+                case LocLang.Turkish: return "tr";
+                case LocLang.Hindi: return "hi";
+                case LocLang.Japanese: return "ja";
+                case LocLang.Romanian: return "ro";
+                case LocLang.Arabic: return "ar";
+                case LocLang.Burmese: return "my";
+                default: return "en";
+            }
+        }
+
+        public void RefreshFont(LocLang currentLang)
+        {
+            m_Fonts.Clear();
+            m_DefaultFont.Clear();
+
+            if (m_LocGlobal == null || m_LocGlobal.FontSetting == null)
+                return;
+
+            for (int i = 0; i < m_LocGlobal.FontSetting.Count; i++)
+            {
+                LocGlobalComponent.LocFontSet set = m_LocGlobal.FontSetting[i];
+                if (set == null || string.IsNullOrEmpty(set.Name))
+                    continue;
+
+                Dictionary<LocLang, LocGlobalComponent.LocFontSet.LocFont> languageFonts =
+                    new Dictionary<LocLang, LocGlobalComponent.LocFontSet.LocFont>();
+
+                if (set.Fonts != null)
+                {
+                    for (int j = 0; j < set.Fonts.Count; j++)
+                    {
+                        LocGlobalComponent.LocFontSet.LocFont font = set.Fonts[j];
+                        if (font == null)
+                            continue;
+
+                        languageFonts[font.Lang] = font;
+                        if (font.Lang == LocLang.English && font.Font != null)
+                            m_DefaultFont[set.Name] = font.Font;
+                    }
+                }
+
+                m_Fonts[set.Name] = languageFonts;
+            }
+        }
+
+        public Font GetDefaultFont(string fontSetName)
+        {
+            Font font;
+            return m_DefaultFont.TryGetValue(fontSetName, out font) ? font : null;
+        }
+
+        public Font GetFont(string fontSetName, LocLang language)
+        {
+            Dictionary<LocLang, LocGlobalComponent.LocFontSet.LocFont> languageFonts;
+            if (m_Fonts.TryGetValue(fontSetName, out languageFonts) && languageFonts != null)
+            {
+                LocGlobalComponent.LocFontSet.LocFont fontData;
+                if (languageFonts.TryGetValue(language, out fontData) &&
+                    fontData != null && fontData.Font != null)
+                    return fontData.Font;
+
+                if (languageFonts.TryGetValue(LocLang.None, out fontData) &&
+                    fontData != null && fontData.Font != null)
+                    return fontData.Font;
+            }
+
+            return GetDefaultFont(fontSetName);
+        }
+
+        public Font GetFont(string fontSetName)
+        {
+            return GetFont(fontSetName, m_CurrentLang);
+        }
+
+        public string[] GetTypeList()
+        {
+            return m_TypeList;
+        }
+
+        public void AddTranslation(string translation, bool use_new = true, bool is_hotfix = false)
+        {
+            if (!use_new || string.IsNullOrEmpty(translation))
+                return;
+
+            XmlDocument document = new XmlDocument();
+            document.LoadXml(translation);
+            XmlNodeList entries = document.SelectNodes("/localization/l");
+            if (entries == null)
+                return;
+
+            LocUseCase useCase = is_hotfix ? LocUseCase.HotFix : LocUseCase.Both;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                XmlElement entry = entries[i] as XmlElement;
+                if (entry == null)
+                    continue;
+
+                string id = entry.GetAttribute("id");
+                string type = entry.GetAttribute("type");
+                if (string.IsNullOrEmpty(id))
+                    continue;
+
+                string value = entry.GetAttribute(m_CurrentLangAbbr);
+                if (string.IsNullOrEmpty(value))
+                    value = id;
+
+                if (type == "text")
+                {
+                    AddTranslation(id, value.Replace("\\n", "\n"), useCase, true, false);
+                }
+                else if (type == "sprite" || type == "atlas")
+                {
+                    m_LocAtlasSprite[id] = value;
+                }
+            }
+        }
+
+        public void AddCurrentTranslation(string idStr, string transStr, bool needOverWrite = true)
+        {
+            ParseTranslation(idStr, transStr, needOverWrite);
+        }
+
+        private void ParseTranslation(string idStr, string transStr, bool needOverWrite)
+        {
+            using (StringReader idReader = new StringReader(idStr ?? string.Empty))
+            using (StringReader translationReader = new StringReader(transStr ?? string.Empty))
+            {
+                string idLine;
+                while ((idLine = idReader.ReadLine()) != null)
+                {
+                    string[] columns = idLine.Split(',');
+                    if (columns.Length < 2 || string.IsNullOrEmpty(columns[0]))
+                        continue;
+
+                    string value = translationReader.ReadLine();
+                    if (string.IsNullOrEmpty(value))
+                        value = columns[0];
+
+                    string type = columns[1].Trim();
+                    LocUseCase useCase = LocUseCase.Both;
+                    if (columns.Length >= 3)
+                    {
+                        int rawUseCase;
+                        if (int.TryParse(columns[2], out rawUseCase) &&
+                            Enum.IsDefined(typeof(LocUseCase), rawUseCase))
+                            useCase = (LocUseCase)rawUseCase;
+                    }
+
+                    bool nameHashCollided = columns.Length >= 4 && columns[3].Trim() == "1";
+                    if (useCase == LocUseCase.LobbyOnly)
+                        HasLobbyOnlyStrings = true;
+
+                    if (type.StartsWith("text", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddTranslation(columns[0], value.Replace("\\n", "\n"),
+                            useCase, needOverWrite, nameHashCollided);
+                    }
+                    else if (type == "sprite" || type == "atlas")
+                    {
+                        m_LocAtlasSprite[columns[0]] = value;
+                    }
+                }
+            }
+        }
+
+        private void AddTranslation(
+            string id,
+            string translation,
+            LocUseCase useCase,
+            bool needOverWrite,
+            bool nameHashCollided)
+        {
+            if (string.IsNullOrEmpty(id))
+                return;
+
+            if (nameHashCollided)
+            {
+                AddTranslationCore(m_LocTextName, id, translation, useCase, needOverWrite);
+            }
+            else
+            {
+                int hash = StringConverter.ToHashCode(id);
+                AddTranslationCore(m_LocTextHash, hash, translation, useCase, needOverWrite);
+            }
+        }
+
+        private void AddTranslationCore<TKey>(
+            Dictionary<TKey, uint> dictionary,
+            TKey key,
+            string translation,
+            LocUseCase useCase,
+            bool needOverWrite)
+        {
+            uint oldFlag;
+            if (dictionary.TryGetValue(key, out oldFlag))
+            {
+                int oldIndex = (int)(oldFlag & LocTextIdxMask);
+                bool wasCleared = (oldFlag & LocTextFlagCleared) != 0;
+
+                if (!needOverWrite && !wasCleared)
+                    return;
+
+                if (oldIndex >= 0 && oldIndex < m_LocTextTranslations.Count)
+                {
+                    m_LocTextTranslations[oldIndex] = translation ?? string.Empty;
+                    uint useCaseBits = (uint)useCase << 24;
+                    dictionary[key] = useCaseBits | (uint)oldIndex;
+                    return;
+                }
+            }
+
+            int index = m_LocTextTranslations.IndexOf(translation ?? string.Empty);
+            if (index < 0)
+            {
+                index = m_LocTextTranslations.Count;
+                if (index >= ushort.MaxValue)
+                    return;
+
+                m_LocTextTranslations.Add(translation ?? string.Empty);
+            }
+
+            dictionary[key] = ((uint)useCase << 24) | (uint)index;
+        }
+
+        private bool TryGetTranslationFlagIndex(string stringID, out uint flagIndex)
+        {
+            if (m_LocTextName.TryGetValue(stringID, out flagIndex))
+                return true;
+
+            return m_LocTextHash.TryGetValue(StringConverter.ToHashCode(stringID), out flagIndex);
+        }
+
+        private bool GetRawTranslation(string stringID, out string translation)
+        {
+            uint flagIndex;
+            if (TryGetTranslationFlagIndex(stringID, out flagIndex))
+            {
+                translation = GetTranslationByIndex((ushort)(flagIndex & LocTextIdxMask));
+                return true;
+            }
+
+            translation = string.Empty;
+            return false;
+        }
+
+        private bool _HasLoc(string stringID)
+        {
+            uint unused;
+            return m_LocTextName.ContainsKey(stringID) ||
+                m_LocTextHash.TryGetValue(StringConverter.ToHashCode(stringID), out unused);
+        }
+
+        public string GetTranslationByIndex(ushort index)
+        {
+            if (index == ushort.MaxValue || index >= m_LocTextTranslations.Count)
+                return string.Empty;
+
+            return m_LocTextTranslations[index];
+        }
+
+        private string GetTranslationByFlagIndex(uint flagIndex)
+        {
+            return GetTranslationByIndex((ushort)(flagIndex & LocTextIdxMask));
+        }
+
+        public ushort GetTranslationIndex(string stringID)
+        {
+            uint flagIndex;
+            if (!TryGetTranslationFlagIndex(stringID, out flagIndex))
+                return ushort.MaxValue;
+
+            return (ushort)(flagIndex & LocTextIdxMask);
+        }
+
+        private string _DoLoc(string stringID, out bool needFix, object[] parameters)
+        {
+            needFix = false;
+            if (string.IsNullOrEmpty(stringID))
+                return string.Empty;
+
+            string translation;
+            if (!GetRawTranslation(stringID, out translation))
+                return stringID;
+
+            needFix = true;
+            if (parameters != null && parameters.Length > 0)
+                return string.Format(translation, parameters);
+
+            return translation;
+        }
+
+        public string DoLoc(string stringID, object[] parameters)
+        {
+            bool needFix;
+            string text = _DoLoc(stringID, out needFix, parameters);
+            if (needFix && m_CurrentLang == LocLang.Arabic)
+                text = ArabicFixer.FixRTL(text, false, false);
+
+            return text;
+        }
+
+        public string DoLocOriginal(string stringID, object[] parameters)
+        {
+            bool needFix;
+            return _DoLoc(stringID, out needFix, parameters);
+        }
+
+        public string DoLocWithOptions(string stringID, LocOptions options, object[] parameters)
+        {
+            if (options != null && options.NoArabic)
+                return DoLocOriginal(stringID, parameters);
+
+            return DoLoc(stringID, parameters);
+        }
+
+        public void DoLoc(UILabel label, string stringID, object[] parameters)
+        {
+            if (label != null)
+                label.text = DoLoc(stringID, parameters);
+        }
+
+        public void DoLocWithOptions(UILabel label, string stringID, LocOptions options, object[] parameters)
+        {
+            if (label == null)
+                return;
+
+            label.text = options == null
+                ? DoLoc(stringID, parameters)
+                : DoLocWithOptions(stringID, options, parameters);
+        }
+
+        public void DoLocWithOptions(UILabel label, string stringID, bool noArabic, object[] parameters)
+        {
+            DoLocWithOptions(label, stringID, noArabic ? NoArabicSupport : null, parameters);
+        }
+
+        public string DoLoc(string stringID, Dictionary<string, string> dictionary, object[] parameters)
+        {
+            if (string.IsNullOrEmpty(stringID))
+                return string.Empty;
+
+            string value;
+            if (dictionary == null || !dictionary.TryGetValue(stringID, out value))
+                return stringID;
+
+            if (parameters != null && parameters.Length > 0)
+                return string.Format(value, parameters);
+
+            return value;
+        }
+
+        public void DoLoc(UISprite sprite, string spriteID, ImageLocalizeType type, object[] parameters)
+        {
+            if (sprite == null || string.IsNullOrEmpty(spriteID))
+                return;
+
+            string localizedName = DoLoc(spriteID, m_LocAtlasSprite, parameters);
+            if (string.IsNullOrEmpty(localizedName))
+                return;
+
+            ResourceManager manager = TSingleton<ResourceManager>.instance;
+            if (manager == null)
+                return;
+
+            ResourceID resourceId = manager.GetResourceIDByName(typeof(ResourceID), localizedName);
+            if (resourceId == ResourceID.INVALID)
+                return;
+
+            GameObject resourceObject = manager.GetResource(resourceId) as GameObject;
+            if (resourceObject == null)
+                return;
+
+            UIAtlas atlas = resourceObject.GetComponent<UIAtlas>();
+            if (atlas == null)
+                return;
+
+            sprite.atlas = atlas;
+            if (type == ImageLocalizeType.Sprite)
+                sprite.spriteName = manager.GetAtlasOrSpriteResourceIDName(resourceId);
+        }
+
+        public void DoLocSpecifiedLanguage(UILabel label, LocLang language, string stringID, object[] parameters)
+        {
+            if (label == null)
+                return;
+
+            LocComponent component = label.GetComponent<LocComponent>();
+            if (component != null)
+            {
+                Font font = GetFont(component.FontSetName, language);
+                if (font != null)
+                    label.ambigiousFont = font;
+            }
+
+            label.text = DoLoc(stringID, parameters);
+        }
+
+        public void SetFont(UILabel label, LocLang language)
+        {
+            if (label == null)
+                return;
+
+            LocComponent component = label.GetComponent<LocComponent>();
+            if (component == null)
+                return;
+
+            Font font = GetFont(component.FontSetName, language);
+            if (font != null)
+                label.ambigiousFont = font;
+        }
+
+        public string Fix(string text, bool all = false)
+        {
+            if (text == null)
+                return string.Empty;
+
+            if (!all && m_CurrentLang != LocLang.Arabic)
+                return text;
+
+            return ArabicFixer.FixRTL(text, false, false);
+        }
+
+        public string FixArabicInOthersLang(string text, bool needReverse = true)
+        {
+            if (m_CurrentLang == LocLang.Arabic || !FlagFixArabicNameInOtherLanguage)
+                return text;
+
+            return FixArabicWhenIsArabic(text, needReverse);
+        }
+
+        public string FixArabicCustomInput(string text, bool noRegion)
+        {
+            if (m_CurrentLang == LocLang.Arabic || FlagFixArabicNameInOtherLanguage)
+                return FixArabicWhenIsArabic(text, false);
+
+            if (noRegion && ArabicFixer.MaybeArabic(text, 0.5f))
+                return FixArabicWhenIsArabic(text, true);
+
+            return text;
+        }
+
+        public static string FixArabicWhenIsArabic(string text, bool needReverse)
+        {
+            if (!ArabicFixer.IsArabic(text))
+                return text;
+
+            return ArabicFixer.FixRTL(text, false, needReverse);
+        }
+
+        private static string FixArabic(string text, bool needReverse = false)
+        {
+            return ArabicFixer.FixRTL(text, false, needReverse);
+        }
+
+        private static string GetUnfixedLocText(UIInput input)
+        {
+            if (input == null || input.label == null)
+                return string.Empty;
+
+            LocComponent component = input.label.GetComponent<LocComponent>();
+            if (component == null)
+                return input.label.text;
+
+            bool ignored;
+            return TSingleton<LocManager>.instance._DoLoc(
+                component.StringID, out ignored, null);
+        }
+    }
+}

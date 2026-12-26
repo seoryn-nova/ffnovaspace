@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/ffnova-launcher-core-source-compile.yml'
       - 'Assets/Scripts/COW/UIUtils.cs'
+      - 'Assets/Scripts/MonoSingleton.cs'
+      - 'Assets/Scripts/COW/FrontEndClickEffect.cs'
       - 'Assets/Scripts/NetworkInitializer.cs'
       - 'Assets/Scripts/COW/PlatformType.cs'
       - 'Assets/Scripts/COW/SDKType.cs'
@@ -41,6 +43,8 @@ jobs:
           sparse-checkout: |
             Assets/Scripts/NetworkInitializer.cs
             Assets/Scripts/COW/UIUtils.cs
+            Assets/Scripts/MonoSingleton.cs
+            Assets/Scripts/COW/FrontEndClickEffect.cs
             Assets/Scripts/COW/PlatformType.cs
             Assets/Scripts/COW/SDKType.cs
             Assets/Scripts/COW/SDKManager.cs
@@ -155,6 +159,8 @@ jobs:
           sources = [
               "../Assets/Scripts/NetworkInitializer.cs",
               "../Assets/Scripts/COW/UIUtils.cs",
+              "../Assets/Scripts/MonoSingleton.cs",
+              "../Assets/Scripts/COW/FrontEndClickEffect.cs",
               "../Assets/Scripts/COW/PlatformType.cs",
               "../Assets/Scripts/COW/SDKType.cs",
               "../Assets/Scripts/COW/SDKManager.cs",

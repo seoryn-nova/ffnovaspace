@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import collections
 from pathlib import Path
 
 
@@ -19,14 +20,15 @@ def read_types(path: Path) -> list[str]:
         if not line.startswith(prefix):
             continue
         name = line[len(prefix):].strip()
-        if not name or name.startswith("<Module>"):
+        if not name or name.rsplit(".", 1)[-1].startswith("<Module>"):
             continue
         selected.append(name)
 
     if not selected:
         raise SystemExit(f"No TYPE_SELECTOR entries found in {path}")
 
-    duplicates = sorted({name for name in selected if selected.count(name) > 1})
+    counts = collections.Counter(selected)
+    duplicates = sorted(name for name, count in counts.items() if count > 1)
     if duplicates:
         raise SystemExit("MC2IL type inventory contains duplicate full names: " + ", ".join(duplicates[:20]))
 

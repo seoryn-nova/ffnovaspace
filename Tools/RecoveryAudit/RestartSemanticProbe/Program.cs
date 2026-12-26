@@ -42,6 +42,14 @@ internal static class Program
             DumpMethodsNamed(context, "Close");
             DumpTypeMethods(context, "UnityEngine.SceneManagement.Scene");
             DumpTypeMethods(context, "COW.UILauncherController");
+            DumpTypesContaining(context, "UIBaseController");
+            DumpTypesContaining(context, "UIBaseScene");
+            DumpMethodsNamed(context, "RemoveRootController");
+            DumpMethodsNamed(context, "RemoveChild");
+            DumpMethodsNamed(context, "OnUIClose");
+            DumpMethodsNamed(context, "OnUIDestory");
+            DumpMethodsNamed(context, "OnUIDestroy");
+            DumpMethodsNamed(context, "OnDestroy");
             DumpMethodsNamed(context, "CloseLauncher");
             DumpMethodsNamed(context, "UnloadSceneAsync");
 

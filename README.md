@@ -142,3 +142,7 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - Validation on the exact PR head: workflow [51955311600](https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/51955311600) SUCCESS; `MC2IL.Core.Tests` 365 passed / 0 failed / 1 skipped; `LibMC2ILTests` 5 passed / 0 failed. The environment-dependent NEON probe is the one skip.
 - The separate pull-request-triggered workflow was still pending when this README update was made. PR #34 is open and not merged. Do not describe the MC2IL fix as already present in the release recovery base until merge.
 - The reconstructed method fragment remains at `Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.csfrag`; this PR changes MC2IL tooling and tests only, not Unity `Assets`. Full `COWGameEntry` class recovery, Unity import/compilation, Play Mode, APK launch, Garena login, and online Clash Squad remain unverified.
+### PR #34 check completion
+
+- Follow-up update: PR-triggered CI run [51955765813](https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/51955765813) completed SUCCESS on the PR head. Build and all tests passed.
+- GitHub PR state is now `mergeable=true`, `mergeable_state=clean`. PR #34 remains OPEN and NOT MERGED pending review/merge; this distinction matters because the release recovery base still does not contain the patch.

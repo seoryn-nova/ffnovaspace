@@ -1,0 +1,385 @@
+name: FFNOVA LocManager Managed Logic Tests (Unity 2018)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-locmanager-managed-logic-tests.yml'
+      - 'Assets/Scripts/COW/LocManager.cs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  logic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout LocManager source
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/COW/LocManager.cs
+          sparse-checkout-cone-mode: false
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Create isolated Unity and FFNOVA type shims
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p LogicTests
+          cat > LogicTests/TestStubs.cs <<'CS'
+          using System;
+          using System.Collections.Generic;
+
+          namespace UnityEngine
+          {
+              public class Object { }
+              public class MonoBehaviour : Object { }
+              public class Font : Object { }
+              public class GameObject : Object
+              {
+                  public T GetComponent<T>() where T : class { return null; }
+              }
+              public static class Application
+              {
+                  public static bool isPlaying = true;
+              }
+          }
+
+          namespace TsiU
+          {
+              public class TSingleton<T>
+              {
+                  public static T instance;
+              }
+          }
+
+          namespace ArabicSupport
+          {
+              public static class ArabicFixer
+              {
+                  public static string FixRTL(string text, bool a, bool b) { return text; }
+                  public static bool MaybeArabic(string text, float ratio) { return false; }
+                  public static bool IsArabic(string text) { return false; }
+              }
+          }
+
+          namespace COW
+          {
+              public static class GameVarDef
+              {
+                  public static bool EnableNewLocParse = true;
+              }
+
+              public class ResourceIDDef { }
+
+              public struct ResourceID
+              {
+                  public static readonly ResourceID INVALID = new ResourceID();
+              }
+
+              public class ResourceManager
+              {
+                  public ResourceID GetResourceIDByName(Type type, string name, bool InLogErr = true)
+                  {
+                      return ResourceID.INVALID;
+                  }
+                  public UnityEngine.Object GetResource(ResourceID id) { return null; }
+                  public string GetAtlasOrSpriteResourceIDName(ResourceID id) { return string.Empty; }
+              }
+          }
+
+          namespace GCommon
+          {
+              public enum LocLang
+              {
+                  None = 0, English = 1, SimplifiedChinese = 2, TraditionalChinese = 3,
+                  Thai = 4, Vietnamese = 5, Indonesia = 6, BrazilianPortuguese = 7,
+                  Spanish = 8, Russian = 9, Korean = 10, French = 11, German = 12,
+                  Turkish = 13, Hindi = 14, Japanese = 15, Romanian = 16, Arabic = 17,
+                  Burmese = 18
+              }
+
+              public class LocGlobalComponent
+              {
+                  public class LocFontSet
+                  {
+                      public class LocFont
+                      {
+                          public LocLang Lang;
+                          public UnityEngine.Font Font;
+                      }
+                      public string Name;
+                      public List<LocFont> Fonts;
+                  }
+                  public List<LocLang> SupportedLanguages;
+                  public List<LocFontSet> FontSetting;
+              }
+
+              public class LocComponent : UnityEngine.MonoBehaviour
+              {
+                  public string StringID;
+                  public string FontSetName;
+              }
+
+              public static class StringConverter
+              {
+                  public static int ToHashCode(string value)
+                  {
+                      unchecked
+                      {
+                          int hash = 23;
+                          for (int i = 0; i < value.Length; i++)
+                              hash = (hash * 31) + value[i];
+                          return hash;
+                      }
+                  }
+              }
+          }
+
+          public class UILabel : UnityEngine.MonoBehaviour
+          {
+              public string text;
+              public UnityEngine.Font ambigiousFont;
+              public T GetComponent<T>() where T : class { return null; }
+          }
+
+          public class UISprite : UnityEngine.MonoBehaviour
+          {
+              public UIAtlas atlas;
+              public string spriteName;
+              public T GetComponent<T>() where T : class { return null; }
+          }
+
+          public class UIAtlas : UnityEngine.MonoBehaviour { }
+
+          public class UIInput : UnityEngine.MonoBehaviour
+          {
+              public UILabel label;
+              public static Func<string, bool, string> DisplayModifier_Global;
+              public static Func<UIInput, string> DefaultTextProvider_Global;
+          }
+
+          public static class NGUIText
+          {
+              public enum Alignment { Automatic, Left, Center, Right, Justified }
+          }
+          CS
+
+      - name: Create LocManager state regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > LogicTests/Program.cs <<'CS'
+          using System;
+          using System.Collections.Generic;
+          using System.Reflection;
+          using System.Runtime.Serialization;
+          using GCommon;
+
+          internal static class Program
+          {
+              private const uint LobbyOnlyFlag = 1u << 24;
+              private const uint ClearedFlag = 0x80000000u;
+
+              private static void Main()
+              {
+                  TestUnloadMarksLobbyOnlyAndClearsText();
+                  TestClearedLobbyEntryCanBeRestoredWithoutOverwrite();
+                  TestActiveOverwritePreservesOriginalUseCase();
+                  TestDuplicateTextFirstIndexIsMaintained();
+                  Console.WriteLine("PASS: 4 LocManager managed logic tests.");
+              }
+
+              private static LocManager CreateManager(
+                  Dictionary<string, uint> names,
+                  Dictionary<int, uint> hashes,
+                  List<string> translations)
+              {
+                  LocManager manager = (LocManager)FormatterServices.GetUninitializedObject(typeof(LocManager));
+                  Set(manager, "m_LocTextName", names);
+                  Set(manager, "m_LocTextHash", hashes);
+                  Set(manager, "m_LocTextTranslations", translations);
+
+                  Dictionary<string, int> first = new Dictionary<string, int>();
+                  for (int i = 0; i < translations.Count; i++)
+                      if (!first.ContainsKey(translations[i]))
+                          first.Add(translations[i], i);
+
+                  Set(manager, "m_LocTextFirstIndex", first);
+                  return manager;
+              }
+
+              private static void Set(object target, string field, object value)
+              {
+                  FieldInfo info = typeof(LocManager).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (info == null) throw new InvalidOperationException("Missing field: " + field);
+                  info.SetValue(target, value);
+              }
+
+              private static T GetField<T>(object target, string field)
+              {
+                  FieldInfo info = typeof(LocManager).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (info == null) throw new InvalidOperationException("Missing field: " + field);
+                  return (T)info.GetValue(target);
+              }
+
+              private static void InvokeAddTranslationCore(
+                  LocManager manager,
+                  Dictionary<string, uint> dictionary,
+                  string key,
+                  string translation,
+                  LocManager.LocUseCase useCase,
+                  bool overwrite)
+              {
+                  MethodInfo method = typeof(LocManager).GetMethod("AddTranslationCore", BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (method == null) throw new InvalidOperationException("Missing AddTranslationCore.");
+                  method.MakeGenericMethod(typeof(string)).Invoke(
+                      manager,
+                      new object[] { dictionary, key, translation, useCase, overwrite });
+              }
+
+              private static void InvokeReplaceAtIndex(LocManager manager, int index, string value)
+              {
+                  MethodInfo method = typeof(LocManager).GetMethod("ReplaceTranslationAtIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+                  if (method == null) throw new InvalidOperationException("Missing ReplaceTranslationAtIndex.");
+                  method.Invoke(manager, new object[] { index, value });
+              }
+
+              private static void Assert(bool condition, string message)
+              {
+                  if (!condition) throw new InvalidOperationException(message);
+              }
+
+              private static void TestUnloadMarksLobbyOnlyAndClearsText()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>
+                  {
+                      { "lobby.name", LobbyOnlyFlag | 0u },
+                      { "common.name", 1u }
+                  };
+                  Dictionary<int, uint> hashes = new Dictionary<int, uint>
+                  {
+                      { 1001, LobbyOnlyFlag | 2u },
+                      { 1002, 3u }
+                  };
+                  List<string> texts = new List<string>
+                  {
+                      "lobby text", "common text", "lobby hash text", "common hash text"
+                  };
+
+                  LocManager manager = CreateManager(names, hashes, texts);
+                  manager.UnloadUselessData();
+
+                  Assert(texts[0] == string.Empty, "Lobby-only name text was not cleared.");
+                  Assert(texts[2] == string.Empty, "Lobby-only hash text was not cleared.");
+                  Assert(texts[1] == "common text", "Both-use-case name text changed.");
+                  Assert(texts[3] == "common hash text", "Both-use-case hash text changed.");
+                  Assert((names["lobby.name"] & ClearedFlag) != 0, "Lobby name not marked Cleared.");
+                  Assert((hashes[1001] & ClearedFlag) != 0, "Lobby hash not marked Cleared.");
+                  Assert((names["lobby.name"] & LobbyOnlyFlag) != 0, "Lobby use-case bits were lost.");
+                  Console.WriteLine("PASS: LobbyOnly unload clears strings and marks both dictionaries.");
+              }
+
+              private static void TestClearedLobbyEntryCanBeRestoredWithoutOverwrite()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>
+                  {
+                      { "lobby.name", LobbyOnlyFlag | ClearedFlag | 0u }
+                  };
+                  LocManager manager = CreateManager(
+                      names, new Dictionary<int, uint>(), new List<string> { string.Empty });
+
+                  InvokeAddTranslationCore(
+                      manager, names, "lobby.name", "restored lobby text",
+                      LocManager.LocUseCase.IngameOnly, false);
+
+                  List<string> texts = GetField<List<string>>(manager, "m_LocTextTranslations");
+                  Assert(texts[0] == "restored lobby text", "Cleared entry not restored.");
+                  Assert((names["lobby.name"] & ClearedFlag) == 0, "Cleared bit not removed.");
+                  Assert((names["lobby.name"] & 0x00FFFFFFu) == LobbyOnlyFlag,
+                      "Original use-case bits changed on restore.");
+                  Console.WriteLine("PASS: Cleared entry restores with overwrite=false and original use-case.");
+              }
+
+              private static void TestActiveOverwritePreservesOriginalUseCase()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>
+                  {
+                      { "common.name", 0u }
+                  };
+                  List<string> texts = new List<string> { "old text" };
+                  LocManager manager = CreateManager(names, new Dictionary<int, uint>(), texts);
+
+                  InvokeAddTranslationCore(
+                      manager, names, "common.name", "new text",
+                      LocManager.LocUseCase.LobbyOnly, true);
+
+                  Assert(texts[0] == "new text", "Active entry text was not updated.");
+                  Assert(names["common.name"] == 0u, "Active overwrite changed original flag bits.");
+                  Console.WriteLine("PASS: Active overwrite preserves stored use-case flags.");
+              }
+
+              private static void TestDuplicateTextFirstIndexIsMaintained()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>();
+                  List<string> texts = new List<string> { "duplicate", "duplicate", "other" };
+                  LocManager manager = CreateManager(names, new Dictionary<int, uint>(), texts);
+
+                  InvokeReplaceAtIndex(manager, 0, "replaced");
+                  Dictionary<string, int> first = GetField<Dictionary<string, int>>(manager, "m_LocTextFirstIndex");
+                  Assert(first["duplicate"] == 1, "First surviving duplicate index incorrect.");
+                  Assert(first["replaced"] == 0, "Replacement text index incorrect.");
+
+                  InvokeAddTranslationCore(
+                      manager, names, "new.key", "duplicate",
+                      LocManager.LocUseCase.Both, true);
+
+                  Assert(names["new.key"] == 1u, "New key did not reuse first duplicate slot.");
+                  Assert(texts.Count == 3, "Duplicate text allocated a redundant list slot.");
+                  Console.WriteLine("PASS: Duplicate first-index map preserves List.IndexOf semantics.");
+              }
+          }
+          CS
+
+      - name: Prepare and run isolated .NET 8 logic tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > LogicTests/LogicTests.csproj <<'XML'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net8.0</TargetFramework>
+              <LangVersion>7.3</LangVersion>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <NoWarn>SYSLIB0050</NoWarn>
+            </PropertyGroup>
+            <ItemGroup>
+              <Compile Include="TestStubs.cs" />
+              <Compile Include="Program.cs" />
+              <Compile Include="../Assets/Scripts/COW/LocManager.cs" />
+            </ItemGroup>
+          </Project>
+          XML
+          dotnet run --project LogicTests/LogicTests.csproj --configuration Release
+
+      - name: Report scope
+        if: always()
+        run: |
+          {
+            echo "### Verified"
+            echo "- LobbyOnly unload clears translations and marks entries Cleared."
+            echo "- Cleared entries restore with overwrite=false and preserve use-case bits."
+            echo "- Active overwrite preserves original flags."
+            echo "- Duplicate text uses the first remaining translation slot."
+            echo "- External Unity and FFNOVA types are test shims; this is not Play Mode."
+          } >> "$GITHUB_STEP_SUMMARY"

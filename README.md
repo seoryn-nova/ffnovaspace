@@ -31,12 +31,12 @@ The release-critical implementation target remains a working online Clash Squad 
 ## Current source-recovery status (verified 2026-12-26)
 
 A partial, version-aligned C# source closure is now tracked under `Assets/Scripts/`:
-- **129 C# source files** and **129 matching .meta files** are currently tracked.
+- **130 C# source files** and **130 matching .meta files** are currently tracked.
 - The restored subset includes Unity-2018-compatible NGUI sources, Launcher SDK / startup components, localization sources, and the custom FFNOVA network initializer.
 - This remains a dependency subset, not the complete original Unity source tree.
-- `Assembly-CSharp.csproj` contains **9,049 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,920 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
+- `Assembly-CSharp.csproj` contains **9,049 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,919 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
 - The Launcher scene currently has 11 non-empty `m_Script` GUID references. **All 11 now map to exactly one tracked C# source and `.meta` file**, including `COW.FrontEndClickEffect` with its original GUID `f769e1854050a0e418cf1e783fc7147c`. The Repository Integrity workflow now checks this complete mapping and rejects null script references or duplicate/missing GUID metadata.
-- A focused CI harness compiled 16 Launcher-core / FFNOVA transport source files (including the managed MonoSingleton<T> and FrontEndClickEffect reconstructions) against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 2 warnings**. One warning is in a test-only access stub; the other is the unassigned Animator field in the Launcher scene. This is not a Unity Editor compile.
+- A focused CI harness compiled 17 Launcher-core / FFNOVA transport source files (including managed MonoSingleton<T>, FrontEndClickEffect and TsiU.TSingleton<T> reconstructions) against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 2 warnings**. One warning is in a test-only access stub; the other is the unassigned Animator field in the Launcher scene. This is not a Unity Editor compile.
 - Repository structure validation passed for the source-closure update.
 - The full project has not yet been compiled by Unity 2018.4.11f1, and Launcher Play Mode, APK startup, and two-client online Clash Squad have not been verified.
 

@@ -31,17 +31,17 @@ The release-critical implementation target remains a working online Clash Squad 
 ## Current source-recovery status (verified 2026-12-26)
 
 A partial, version-aligned C# source closure is now tracked under `Assets/Scripts/`:
-- **130 C# source files** and **130 matching .meta files** are currently tracked.
+- **133 C# source files** and **133 matching .meta files** are currently tracked.
 - The restored subset includes Unity-2018-compatible NGUI sources, Launcher SDK / startup components, localization sources, and the custom FFNOVA network initializer.
 - This remains a dependency subset, not the complete original Unity source tree.
-- `Assembly-CSharp.csproj` contains **9,049 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,919 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
-- The Launcher scene currently has 11 non-empty `m_Script` GUID references. **All 11 now map to exactly one tracked C# source and `.meta` file**, including `COW.FrontEndClickEffect` with its original GUID `f769e1854050a0e418cf1e783fc7147c`. The Repository Integrity workflow now checks this complete mapping and rejects null script references or duplicate/missing GUID metadata.
-- A focused CI harness compiled 17 Launcher-core / FFNOVA transport source files (including managed MonoSingleton<T>, FrontEndClickEffect and TsiU.TSingleton<T> reconstructions) against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 2 warnings**. One warning is in a test-only access stub; the other is the unassigned Animator field in the Launcher scene. This is not a Unity Editor compile.
+- `Assembly-CSharp.csproj` contains **9,049 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,916 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
+- The Launcher scene currently has **13 script component references / 11 unique non-null `m_Script` GUIDs**. All 11 unique GUIDs map to exactly one tracked C# source and `.meta` file, including `COW.FrontEndClickEffect` with its original GUID `f769e1854050a0e418cf1e783fc7147c`. The Repository Integrity workflow validates this mapping and rejects null or duplicate/missing script GUIDs.
+- The focused Launcher-core CI harness now compiles **20 C# source files** (including managed MonoSingleton<T>, FrontEndClickEffect, TsiU.TSingleton<T>, and GCommon singleton-module reconstructions) against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 2 warnings**. One warning is a test-only access stub; the other is CS0649 for the public Animator field, which is now assigned by the Launcher scene YAML and is checked separately. This is not a Unity Editor compile.
 - Repository structure validation passed for the source-closure update.
 - The full project has not yet been compiled by Unity 2018.4.11f1, and Launcher Play Mode, APK startup, and two-client online Clash Squad have not been verified.
 
 
-The MonoSingleton<T> and COW.FrontEndClickEffect sources are managed reconstructions rather than copied ILSpy output: the native singleton CIL had no blocked methods but the generated C# failed static review due pointer reads and stack mismatches; the click handler's touch-position and screen-projection operands were not fully recovered. The implementation uses the recovered control flow, typed delegate add/remove, TouchPhase.Began, and the current Animator depth for projection. Runtime behavior still needs Unity Play Mode verification.
+The MonoSingleton<T>, COW.FrontEndClickEffect, TsiU.TSingleton<T>, and GCommon singleton-module sources are managed reconstructions rather than copied ILSpy output. Their generated C# contained unresolved stack categories and/or unsafe native-pointer reads. The click handler uses the recovered event-registration flow, first touch / mouse-down handling, and the current Animator depth for screen projection. Launcher.unity now serializes m_ClickEffect to the child UI_touchHint Animator (component fileID 26); its clip animates the Hint01 and Hint02 ripple tracks. Integrity run 51880981384 passed the hierarchy and field-binding checks. Runtime behavior still needs Unity Play Mode verification.
 
 The earlier `Reports/FFNOVA/Phase2A/SCRIPT_GUID_REFERENCE_AUDIT.csv` remains unsuitable as a repair input: its header has 9 columns but its rows contain 8 fields, and the referenced-script column contains the literal `UNKNOWN_GUID`. Future repairs must parse Unity YAML `m_Script` GUIDs and match them to actual tracked `.cs.meta` files.
 
@@ -61,9 +61,11 @@ The custom FFNOVA TCP handshake is an FFNOVA guest-session protocol, not Garena'
 
 - Repository Integrity run [51879435462](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51879435462) passed. It validates the Launcher scene's 13 script component references / 11 unique non-null GUIDs against unique tracked source and metadata files.
 - Whole-type recovery run 51879026148: AppsFlyerObject passed its 10-method CIL and generated-C# checks. SDKManager (24 methods) and MonoSingleton<T> (8 methods) had clear CIL audits but generated C# was rejected by static checks for unresolved stack categories / unsafe native reads. FrontEndClickEffect (9 methods) retains one blocked CIL method due to unrecovered input/projection operands.
-- The managed MonoSingleton<T> reconstruction was corrected in commit 022cee26a2ef168d1aeceb790251d1cad1ccda7f: OnApplicationQuit now clears the static singleton reference unconditionally, matching the recovered method's control flow. A fresh 17-source compile after this correction is still pending.
-- SingletonModule<T>, ISingletonModule and SingletonModuleAppContext artifacts were still queued at the last check. No lifecycle implementation is claimed.
-- None of these checks is a Unity Editor compile or Play Mode test. Unity 2018.4.11f1 compilation, Launcher runtime, APK startup, native Garena login and online Clash Squad remain unverified.
+- The managed MonoSingleton<T> reconstruction was corrected in commit 022cee26a2ef168d1aeceb790251d1cad1ccda7f: OnApplicationQuit clears the static singleton reference unconditionally, matching recovered control flow.
+- Whole-type recovery artifacts for SingletonModule<T> (11 methods), SingletonModuleAppContext (4 methods), and ISingletonModule (2 interface methods) have been inspected. The first two have clear CIL method audits but unsafe/stack-inconsistent generated C#; managed reconstructions have now been added under Assets/Scripts/GCommon/ and included in the 20-source compile. The interface has no method bodies, as expected.
+- TsiU.TSingleton<T> has 3 clear CIL methods; its generated C# is blocked by unsafe/native pointer patterns, so the managed lazy-instantiation reconstruction is retained.
+- The broader legacy NGUI/reference harness run 51881361565 failed with 104 compile errors because the recovered reference assemblies omit Unity 2018 API surface used by NGUI (for example Mathf.PI, Profiler, and Collider2D.offset getters). Do not treat this incomplete reference set as the Unity Editor compiler or rewrite correct NGUI code to match stripped reference DLLs.
+- Latest 20-source focused compile run 51881377244 passed: 0 errors, 2 warnings. The latest Repository Integrity run that checks the Animator Controller GUID is pending at the last update. No Unity Editor compile or Play Mode test has run; APK startup, native Garena login and online Clash Squad remain unverified.
 
 ## Local Unity Editor compile check
 
@@ -83,7 +85,7 @@ before treating the project as compiled.
 
 ## Post-fix Launcher core compile (verified 2026-12-26)
 
-The focused CI harness was rerun after the latest MonoSingleton.cs correction: [workflow run 51878927672](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51878927672), rerun job **160398278023** — **SUCCESS**. It explicitly checked out current `main` and compiled 17 C# files against 31 recovered Free Fire 1.62.2 reference assemblies with C# 7.3: **0 errors, 2 warnings**. The warnings are the unassigned `FrontEndClickEffect.m_ClickEffect` scene field and a test-only `HttpRequestMonitor.LoginTime` stub field. This is a focused source harness, not a Unity Editor compile or Play Mode test.
+The focused CI harness after the MonoSingleton correction is superseded by the expanded 20-source result below. The 17-source predecessor run 51878927672 passed with 0 errors and 2 warnings.
 
 ## Backend TCP handshake test (verified 2026-12-26)
 
@@ -96,3 +98,12 @@ Backend CI run 51877814243 passed:
 The test initializes a guest session with the FFNOVA backend's own custom
 protocol. It does not prove Garena login, original Free Fire wire compatibility,
 Unity-client reachability from the VPS, or live Clash Squad gameplay.
+
+## GCommon module restoration and Launcher ripple binding (2026-12-26)
+
+- Added managed implementations for ISingletonModule, SingletonModule<T>, and SingletonModuleAppContext. The registry preserves constructor-time registration order, interface-based Init/Cleanup dispatch, and the recovered init / partial-memory state flags. These are managed reconstructions from recovered 1.62.2 control flow, not copied unsafe ILSpy output.
+- The original project manifest already referenced these three source paths; the missing source and unique Unity .meta files have now been restored.
+- Focused compile run 51881377244 passed with 20 source files, 31 reference assemblies, C# 7.3, 0 errors and 2 warnings.
+- Launcher.unity binds FrontEndClickEffect.m_ClickEffect to the existing child Animator on UI_touchHint (fileID 26). UI_touchHint.anim scales and fades the two ripple children Hint01 and Hint02, matching the click handler's recovered role. Integrity run 51880981384 passed the serialized-field and hierarchy checks.
+- A further Integrity check is pending to ensure the Animator controller GUID resolves to exactly one tracked .controller.meta file.
+- The 20-source compile does not load the scene or launch Unity. Play Mode, APK startup, native login and online Clash Squad remain unverified.

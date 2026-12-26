@@ -1,0 +1,55 @@
+name: FFNOVA Unity Launcher Structure Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-unity-launcher-structure.yml'
+      - 'Tools/RecoveryAudit/validate_unity_launcher_structure.py'
+      - 'Assets/Scripts/**/*.cs'
+      - 'Assets/Scripts/**/*.meta'
+      - 'Assets/Editor/**'
+      - 'Assets/Scenes/Launcher.unity'
+      - 'Assets/Scenes/Launcher.unity.meta'
+      - 'ProjectSettings/ProjectVersion.txt'
+      - 'ProjectSettings/EditorBuildSettings.asset'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout scene, scripts, build settings and validator
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts
+            Assets/Editor
+            Assets/Scenes/Launcher.unity
+            Assets/Scenes/Launcher.unity.meta
+            ProjectSettings/ProjectVersion.txt
+            ProjectSettings/EditorBuildSettings.asset
+            Tools/RecoveryAudit/validate_unity_launcher_structure.py
+          sparse-checkout-cone-mode: false
+
+      - name: Validate Launcher script GUIDs and build-scene paths
+        run: |
+          set -euo pipefail
+          python3 Tools/RecoveryAudit/validate_unity_launcher_structure.py \
+            --project-root . \
+            --output FFNOVA_Diagnostics/UNITY_LAUNCHER_STRUCTURE.json
+
+      - name: Upload structure report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-unity-launcher-structure
+          path: FFNOVA_Diagnostics/UNITY_LAUNCHER_STRUCTURE.json
+          if-no-files-found: warn
+          retention-days: 30

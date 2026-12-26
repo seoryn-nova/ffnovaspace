@@ -105,6 +105,11 @@ jobs:
           recover_one "COW.COWGameEntry::RefreshConfigData" "restart-dependencies/refresh-config-data"
           recover_one "COW.GameStartup::CloseLauncher" "restart-dependencies/close-launcher"
           recover_one "GCommon.UIBaseController::Close" "restart-dependencies/ui-base-controller-close"
+          recover_one "GCommon.UIBaseController::RemoveChild" "restart-dependencies/ui-base-controller-remove-child"
+          recover_one "GCommon.UIBaseController::OnUIClose" "restart-dependencies/ui-base-controller-on-ui-close"
+          recover_one "GCommon.UIBaseController::OnUIDestory" "restart-dependencies/ui-base-controller-on-ui-destory"
+          recover_one "GCommon.UIBaseController::OnUIDestroy" "restart-dependencies/ui-base-controller-on-ui-destroy"
+          recover_one "GCommon.UIBaseScene::RemoveRootController" "restart-dependencies/ui-base-scene-remove-root"
           recover_one "COW.COWGameEntry::EnterFrontEndGame" "restart-dependencies/enter-front-end-game"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor" "restart-dependencies/enter-front-end-game-closure-ctor"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" "restart-dependencies/enter-front-end-game-closure-action"
@@ -159,6 +164,36 @@ jobs:
             restart-dependencies/ui-base-controller-close/Assembly-CSharp.dll \
             >restart-dependencies/ui-base-controller-close/ilspy.stdout.log \
             2>restart-dependencies/ui-base-controller-close/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.UIBaseController" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/ui-base-controller-remove-child/decompiled \
+            restart-dependencies/ui-base-controller-remove-child/Assembly-CSharp.dll \
+            >restart-dependencies/ui-base-controller-remove-child/ilspy.stdout.log \
+            2>restart-dependencies/ui-base-controller-remove-child/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.UIBaseController" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/ui-base-controller-on-ui-close/decompiled \
+            restart-dependencies/ui-base-controller-on-ui-close/Assembly-CSharp.dll \
+            >restart-dependencies/ui-base-controller-on-ui-close/ilspy.stdout.log \
+            2>restart-dependencies/ui-base-controller-on-ui-close/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.UIBaseController" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/ui-base-controller-on-ui-destory/decompiled \
+            restart-dependencies/ui-base-controller-on-ui-destory/Assembly-CSharp.dll \
+            >restart-dependencies/ui-base-controller-on-ui-destory/ilspy.stdout.log \
+            2>restart-dependencies/ui-base-controller-on-ui-destory/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.UIBaseController" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/ui-base-controller-on-ui-destroy/decompiled \
+            restart-dependencies/ui-base-controller-on-ui-destroy/Assembly-CSharp.dll \
+            >restart-dependencies/ui-base-controller-on-ui-destroy/ilspy.stdout.log \
+            2>restart-dependencies/ui-base-controller-on-ui-destroy/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.UIBaseScene" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/ui-base-scene-remove-root/decompiled \
+            restart-dependencies/ui-base-scene-remove-root/Assembly-CSharp.dll \
+            >restart-dependencies/ui-base-scene-remove-root/ilspy.stdout.log \
+            2>restart-dependencies/ui-base-scene-remove-root/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
             --no-dead-code \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
@@ -228,6 +263,21 @@ jobs:
           audit_one restart-dependencies/ui-base-controller-close/decompiled \
             "GCommon.UIBaseController::Close" \
             restart-dependencies/ui-base-controller-close/csharp-quality-report.json
+          audit_one restart-dependencies/ui-base-controller-remove-child/decompiled \
+            "GCommon.UIBaseController::RemoveChild" \
+            restart-dependencies/ui-base-controller-remove-child/csharp-quality-report.json
+          audit_one restart-dependencies/ui-base-controller-on-ui-close/decompiled \
+            "GCommon.UIBaseController::OnUIClose" \
+            restart-dependencies/ui-base-controller-on-ui-close/csharp-quality-report.json
+          audit_one restart-dependencies/ui-base-controller-on-ui-destory/decompiled \
+            "GCommon.UIBaseController::OnUIDestory" \
+            restart-dependencies/ui-base-controller-on-ui-destory/csharp-quality-report.json
+          audit_one restart-dependencies/ui-base-controller-on-ui-destroy/decompiled \
+            "GCommon.UIBaseController::OnUIDestroy" \
+            restart-dependencies/ui-base-controller-on-ui-destroy/csharp-quality-report.json
+          audit_one restart-dependencies/ui-base-scene-remove-root/decompiled \
+            "GCommon.UIBaseScene::RemoveRootController" \
+            restart-dependencies/ui-base-scene-remove-root/csharp-quality-report.json
           echo "Standalone parent recovery is diagnostic only; official parent/closure audit uses the combined DLL below."
           echo "Standalone --recover-only closure slices are diagnostic only: their C# parent type can be stripped by ILSpy. Official closure source audits use the combined recovery DLL below."
           audit_one restart-dependencies/enter-front-end-game-combined/decompiled \

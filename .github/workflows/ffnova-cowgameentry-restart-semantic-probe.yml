@@ -95,6 +95,19 @@ jobs:
               "\\n".join(rows) + ("\\n" if rows else "No containing FUNC symbol found.\\n")
           )
           PY
+          python3 -m pip install --disable-pip-version-check capstone==5.0.3
+          python3 - <<'PY'
+          from pathlib import Path
+          from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
+          address = 0x00775150
+          data = Path("restart-semantic-probe/class-init-helper.bin").read_bytes()
+          for name, mode in (("arm", CS_MODE_ARM), ("thumb", CS_MODE_THUMB)):
+              decoder = Cs(CS_ARCH_ARM, mode | CS_MODE_LITTLE_ENDIAN)
+              rows = list(decoder.disasm(data, address))
+              output = [f"mode={name} bytes={len(data)} decoded={sum(i.size for i in rows)} instructions={len(rows)}"]
+              output.extend(f"0x{i.address:08X}: {i.bytes.hex():<12} {i.mnemonic} {i.op_str}" for i in rows)
+              Path(f"restart-semantic-probe/class-init-helper.capstone.{name}.asm").write_text("\\n".join(output) + "\\n")
+          PY
           arm-linux-gnueabihf-readelf --unwind MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/arm-unwind-index.txt
           grep -i -B 3 -A 5 "775150" restart-semantic-probe/arm-unwind-index.txt \

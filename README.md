@@ -105,11 +105,18 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - The original project manifest already referenced these three source paths; the missing source and unique Unity .meta files have now been restored.
 - Focused compile run 51881377244 passed with 20 source files, 31 reference assemblies, C# 7.3, 0 errors and 2 warnings.
 - Launcher.unity binds FrontEndClickEffect.m_ClickEffect to the existing child Animator on UI_touchHint (fileID 26). UI_touchHint.anim scales and fades the two ripple children Hint01 and Hint02, matching the click handler's recovered role. Integrity run 51880981384 passed the serialized-field and hierarchy checks.
-- A further Integrity check is pending to ensure the Animator controller GUID resolves to exactly one tracked .controller.meta file.
+- Integrity run [51882837827](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51882837827) passed Launcher and GCommon metadata checks: each source has a unique `.meta` GUID, the `touchHint.controller` GUID resolves uniquely, and its default state binds to `UI_touchHint.anim` (fileID 7400000).
 - The 20-source compile does not load the scene or launch Unity. Play Mode, APK startup, native login and online Clash Squad remain unverified.
 ## GCommon lifecycle executable regression test (verified 2026-12-26)
 
 - Added a standalone test project under `Tests/GCommonSingletonModules/` which links the actual three `Assets/Scripts/GCommon` source files; it does not duplicate their implementation.
 - Workflow [51882632893](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51882632893) passed on .NET 8 using sparse checkout. It exercises lazy singleton creation, constructor-time registration, registration order, Init idempotence, Cleanup resetting the initialized flag, repeated unload dispatch, and reload only after unload.
 - This is an executable regression test for the reconstructed managed behavior. It does not establish exact native equivalence or Unity runtime behavior.
-- Source-call-site review found `GameStartup.Restart()` calls `SingletonModuleAppContext.CleanupModules()`, but no `InitModules()` call exists in the currently restored source closure. The startup call site may be in one of the 8,916 missing source files; do not invent one until that source is recovered.
+- Source/recovery call-chain review confirms the soft-restart lifecycle: `GameStartup.Restart()` invokes `SingletonModuleAppContext.CleanupModules()` and opens the Launcher in restart mode; later `GameStartup.LaunchGame(true)` calls `m_MainEntry.Restart()`. The recovered `COW.COWGameEntry.Restart()` body calls `SingletonModuleAppContext.InitModules()`, then `RefreshConfigData()` and `EnterFrontEndGame()`. Evidence: MC2IL whole-type artifact 17886027309 from run 51879026148. The method is `GeneratedWithNotImplemented` (2 unimplemented ISIL instructions; no CIL stack-audit failure), so its complete body is not safe to restore as production C# yet; the specific lifecycle call is visible in the generated method body.
+### Soft-restart lifecycle call-chain evidence
+
+- `GameStartup.Restart()` performs login/session cleanup and calls `CleanupModules()` before `StartLauncher(true)`.
+- `LaunchGame(true)` later calls `m_MainEntry.Restart()`.
+- The recovered `COW.COWGameEntry.Restart()` body (artifact `17886027309` from recovery run `51879026148`) calls `InitModules()` before refreshing config and entering the front-end game.
+- The GCommon test run [51882632893](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51882632893) passed, including cleanup followed by reinitialization.
+- Caveat: the recovered COWGameEntry Restart method is marked `GeneratedWithNotImplemented` with 2 unimplemented ISIL instructions (and no CIL stack-audit failure). We have confirmed the visible call-chain, but have not restored the full 109 KB COWGameEntry source because its audit also reports unsafe/native-layout and stack-category issues.

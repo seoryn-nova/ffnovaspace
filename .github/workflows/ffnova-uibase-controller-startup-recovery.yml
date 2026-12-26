@@ -168,3 +168,32 @@ jobs:
             ui-base-controller-full.exit-code.txt
           if-no-files-found: warn
           retention-days: 30
+      - name: Enforce static method recovery quality gate
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("ui-base-controller-full")
+          reports = sorted(root.glob("*.quality.json"))
+          if not reports:
+              print("RECOVERY_QUALITY: NO_REPORTS")
+              raise SystemExit(1)
+
+          allowed = {"CLEAR_STATIC_SCREEN", "TRIVIAL_DEFAULT_CONSTRUCTOR"}
+          blocked = []
+          for path in reports:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              quality = data.get("quality", "UNKNOWN")
+              if quality not in allowed:
+                  blocked.append((path.name, quality, data.get("blocking_reasons", [])))
+
+          print("AUDITED_METHOD_REPORTS:", len(reports))
+          print("BLOCKED_METHOD_REPORTS:", len(blocked))
+          for name, quality, reasons in blocked:
+              print("BLOCKED_REPORT:", name, quality, "; ".join(reasons))
+
+          raise SystemExit(1 if blocked else 0)
+          PY

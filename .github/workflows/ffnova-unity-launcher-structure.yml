@@ -9,8 +9,7 @@ on:
       - 'Assets/Scripts/**/*.cs'
       - 'Assets/Scripts/**/*.meta'
       - 'Assets/Editor/**'
-      - 'Assets/Scenes/Launcher.unity'
-      - 'Assets/Scenes/Launcher.unity.meta'
+      - 'Assets/Scenes/**'
       - 'ProjectSettings/ProjectVersion.txt'
       - 'ProjectSettings/EditorBuildSettings.asset'
   workflow_dispatch:
@@ -31,8 +30,7 @@ jobs:
           sparse-checkout: |
             Assets/Scripts
             Assets/Editor
-            Assets/Scenes/Launcher.unity
-            Assets/Scenes/Launcher.unity.meta
+            Assets/Scenes
             ProjectSettings/ProjectVersion.txt
             ProjectSettings/EditorBuildSettings.asset
             Tools/RecoveryAudit/validate_unity_launcher_structure.py

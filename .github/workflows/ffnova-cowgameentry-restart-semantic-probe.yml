@@ -59,17 +59,46 @@ jobs:
             restart-semantic-probe/class-init-helper.bin \
             > restart-semantic-probe/class-init-helper.thumb.asm
           arm-linux-gnueabihf-objdump -d \
-            --start-address=0x01E68A5C --stop-address=0x01E68BFC \
+            --start-address=0x01E68A5C --stop-address=0x01E68C68 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/init-modules.arm.asm
           arm-linux-gnueabihf-objdump -d \
-            --start-address=0x00A12384 --stop-address=0x00A124C4 \
+            --start-address=0x00A12384 --stop-address=0x00A1632C \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/refresh-config-data.arm.asm
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00A16EC8 --stop-address=0x00A16FD8 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/enter-front-end-game.arm.asm
           arm-linux-gnueabihf-objdump -d \
             --start-address=0x00A183A4 --stop-address=0x00A184B0 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/restart-references.asm
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00774F00 --stop-address=0x00775350 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/class-init-helper-context.arm.asm
+          arm-linux-gnueabihf-readelf -Ws MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/elf-symbols.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          rows = []
+          for line in Path("restart-semantic-probe/elf-symbols.txt").read_text().splitlines():
+              m = re.match(r"\\s*\\d+:\\s*([0-9a-fA-F]+)\\s+([0-9a-fA-F]+)\\s+FUNC\\s+.*?\\s+(\\S+)$", line)
+              if not m:
+                  continue
+              start, size = int(m.group(1), 16), int(m.group(2), 16)
+              if start <= 0x00775150 < start + max(size, 1):
+                  rows.append(line)
+          Path("restart-semantic-probe/helper-containing-symbols.txt").write_text(
+              "\\n".join(rows) + ("\\n" if rows else "No containing FUNC symbol found.\\n")
+          )
+          PY
+          arm-linux-gnueabihf-readelf --unwind MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/arm-unwind-index.txt
+          grep -i -B 3 -A 5 "775150" restart-semantic-probe/arm-unwind-index.txt \
+            > restart-semantic-probe/helper-unwind-context.txt || true
 
       - name: Checkout metadata reader with validated IL2CPP 24.1 field offsets
         uses: actions/checkout@v4

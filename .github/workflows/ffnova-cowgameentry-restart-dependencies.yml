@@ -1,0 +1,148 @@
+name: FFNOVA Restart Dependency Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-cowgameentry-restart-dependencies.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-cowgameentry-restart-dependencies
+  cancel-in-progress: true
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 inputs and audits
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify original binary hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Checkout MC2IL PR #34 tested head
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 2ed29d59d562ebe511524f13f304eadf81b867a2
+          path: mc2il
+
+      - name: Verify exact MC2IL source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="2ed29d59d562ebe511524f13f304eadf81b867a2"
+          echo "MC2IL=$actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover InitModules, RefreshConfigData and EnterFrontEndGame separately
+        timeout-minutes: 38
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p restart-dependencies
+          recover_one() {
+            local selector="$1"
+            local output="$2"
+            echo "=== Recover $selector ==="
+            set +e
+            timeout --signal=TERM --kill-after=30s 11m \
+              dotnet run --no-build --configuration Release \
+                --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+                --low-memory-mode \
+                --verbose \
+                --force-binary-path MC2IL_Input/libil2cpp.so \
+                --force-metadata-path MC2IL_Input/global-metadata.dat \
+                --force-unity-version 2018.4.11f1 \
+                --output-as dll_il_recovery \
+                --recover-only "$selector" \
+                --output-to "$output" >"$output.run.log" 2>&1
+            code=$?
+            set -e
+            echo "$code" > "$output.exit-code.txt"
+            echo "Selector=$selector ExitCode=$code"
+            grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" "$output.run.log" | tail -n 80 || true
+            test "$code" -eq 0
+            test -s "$output/Assembly-CSharp.dll"
+            test -s "$output/recovery-audit.json"
+          }
+          recover_one "GCommon.SingletonModuleAppContext::InitModules" "restart-dependencies/init-modules"
+          recover_one "COW.COWGameEntry::RefreshConfigData" "restart-dependencies/refresh-config-data"
+          recover_one "COW.COWGameEntry::EnterFrontEndGame" "restart-dependencies/enter-front-end-game"
+
+      - name: Decompile each recovered type
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.SingletonModuleAppContext" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/init-modules/decompiled \
+            restart-dependencies/init-modules/Assembly-CSharp.dll \
+            >restart-dependencies/init-modules/ilspy.stdout.log \
+            2>restart-dependencies/init-modules/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "COW.COWGameEntry" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/refresh-config-data/decompiled \
+            restart-dependencies/refresh-config-data/Assembly-CSharp.dll \
+            >restart-dependencies/refresh-config-data/ilspy.stdout.log \
+            2>restart-dependencies/refresh-config-data/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "COW.COWGameEntry" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/enter-front-end-game/decompiled \
+            restart-dependencies/enter-front-end-game/Assembly-CSharp.dll \
+            >restart-dependencies/enter-front-end-game/ilspy.stdout.log \
+            2>restart-dependencies/enter-front-end-game/ilspy.stderr.log
+
+      - name: Audit extracted method bodies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 Tools/RecoveryAudit/audit_recovered_method.py \
+            restart-dependencies/init-modules/decompiled \
+            --selector "GCommon.SingletonModuleAppContext::InitModules" \
+            --output restart-dependencies/init-modules/csharp-quality-report.json
+          python3 Tools/RecoveryAudit/audit_recovered_method.py \
+            restart-dependencies/refresh-config-data/decompiled \
+            --selector "COW.COWGameEntry::RefreshConfigData" \
+            --output restart-dependencies/refresh-config-data/csharp-quality-report.json
+          python3 Tools/RecoveryAudit/audit_recovered_method.py \
+            restart-dependencies/enter-front-end-game/decompiled \
+            --selector "COW.COWGameEntry::EnterFrontEndGame" \
+            --output restart-dependencies/enter-front-end-game/csharp-quality-report.json
+
+      - name: Upload dependency recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-restart-dependency-methods-1-62-2
+          path: restart-dependencies/**
+          if-no-files-found: warn
+          retention-days: 14

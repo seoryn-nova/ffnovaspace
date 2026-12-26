@@ -53,6 +53,26 @@ public class UILabel : UIWidget
 	[System.NonSerialized] private bool mNeedShape;
 	[System.NonSerialized] private UITexture m_SpritesTexture;
 
+	// Free Fire 1.62.2 localization bridge: these properties map directly to
+	// the original serialized/runtime backing fields recovered from IL2CPP.
+	public bool IsArabic
+	{
+		get { return mIsArabic; }
+		set { mIsArabic = value; }
+	}
+
+	public bool FixArabicNoRegion
+	{
+		get { return mFixArabicNoRegion; }
+		set { mFixArabicNoRegion = value; }
+	}
+
+	public bool NeedShape
+	{
+		get { return mNeedShape; }
+		set { mNeedShape = value; }
+	}
+
 	private Action<int> m_CallBack;
 	public Action onFinishScrollCB;
 	private float mTextLength;

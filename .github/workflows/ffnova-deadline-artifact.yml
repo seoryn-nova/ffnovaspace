@@ -1,0 +1,39 @@
+name: FFNOVA Deadline Handover Artifact
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'DEADLINE.txt'
+      - '.github/workflows/ffnova-deadline-artifact.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-handover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout handover file
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: DEADLINE.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Verify handover file
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s DEADLINE.txt
+          grep -q 'CHECKPOINT #' DEADLINE.txt
+          sha256sum DEADLINE.txt
+
+      - name: Upload current FFNOVA handover checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-deadline-handover
+          path: DEADLINE.txt
+          if-no-files-found: error
+          retention-days: 90

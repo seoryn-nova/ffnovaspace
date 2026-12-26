@@ -2613,3 +2613,24 @@ Investor-facing state:
 ======================================================================
 END CHECKPOINT #56
 ======================================================================
+
+======================================================================
+CHECKPOINT #57 — 2026-12-26 — HANDOVER ARTIFACT DELIVERY
+======================================================================
+
+Added workflow:
+  .github/workflows/ffnova-deadline-artifact.yml
+  Commit: 3ce30a7389666af0244ec22fd0e037225da156af
+
+Purpose:
+  Every push changing DEADLINE.txt now verifies the handover file and uploads
+  the exact current checkpoint as a GitHub Actions artifact named
+  ffnova-deadline-handover (90-day retention). This makes the required
+  handover attachment reproducible rather than manually copied.
+
+This delivery automation does not change Unity assets or runtime status.
+The Unity startup state remains as recorded in checkpoint #56.
+
+======================================================================
+END CHECKPOINT #57
+======================================================================

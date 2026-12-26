@@ -179,7 +179,7 @@ jobs:
         run: |
           set -uo pipefail
           set +e
-          failed=0
+          blocked_reports=0
           audit_one() {
             local dir="$1"
             local selector="$2"
@@ -190,7 +190,7 @@ jobs:
             code=$?
             echo "AUDIT_EXIT=$code selector=$selector"
             if [ "$code" -ne 0 ]; then
-              failed=1
+              blocked_reports=$((blocked_reports + 1))
             fi
           }
           audit_one restart-dependencies/register-module/decompiled \
@@ -211,12 +211,7 @@ jobs:
           audit_one restart-dependencies/enter-front-end-game/decompiled \
             "COW.COWGameEntry::EnterFrontEndGame" \
             restart-dependencies/enter-front-end-game/csharp-quality-report.json
-          audit_one restart-dependencies/enter-front-end-game-closure-ctor/decompiled \
-            "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<EnterFrontEndGame>c__AnonStorey0" \
-            restart-dependencies/enter-front-end-game-closure-ctor/csharp-quality-report.json
-          audit_one restart-dependencies/enter-front-end-game-closure-action/decompiled \
-            "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" \
-            restart-dependencies/enter-front-end-game-closure-action/csharp-quality-report.json
+          echo "Standalone --recover-only closure slices are diagnostic only: their C# parent type can be stripped by ILSpy. Official closure source audits use the combined recovery DLL below."
           audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
             "COW.COWGameEntry::EnterFrontEndGame" \
             restart-dependencies/enter-front-end-game-combined/enter-front-end-game-quality-report.json
@@ -226,11 +221,16 @@ jobs:
             --type "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0" \
             --pointer "0x00A184CC" --raw-bytes 8 --isil 3 --cil 1 \
             --output restart-dependencies/enter-front-end-game-combined/closure-ctor-quality-report.json
+          ctor_code=$?
+          echo "CTOR_AUDIT_EXIT=$ctor_code selector=COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor"
+          if [ "$ctor_code" -ne 0 ]; then
+            blocked_reports=$((blocked_reports + 1))
+          fi
           audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
             "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" \
             restart-dependencies/enter-front-end-game-combined/closure-action-quality-report.json
-          echo "ALL_METHOD_AUDITS_COMPLETED=1 BLOCKED_REPORTS=$failed"
-          exit "$failed"
+          echo "ALL_METHOD_AUDITS_COMPLETED=1 BLOCKED_REPORTS=$blocked_reports"
+          test "$blocked_reports" -eq 0
 
       - name: Upload dependency recovery evidence
         if: always()

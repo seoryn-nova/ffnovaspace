@@ -2260,3 +2260,97 @@ Investor-facing status:
 ======================================================================
 END CHECKPOINT #53
 ======================================================================
+
+======================================================================
+CHECKPOINT #54 — 2026-12-26 — STATIC PREFLIGHT RESULT CONFIRMED
+======================================================================
+
+Startup preflight:
+  Workflow: FFNOVA Unity Startup Preflight
+  Run: 51979049915
+  Commit: 49d5fc281a4b8f92ca5b43651bede20b3483dfc0
+  Result: FAILED AS EXPECTED — source closure is BLOCKED.
+  Unit tests: PASS.
+  Audit report artifact: ffnova-unity-startup-preflight
+  Artifact ID: 17924441462
+  Artifact URL:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/51979049915/artifacts/17924441462
+
+Exact report values:
+  Actual C# files under Assets: 134.
+  Missing required Launcher startup source files: 5.
+  Launcher unresolved MonoScript references: 0.
+  Assembly-CSharp.csproj Assets C# includes: 9,049.
+  Missing files from those includes: 8,916.
+  Status: BLOCKED.
+
+Missing required startup source files:
+  Assets/Scripts/COW/COWGameEntry.cs
+  Assets/Scripts/COW/COWGameBase.cs
+  Assets/Scripts/COW/UILauncherController.cs
+  Assets/Scripts/GCommon/UIBaseController.cs
+  Assets/Scripts/GCommon/UIBaseScene.cs
+
+Launcher structure validation:
+  Workflow run: 51979112080
+  Commit: 1955f5e625074e55cf5d3340a861db31e023d797
+  Result: SUCCESS.
+  133 C# script source files and 133 matching .cs.meta files were counted
+  in that run; 133 unique script GUIDs.
+  Launcher: 13 MonoBehaviour components, 11 unique script GUIDs.
+  Build Settings: 2,516 scenes, all 2,516 enabled.
+  Validator errors: 0.
+  Artifact ID: 17924565674.
+  Artifact URL:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/51979112080/artifacts/17924565674
+
+Repairs completed in this rescue pass:
+  - Corrected a false-failing startup test fixture (commit b746f1c...).
+  - Corrected startup workflow command/diagnostic handling (commit 49d5fc2...).
+  - Corrected the .cs.meta filename comparison in the Launcher structure
+    validator (commit 1955f5e...).
+  - Recorded these results in this handover checkpoint.
+  No gameplay scene/prefab data or original serialized GUIDs were changed.
+
+Interpretation:
+  The Launcher scene's serialized script GUIDs currently resolve to tracked
+  script metadata and source files according to the static validator.
+  This does not mean the five required startup dependency types exist.
+  The source-closure audit explicitly finds those five files missing.
+  The project-file source list also references 8,916 files absent from this
+  checkout. A previous tracked unity_compile.log contains CS2001 missing
+  source errors; it is historical evidence, not a fresh compile.
+
+Not completed:
+  No actual Unity Editor import or compiler run was executed in this hosted
+  session. The Editor launch smoke test was not run.
+  No Play Mode, FrontEnd load, Clash Squad scene load, APK, login, server
+  connection, or online match was verified.
+  No empty placeholder implementations were added to suppress compile
+  errors. This is intentional: empty stubs would not restore the game.
+
+Immediate next critical path:
+  1. Recover all missing launcher dependency types from verified 1.62.2
+     metadata/native evidence, beginning with UIBaseController/UIBaseScene
+     and UILauncherController, then COWGameEntry/COWGameBase.
+  2. For each type, validate namespace, inheritance, fields, method bodies,
+     serialized field layout, Unity MonoScript GUID, and every referenced
+     dependency before adding to Assets.
+  3. Reconcile the broader 8,916-file gap. Do not fabricate thousands of
+     empty classes; recover usable code or retrieve the exact missing
+     source archive and preserve its source identity/metadata.
+  4. Run Unity 2018.4.11f1 batch import on the complete local project.
+  5. Run FFNOVA.EditorTests.EditorLaunchSmokeTest and then Play Mode tests.
+  6. After Launcher passes, close the FrontEnd and Clash Squad scene
+     dependency graph, then test backend protocol with multiple clients.
+
+Investor-facing state:
+  Two static validation defects were removed and Launcher structure
+  validation now passes. However the actual Unity startup preflight remains
+  BLOCKED by five missing startup source files and 8,916 missing project
+  source files. Do not represent the project as runnable until the real
+  Unity Editor batch compile and Launcher smoke test pass.
+
+======================================================================
+END CHECKPOINT #54
+======================================================================

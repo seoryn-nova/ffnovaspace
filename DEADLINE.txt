@@ -1,5 +1,5 @@
 FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
-Last updated: 2026-12-26 13:04 UTC (Africa/Algiers +01)
+Last updated: 2026-12-26 (Africa/Algiers UTC+01)
 Release target: 2026-12-31
 Project: FFNOVA | Free Fire Nova Space
 Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
@@ -13,7 +13,11 @@ Repository: https://github.com/seoryn-nova/ffnovaspace
 Branch: main
 Visibility: Public (temporarily, for GitHub Actions hosted-runner availability)
 Latest source/documentation commit before this deadline correction:
-  5f189b734f588acfe83d4fac64861fbfe4afc73f
+  1db4b55931fef908c86fa03033d9e02a825ac3f8
+Latest README update:
+  1db4b55931fef908c86fa03033d9e02a825ac3f8
+Latest DEADLINE update before this checkpoint:
+  6e03dbc6d0e8b97bbd0b101528dfa37283d04501
 Latest key earlier commits include:
   58a9ea50071e45a7ae88819ddeb3873e196a7590 — targeted recovery pins resolver patch
   7dd3cb914ece2282c7f37d2a4960ad71c716a58e — original APK analysis inputs import
@@ -1704,3 +1708,82 @@ and the names/types of both static fields from original native bytes and
 matching metadata. Preserved it as an out-of-Assets merge fragment; no unsafe
 whole-type source was merged. Full Unity import/Play Mode and online gameplay
 remain unverified.
+======================================================================
+CHECKPOINT #46 — 2026-12-26 — MC2IL ARMv7 RESTART METHOD LIFTER FIX
+======================================================================
+
+FFNOVA main repo latest documentation commit before this DEADLINE update:
+  1db4b55931fef908c86fa03033d9e02a825ac3f8
+
+MC2IL recovery tool PR:
+  https://github.com/seoryn-nova/MC2IL-NOVA/pull/34
+  Title: Restore ARMv7 VFP stack transfers and recover Free Fire 1.62.2 Restart body
+  Target/base: ffnova-recovery-1.62.2
+  Head: ffnova-vfp-stack-transfer-20261226
+  Head SHA: 2ed29d59d562ebe511524f13f304eadf81b867a2
+  PR state at this checkpoint: OPEN, NOT MERGED; compare reports ahead by 13,
+  behind by 0. PR API reports mergeable=true / mergeable_state=unstable because
+  the separate pull_request CI run was still in progress.
+
+Root cause of remaining Restart ISIL NotImplemented instructions:
+  1. ARMv7 VFP vpush {d8} / vpop {d8} were not lowered by MC2IL's lifter.
+  2. PC-relative indexed operands with dynamic register indices, such as
+     ldr r0, [pc, r0] and strb r1, [pc, r0], returned unsupported instead of
+     preserving a dynamic MemoryOperand.
+Implemented in MC2IL PR #34:
+  - Lower contiguous VPUSH/VPOP S/D register lists.
+  - VPUSH decrements SP before storing D-register values; VPOP loads before
+    incrementing SP. The tests verify order, stack delta, offsets, memory size
+    and operand width (64 bits for D registers).
+  - Retain dynamic register-index PC-relative addresses as MemoryOperand values
+    with the constant PC base addend and register index/scale.
+  - Add exact COWGameEntry.Restart native byte fixture: VA 0x00A183A4, length 296.
+    The fixture passes the lifter with zero NotImplemented nodes and verifies
+    d8 save/restore plus the expected -8/+8 stack adjustments.
+  - Harden GenericInstantiation.Instantiate and HasAnyGenericParameters against
+    cyclic TypeAnalysisContext graphs using reference identity.
+  - Add missing using System in GenericInstantiationRecursionTests, required to
+    compile the existing Array.Empty-based regression tests.
+
+Validation against exact PR head 2ed29d59d562ebe511524f13f304eadf81b867a2:
+  Push workflow: 51955311600 SUCCESS.
+  Build: SUCCESS.
+  MC2IL.Core.Tests: 365 passed, 0 failed, 1 skipped.
+  LibMC2ILTests: 5 passed, 0 failed.
+  The one skipped test is the pre-existing DumpTakeDamageNeonOperands probe,
+  which requires a locally supplied MC2IL_ARMV7_PROBE_BINARY.
+  Separate pull_request workflow run 51955765813 had started and was pending
+  at checkpoint time; do not claim that PR-triggered validation is complete.
+
+Files changed in MC2IL PR:
+  MC2IL.Core/InstructionSets/ArmV7InstructionSet.cs
+  MC2IL.Core.Tests/ArmV7BlockTransferTests.cs
+  MC2IL.Core/Utils/GenericInstantiation.cs
+  MC2IL.Core.Tests/GenericInstantiationRecursionTests.cs
+  No FFNOVA Unity Assets were modified by the MC2IL PR.
+
+FFNOVA method reconstruction artifact retained in this repository:
+  Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.csfrag
+  Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.evidence.md
+  Its method sequence and field identity remain backed by original ARM bytes
+  and metadata. MC2IL's patched lifter now has a passing exact-byte fixture.
+  Do not claim the patch is present in the release recovery branch until PR #34
+  merges. After merge, rerun the targeted recovery with the merged MC2IL binary
+  and regenerate the recovered managed method output before Unity integration.
+
+Still unverified / release blockers:
+- PR #34 not yet merged; review and required pull_request check remain pending.
+- Whole COWGameEntry class is still not safe to restore; Awake and Start still
+  need separate recovery; existing full-type audit contains 306 stack-category
+  mismatch comments, 22 Unsafe.Read calls, and 81 native-pointer fallbacks.
+- Method-level fragment is not yet installed into Assets or bound to Unity scenes.
+- No Unity Editor import/compile, Launcher Play Mode, Android APK launch, native
+  Garena login, production protocol handshake, or two-client online Clash Squad
+  has been demonstrated.
+- Release target remains 2026-12-31; current playable/release readiness must not
+  be overstated.
+
+Checkpoint #46 — isolated and implemented the ARMv7 lifter support needed for
+the exact 1.62.2 COWGameEntry.Restart method; the exact native method fixture
+passes in CI. The change is awaiting PR checks/review and merge; Unity/gameplay
+verification remains outstanding.

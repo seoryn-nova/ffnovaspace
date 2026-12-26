@@ -168,6 +168,21 @@ jobs:
               raise SystemExit("UI_touchHint animation clip GUID is missing, duplicated or not mapped to its metadata path.")
           print(f"VERIFIED: UI_touchHint Animator controller GUID {controller_guid} -> {controller_locations[0]}")
           print(f"VERIFIED: UI_touchHint animation clip GUID {clip_guid_match.group(1)} -> {clip_meta_path}")
+          controller_path = Path(controller_locations[0][:-5])
+          if not controller_path.is_file():
+              raise SystemExit(f"Animator controller metadata has no matching controller asset: {controller_path}")
+          controller_text = controller_path.read_text(encoding="utf-8", errors="replace")
+          expected_motion = (
+              f"m_Motion: {{fileID: 7400000, guid: {clip_guid_match.group(1)}, type: 2}}"
+          )
+          if expected_motion not in controller_text:
+              raise SystemExit(
+                  f"touchHint.controller does not bind its default state to UI_touchHint.anim GUID {clip_guid_match.group(1)}"
+              )
+          if "m_Name: touchHint" not in controller_text or "m_Name: UI_touchHint" not in controller_text:
+              raise SystemExit("Animator controller or default state name does not match the Launcher ripple asset.")
+          print(f"VERIFIED: {controller_path} default state -> {touch_clip_path} (fileID 7400000)")
+
 
 
           PY

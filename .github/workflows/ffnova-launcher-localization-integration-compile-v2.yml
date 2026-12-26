@@ -1,0 +1,195 @@
+name: FFNOVA Launcher + Localization Integration Compile v2 (Unity 2018)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-launcher-localization-integration-compile-v2.yml'
+      - 'Assets/Scripts/COW/PlatformType.cs'
+      - 'Assets/Scripts/COW/SDKType.cs'
+      - 'Assets/Scripts/COW/SDKManager.cs'
+      - 'Assets/Scripts/COW/GameStartup.cs'
+      - 'Assets/Scripts/COW/AppsFlyerObject.cs'
+      - 'Assets/Scripts/COW/AppsFlyerMgr.cs'
+      - 'Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs'
+      - 'Assets/Scripts/COW/GlobalUIEditorHelper.cs'
+      - 'Assets/Scripts/COW/LocGlobalComponent.cs'
+      - 'Assets/Scripts/COW/LocComponent.cs'
+      - 'Assets/Scripts/COW/LocManager.cs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Launcher and localization source closure
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/COW/PlatformType.cs
+            Assets/Scripts/COW/SDKType.cs
+            Assets/Scripts/COW/SDKManager.cs
+            Assets/Scripts/COW/GameStartup.cs
+            Assets/Scripts/COW/AppsFlyerObject.cs
+            Assets/Scripts/COW/AppsFlyerMgr.cs
+            Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs
+            Assets/Scripts/COW/GlobalUIEditorHelper.cs
+            Assets/Scripts/COW/LocGlobalComponent.cs
+            Assets/Scripts/COW/LocComponent.cs
+            Assets/Scripts/COW/LocManager.cs
+          sparse-checkout-cone-mode: false
+
+      - name: Download recovered Free Fire 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Build same-assembly visibility shims
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p SourceCompile
+          cat > SourceCompile/AccessStubs.cs <<'CS'
+          using System;
+          using GCommon;
+          using message;
+          using UnityEngine;
+
+          // Test-only shims for internal types normally compiled into the same
+          // Assembly-CSharp as GameStartup. They are never copied into Assets.
+          namespace GCommon
+          {
+              public class UIBaseController : MonoBehaviour
+              {
+                  public void Close() { }
+                  public void UIOpen() { }
+              }
+
+              internal class GameEngine : MonoBehaviour
+              {
+                  public static Action<string, string> BugReportSetKeyValue;
+              }
+          }
+
+          namespace COW
+          {
+              internal static class UIUtils
+              {
+                  public static void InitNGUINotchSetting(bool reset = false) { }
+              }
+
+              internal class UILauncherController : GCommon.UIBaseController
+              {
+                  public bool IsRestart;
+                  public Action OnLaunchGame;
+                  public Func<string, Type, GCommon.UIBaseController> OnCreateMessageBox;
+              }
+
+              internal class HttpRequestMonitor : IHttpManagerMonitor
+              {
+                  public ulong LoginTime;
+                  private static readonly HttpRequestMonitor _instance = new HttpRequestMonitor();
+                  public static HttpRequestMonitor Instance { get { return _instance; } }
+                  public void OnStartRequest(HttpManager.EHttpChannel channel, HttpRequest request) { }
+                  public void OnEndRequest(HttpManager.EHttpChannel channel, string command, bool hasNext) { }
+                  public void OnUnauthorized(HttpManager.EHttpChannel channel) { }
+                  public void OnRetryFailed(HttpManager.EHttpChannel channel, HttpRequest request) { }
+                  public bool IsQueueningHttpMessageType(ServiceMessageTypeHTTP type, ref HttpRequest request) { return false; }
+                  public void OnApplicationResume() { }
+              }
+
+              internal class UIModelManager : SingletonModule<UIModelManager>
+              {
+                  protected override void OnInit() { }
+                  protected override void OnCleanup() { }
+                  public T GetModel<T>() where T : class { return default(T); }
+              }
+
+              internal class UIModelLogin
+              {
+                  public enum ELogoutType { Exception }
+                  public string DeviceUniqueIdentifier { get; set; }
+                  public void RequestLogout(ELogoutType type) { }
+              }
+          }
+          CS
+
+      - name: Prepare C# 7.3 integration harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.sax.saxutils as xml
+          refs = Path("refs")
+          excluded = {"mscorlib.dll", "system.dll", "system.core.dll", "system.xml.dll", "mono.security.dll"}
+          dlls = sorted(p for p in refs.glob("*.dll") if p.name.lower() not in excluded)
+          for name in ["Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll"]:
+              if not (refs / name).is_file():
+                  raise SystemExit(f"Missing recovered reference: {name}")
+          sources = [
+              "../Assets/Scripts/COW/PlatformType.cs",
+              "../Assets/Scripts/COW/SDKType.cs",
+              "../Assets/Scripts/COW/SDKManager.cs",
+              "../Assets/Scripts/COW/GameStartup.cs",
+              "../Assets/Scripts/COW/AppsFlyerObject.cs",
+              "../Assets/Scripts/COW/AppsFlyerMgr.cs",
+              "../Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs",
+              "../Assets/Scripts/COW/GlobalUIEditorHelper.cs",
+              "../Assets/Scripts/COW/LocGlobalComponent.cs",
+              "../Assets/Scripts/COW/LocComponent.cs",
+              "../Assets/Scripts/COW/LocManager.cs",
+              "AccessStubs.cs",
+          ]
+          references = [
+              f'<Reference Include="{xml.escape(p.stem)}"><HintPath>../refs/{xml.escape(p.name)}</HintPath><Private>false</Private></Reference>'
+              for p in dlls
+          ]
+          project = """<Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net471</TargetFramework>
+              <LangVersion>7.3</LangVersion>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+              <NoWarn>0436;0618</NoWarn>
+              <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(references) + """
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(f'<Compile Include="{xml.escape(s)}" />' for s in sources) + """
+            </ItemGroup>
+          </Project>
+          """
+          Path("SourceCompile/LauncherLocalization.csproj").write_text(project, encoding="utf-8")
+          print(f"Prepared {len(sources)} sources and {len(dlls)} recovered reference assemblies.")
+          print("Using LocLang from the recovered reference assembly in this test; the local enum is independently compiled in the localization schema test.")
+          PY
+
+      - name: Compile Launcher and localization sources together
+        run: dotnet build SourceCompile/LauncherLocalization.csproj --configuration Release --nologo
+
+      - name: Report limitations
+        if: always()
+        run: |
+          {
+            echo "### Scope"
+            echo "- Launcher sources and localization runtime sources compile together against recovered 1.62.2 references."
+            echo "- LocLang local source is validated separately to avoid duplicate identity with precompiled GameConfig in the reference DLL."
+            echo "- This does not replace Unity 2018.4.11f1 Editor compilation or Play Mode."
+          } >> "$GITHUB_STEP_SUMMARY"

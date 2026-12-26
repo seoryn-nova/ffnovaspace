@@ -197,3 +197,13 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - Parent Close() semantics are now mapped more accurately: unregister root; unlink from parent; clear child ParentController and remove first item before recursively closing each child; call empty lifecycle hooks; unparent transform; set IsClosed; destroy GameObject.
 - Artifact: [ffnova-restart-dependency-methods-ui-lifecycle.zip](sandbox:/mnt/data/ffnova-restart-dependency-methods-ui-lifecycle.zip). Workflow artifact ID 17921267227, SHA-256 a70ba06670b502cc9c372f4584f02e4a6b50425fe541ead710baf10835a1d6c8.
 - Dependency workflow remains BLOCKED at C# source gate (11 reports), while native body recovery for all selected methods succeeded. Unity structure / Launcher GUID integrity passed. PR #34 remains open/unmerged. No Unity Assets modified; no runtime or online match test performed.
+
+
+## Unity Launcher readiness — 2026-12-26
+
+- Launcher structure validation [51980093363](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51980093363) passed: 133 C# scripts / 133 matching metas / 133 unique GUIDs; 13 Launcher MonoBehaviours; 2,516 enabled build scenes; zero validator errors. The duplicate GameStartup component fileID 34 has been disabled; fileID 33 remains enabled.
+- Startup source-closure preflight [51979874985](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51979874985) passed its four unit tests and produced a BLOCKED readiness report: 134 actual Assets C# files, 5 missing critical startup types (COWGameEntry, COWGameBase, UILauncherController, UIBaseController, UIBaseScene), and 8,916 missing project sources from 9,049 Assembly-CSharp.csproj includes. Launcher scene script GUID errors: 0.
+- Added a Unity Editor scene-open smoke test at Assets/Editor/FFNOVAEditorLaunchSmokeTest.cs plus Windows runner FFNOVA_EDITOR_LAUNCH_SMOKE.ps1. It is not yet run: source compilation must pass first.
+- Detailed evidence: [UNITY_STARTUP_READINESS_2026-12-26.md](Reports/UnityPreflight/UNITY_STARTUP_READINESS_2026-12-26.md). Preflight artifact ID 17924940667; Launcher structure artifact ID 17924107617.
+- Static structure passes, but actual Unity compilation and game startup remain blocked. No placeholder classes were added. Unity Editor import/compile, Editor smoke test, Play Mode, APK, Garena login, backend handshake, and online Clash Squad are not verified.
+

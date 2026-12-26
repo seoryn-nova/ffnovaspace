@@ -1,0 +1,136 @@
+name: FFNOVA LocComponent Source Compile (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-loccomponent-source-compile.yml'
+      - 'Assets/Scripts/COW/LocComponent.cs'
+      - 'Assets/Scripts/COW/LocComponent.cs.meta'
+      - 'Assets/Resources/ui/UIFakeLoading.prefab'
+      - 'Assets/Resources/ui/UIAccountIDNickNameLoginWindow.prefab'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout LocComponent and serialized prefab references
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/COW/LocComponent.cs
+            Assets/Scripts/COW/LocComponent.cs.meta
+            Assets/Resources/ui/UIFakeLoading.prefab
+            Assets/Resources/ui/UIAccountIDNickNameLoginWindow.prefab
+          sparse-checkout-cone-mode: false
+
+      - name: Download recovered Free Fire 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Verify prefab GUID preservation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          meta = Path("Assets/Scripts/COW/LocComponent.cs.meta").read_text()
+          guid = re.search(r"(?m)^guid: ([0-9a-f]{32})$", meta)
+          if not guid:
+              raise SystemExit("LocComponent.cs.meta has no valid GUID")
+          expected = "a37546b69a328c23124763fdb8a974e0"
+          if guid.group(1) != expected:
+              raise SystemExit(f"LocComponent GUID changed: {guid.group(1)}")
+          for name in [
+              "Assets/Resources/ui/UIFakeLoading.prefab",
+              "Assets/Resources/ui/UIAccountIDNickNameLoginWindow.prefab",
+          ]:
+              source = Path(name).read_text(encoding="utf-8")
+              blocks = re.split(r"(?=--- !u!)", source)
+              matches = [
+                  block for block in blocks
+                  if f"guid: {expected}" in block
+                  and "StringID:" in block
+                  and "FontSetName:" in block
+                  and "LocType:" in block
+              ]
+              if not matches:
+                  raise SystemExit(f"{name} does not reference LocComponent GUID {expected}")
+              print(f"GUID verified: {name} ({len(matches)} component(s))")
+          PY
+
+      - name: Build isolated C# 7.3 compile harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p SourceCompile
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.sax.saxutils as xml
+
+          refs = Path("refs")
+          excluded = {"mscorlib.dll", "system.dll", "system.core.dll", "system.xml.dll", "mono.security.dll"}
+          dlls = sorted(p for p in refs.glob("*.dll") if p.name.lower() not in excluded)
+          required = ["Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll"]
+          for name in required:
+              if not (refs / name).is_file():
+                  raise SystemExit(f"Missing recovered reference: {name}")
+
+          references = []
+          for dll in dlls:
+              references.append(
+                  f'<Reference Include="{xml.escape(dll.stem)}">'
+                  f'<HintPath>../refs/{xml.escape(dll.name)}</HintPath>'
+                  '<Private>false</Private></Reference>'
+              )
+
+          project = """<Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net471</TargetFramework>
+              <LangVersion>7.3</LangVersion>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+              <NoWarn>0436;0618</NoWarn>
+              <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(references) + """
+            </ItemGroup>
+            <ItemGroup>
+              <Compile Include="../Assets/Scripts/COW/LocComponent.cs" />
+            </ItemGroup>
+          </Project>
+          """
+          Path("SourceCompile/LocComponent.csproj").write_text(project, encoding="utf-8")
+          print(f"Prepared LocComponent.cs with {len(dlls)} recovered assembly references.")
+          PY
+
+      - name: Compile restored LocComponent source
+        run: dotnet build SourceCompile/LocComponent.csproj --configuration Release --nologo
+
+      - name: Report scope
+        if: always()
+        run: |
+          {
+            echo "### Verified"
+            echo "- C# 7.3 compile of LocComponent against recovered 1.62.2 reference assemblies."
+            echo "- Original serialized GUID checked in UI prefabs."
+            echo "- This is not a full Unity Editor compile or runtime test."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,173 @@
+name: FFNOVA UILauncherController Startup Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-uilaunchercontroller-startup-recovery.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_method.py'
+      - 'Tools/RecoveryAudit/audit_trivial_nested_constructor.py'
+      - 'Tools/RecoveryAudit/validate_unity_launcher_structure.py'
+      - 'Tests/RecoveryAudit/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-uilaunchercontroller-startup-recovery
+  cancel-in-progress: true
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout pinned native inputs and recovery auditors
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_method.py
+            Tools/RecoveryAudit/audit_trivial_nested_constructor.py
+            Tools/RecoveryAudit/dump_armv7_method.py
+            Tools/RecoveryAudit/validate_unity_launcher_structure.py
+            Tests/RecoveryAudit
+          sparse-checkout-cone-mode: false
+
+      - name: Verify original game input hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Checkout exact tested MC2IL PR #34 head
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 2ed29d59d562ebe511524f13f304eadf81b867a2
+          path: mc2il
+
+      - name: Verify MC2IL revision
+        run: test "$(git -C mc2il rev-parse HEAD)" = "2ed29d59d562ebe511524f13f304eadf81b867a2"
+
+      - name: Set up Python and .NET
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate recovery tools
+        run: python3 -m unittest discover -s Tests/RecoveryAudit -p 'test_*.py' -v
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover linked Launcher controller methods and iterators
+        timeout-minutes: 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p uilaunchercontroller
+          selector='COW.UILauncherController::.ctor,COW.UILauncherController::OnUIInit,COW.UILauncherController::OnUIOpen,COW.UILauncherController::AppFlyerTrackStart,COW.UILauncherController::OnUIDestory,COW.UILauncherController::Update,COW.UILauncherController::RetrieveVerInfo,COW.UILauncherController::OpenFFMaxIntro,COW.UILauncherController::CheckVersion,COW.UILauncherController::OnColdUpdate,COW.UILauncherController::OnHotUpdateError,COW.UILauncherController::OnLocUpdateError,COW.UILauncherController::OnHotUpdateFinished,COW.UILauncherController::StartLaunchGame,COW.UILauncherController::StartHotUpdating,COW.UILauncherController::StartCheckVersion,COW.UILauncherController::StartLocDownload,COW.UILauncherController::OnStartUpdating,COW.UILauncherController::OnFinishUpdating,COW.UILauncherController::SetActiveGroup,COW.UILauncherController::SetPreviousActiveGroup,COW.UILauncherController::OnLocDownloaded,COW.UILauncherController::<Update>m__0,COW.UILauncherController::<Update>m__1,COW.UILauncherController::<RetrieveVerInfo>m__2,COW.UILauncherController::<OpenFFMaxIntro>m__3,COW.UILauncherController::<CheckVersion>m__4,COW.UILauncherController::<CheckVersion>m__5,COW.UILauncherController::<CheckVersion>m__6,COW.UILauncherController::<OnColdUpdate>m__7,COW.UILauncherController::<OnHotUpdateError>m__8,COW.UILauncherController::<OnLocUpdateError>m__9,COW.UILauncherController::<OnLocUpdateError>m__A,COW.UILauncherController::<OnLocUpdateError>m__B,COW.UILauncherController::<OnHotUpdateFinished>m__C,COW.UILauncherController::<RetrieveVerInfo>m__D,COW.UILauncherController::<CheckVersion>m__E,COW.UILauncherController::<OnHotUpdateFinished>m__F,COW.UILauncherController+<StartLaunchGame>c__Iterator0::.ctor,COW.UILauncherController+<StartLaunchGame>c__Iterator0::MoveNext,COW.UILauncherController+<StartLaunchGame>c__Iterator0::Dispose,COW.UILauncherController+<StartLaunchGame>c__Iterator0::Reset,COW.UILauncherController+<StartHotUpdating>c__Iterator1::.ctor,COW.UILauncherController+<StartHotUpdating>c__Iterator1::MoveNext,COW.UILauncherController+<StartHotUpdating>c__Iterator1::Dispose,COW.UILauncherController+<StartHotUpdating>c__Iterator1::Reset,COW.UILauncherController+<StartCheckVersion>c__Iterator2::.ctor,COW.UILauncherController+<StartCheckVersion>c__Iterator2::MoveNext,COW.UILauncherController+<StartCheckVersion>c__Iterator2::Dispose,COW.UILauncherController+<StartCheckVersion>c__Iterator2::Reset,COW.UILauncherController+<StartLocDownload>c__Iterator3::.ctor,COW.UILauncherController+<StartLocDownload>c__Iterator3::MoveNext,COW.UILauncherController+<StartLocDownload>c__Iterator3::Dispose,COW.UILauncherController+<StartLocDownload>c__Iterator3::Reset,COW.UILauncherController+<CheckVersion>c__AnonStorey4::.ctor,COW.UILauncherController+<CheckVersion>c__AnonStorey4::<>m__0,COW.UILauncherController+<OnHotUpdateFinished>c__AnonStorey5::.ctor,COW.UILauncherController+<OnHotUpdateFinished>c__AnonStorey5::<>m__0'
+          set +e
+          timeout --signal=TERM --kill-after=30s 20m \
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode --verbose \
+              --force-binary-path MC2IL_Input/libil2cpp.so \
+              --force-metadata-path MC2IL_Input/global-metadata.dat \
+              --force-unity-version 2018.4.11f1 \
+              --output-as dll_il_recovery \
+              --recover-only "$selector" \
+              --output-to uilaunchercontroller \
+              >uilaunchercontroller/recovery.run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > uilaunchercontroller.exit-code.txt
+          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" uilaunchercontroller/recovery.run.log | tail -n 160 || true
+          test "$code" -eq 0
+          test -s uilaunchercontroller/Assembly-CSharp.dll
+          test -s uilaunchercontroller/recovery-audit.json
+
+      - name: Decompile linked launcher controller and state machines
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --no-dead-code \
+            --type "COW.UILauncherController" --languageversion CSharp7_3 \
+            --outputdir uilaunchercontroller/decompiled \
+            uilaunchercontroller/Assembly-CSharp.dll \
+            >uilaunchercontroller/ilspy.stdout.log \
+            2>uilaunchercontroller/ilspy.stderr.log
+
+      - name: Audit startup and launcher callback methods independently
+        shell: bash
+        run: |
+          set +e
+          set -uo pipefail
+          blocked=0
+          audit() {
+            local selector="$1"
+            local name="$2"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py \
+              uilaunchercontroller/decompiled \
+              --selector "$selector" \
+              --output "uilaunchercontroller/$name.quality.json"
+            code=$?
+            echo "AUDIT_EXIT=$code selector=$selector"
+            if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+          }
+          audit "COW.UILauncherController::.ctor" ctor
+          audit "COW.UILauncherController::OnUIInit" on-ui-init
+          audit "COW.UILauncherController::OnUIOpen" on-ui-open
+          audit "COW.UILauncherController::Update" update
+          audit "COW.UILauncherController::CheckVersion" check-version
+          audit "COW.UILauncherController::StartCheckVersion" start-check-version
+          audit "COW.UILauncherController::StartLaunchGame" start-launch-game
+          audit "COW.UILauncherController::StartHotUpdating" start-hot-updating
+          audit "COW.UILauncherController::StartLocDownload" start-loc-download
+          audit "COW.UILauncherController::RetrieveVerInfo" retrieve-ver-info
+          audit "COW.UILauncherController::OnHotUpdateFinished" on-hot-update-finished
+          audit "COW.UILauncherController::OnLocDownloaded" on-loc-downloaded
+          audit "COW.UILauncherController+<StartLaunchGame>c__Iterator0::MoveNext" start-launch-game-move-next
+          audit "COW.UILauncherController+<StartHotUpdating>c__Iterator1::MoveNext" start-hot-updating-move-next
+          audit "COW.UILauncherController+<StartCheckVersion>c__Iterator2::MoveNext" start-check-version-move-next
+          audit "COW.UILauncherController+<StartLocDownload>c__Iterator3::MoveNext" start-loc-download-move-next
+          audit "COW.UILauncherController+<CheckVersion>c__AnonStorey4::<>m__0" check-version-callback
+          audit "COW.UILauncherController+<OnHotUpdateFinished>c__AnonStorey5::<>m__0" hot-update-finished-callback
+          echo "UILAUNCHER_BLOCKED_METHODS=$blocked"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path("uilaunchercontroller/recovery-audit.json").read_text(encoding="utf-8"))
+          rows=[m for m in data.get("Methods",[]) if m.get("Type","").startswith("COW.UILauncherController")]
+          summary=[{
+              "type":m.get("Type"),"method":m.get("Method"),"status":m.get("Status"),
+              "pointer":m.get("NativePointer"),"bytes":m.get("RawMachineCodeBytes"),
+              "isil":m.get("IsilInstructionCount"),"cil":m.get("CilInstructionCount"),
+              "not_implemented":m.get("NotImplementedInstructionCount"),
+              "stack_failed":m.get("CilStackAuditFailed"),"warnings":m.get("AnalysisWarnings",[])
+          } for m in rows]
+          Path("uilaunchercontroller/recovery-summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
+          print("RECOVERED_CONTROLLER_AND_NESTED_METHODS",len(rows))
+          PY
+
+      - name: Upload UILauncherController recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-uilaunchercontroller-startup-1-62-2
+          path: |
+            uilaunchercontroller/
+            uilaunchercontroller.exit-code.txt
+          if-no-files-found: warn
+          retention-days: 30

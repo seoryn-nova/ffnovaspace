@@ -126,14 +126,14 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - Added unit tests for executable segment mapping, out-of-range rejection and ARM ELF validation.
 - Added workflow `ffnova-gameentry-armv7-method-dump.yml`. It verifies the exact 1.62.2 `libil2cpp.so` SHA-256, runs the extractor tests, and emits both ARM-state and forced-Thumb disassemblies for `COWGameEntry.Awake`, `Start`, and `Restart`.
 - Native ranges are taken from the MC2IL audit artifact generated against this same binary: Awake `0x00A11110` / 4724 bytes; Start `0x00A16648` / 2176 bytes; Restart `0x00A183A4` / 296 bytes.
-- Workflow [51949656866](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51949656866) was launched on 2026-12-26. It must finish successfully and its uploaded disassembly must be inspected before claiming the ARM instructions or resolving the two `NotImplemented` instructions.
+- Workflow [51949656866](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51949656866) completed successfully on 2026-12-26. Its artifact was inspected; ARM-state decoding matches the prologue and call sequence, while forced-Thumb decoding was rejected as the wrong mode for this method.
 - This is forensic extraction only. It does not modify game code or establish method semantics until the ARM/Thumb output is reviewed against the recovered CIL.
 ## COWGameEntry.Restart method-level reconstruction (verified 2026-12-26)
 
 - The exact ARMv7 method bytes and instruction sequence were extracted from the SHA-256-pinned 1.62.2 `libil2cpp.so`. The 296-byte body calls `SingletonModuleAppContext.InitModules()` at VA `0x00A18410`, `RefreshConfigData()` at `0x00A18414`, performs a float-to-double static field transfer, and tail-branches to `EnterFrontEndGame()` at `0x00A184A8`.
 - The formerly anonymous source/destination static fields are resolved by MC2IL metadata 24.1 and asserted by workflow [51950883215](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51950883215): `COW.GameVarDef.TcpBackgroundDeactiveTime_Android` (`System.Single`, static offset +1608) -> `GCommon.TCPParameters.BACKGROUND_DEACTIVE_TIME` (`System.Double`, static offset +8). The ARM instructions independently show `vldr s16`, `vcvt.f64.f32`, and `vstr d16` at the corresponding points.
 - Preserved the recovered method body outside Unity's `Assets` tree at `Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.csfrag`, with a companion evidence report. This is a merge-ready method fragment, not a production integration: the containing `COWGameEntry` class remains unsafe to restore as a whole.
-- The MC2IL method audit still reports two NotImplemented instructions (113 ISIL / 79 CIL); the native bytes resolve the observable high-level field transfer and call order, but do not make the whole class audit-clean or prove the startup `Awake`/`Start` paths.
+- The original unpatched MC2IL method audit reported two NotImplemented instructions (113 ISIL / 79 CIL). PR #34 adds VFP push/pop and PC-indexed dynamic-memory lowering; its exact 296-byte method fixture now lifts with zero NotImplemented instructions. The full `COWGameEntry` class remains unsafe to merge, and the startup `Awake`/`Start` paths are still unverified.
 ## ARMv7 VFP and COWGameEntry.Restart method recovery update (2026-12-26)
 
 - The exact Free Fire 1.62.2 native body `COWGameEntry.Restart()` (ARMv7 VA `0x00A183A4`, 296 bytes) now has a passing regression fixture against the patched MC2IL lifter. It emits no `NotImplemented` ISIL nodes and checks the `d8` save/restore path and 8-byte stack adjustment.
@@ -146,3 +146,8 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 
 - Follow-up update: PR-triggered CI run [51955765813](https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/51955765813) completed SUCCESS on the PR head. Build and all tests passed.
 - GitHub PR state is now `mergeable=true`, `mergeable_state=clean`. PR #34 remains OPEN and NOT MERGED pending review/merge; this distinction matters because the release recovery base still does not contain the patch.
+## Targeted patched-MC2IL recovery run (2026-12-26)
+
+- Added `.github/workflows/ffnova-cowgameentry-restart-patched-recovery.yml` to recover only `COW.COWGameEntry::Restart` with the CI-passing MC2IL PR #34 head `2ed29d59d562ebe511524f13f304eadf81b867a2`.
+- The workflow verifies both original 1.62.2 input hashes and the exact MC2IL checkout SHA, rebuilds MC2IL, runs `--recover-only COW.COWGameEntry::Restart`, then requires zero NotImplemented instructions, a passing CIL stack audit, and no unrecovered call arguments before decompiling the type.
+- Workflow [51956137621](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51956137621) was running after input verification and MC2IL checkout; the MC2IL build/recovery and method-level audit results are pending. This run uses the PR branch directly and does not mean PR #34 has merged.

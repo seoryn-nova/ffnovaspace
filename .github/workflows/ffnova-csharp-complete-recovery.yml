@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 8e36b6b574ceb9e84b987cf8a0050f6300bd6683
+          ref: f4b3e7989ea7af2967cfdf137761e8def7edb613
           path: mc2il
 
       - name: Verify exact source revisions
@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           echo "FFNOVA commit: $(git rev-parse HEAD)"
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="8e36b6b574ceb9e84b987cf8a0050f6300bd6683"
+          expected="f4b3e7989ea7af2967cfdf137761e8def7edb613"
           echo "MC2IL commit: $actual"
           test "$actual" = "$expected"
 
@@ -97,7 +97,7 @@ jobs:
           python3 Tools/RecoveryAudit/build_recovery_shards.py \
             --types-file assembly-csharp-types.txt \
             --output selector-shards \
-            --shards 8
+            --shards 16
 
       - name: Upload selector manifest and exact selectors
         uses: actions/upload-artifact@v4
@@ -118,7 +118,7 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
     steps:
       - name: Checkout exact APK and quality tools
@@ -142,7 +142,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 8e36b6b574ceb9e84b987cf8a0050f6300bd6683
+          ref: f4b3e7989ea7af2967cfdf137761e8def7edb613
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -150,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="8e36b6b574ceb9e84b987cf8a0050f6300bd6683"
+          expected="f4b3e7989ea7af2967cfdf137761e8def7edb613"
           test "$actual" = "$expected"
           echo "MC2IL recovery commit: $actual"
 

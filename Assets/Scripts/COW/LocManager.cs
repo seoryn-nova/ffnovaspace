@@ -131,10 +131,10 @@ namespace GCommon
                 case LocLang.Turkish: return "tr";
                 case LocLang.Hindi: return "hi";
                 case LocLang.Japanese: return "ja";
-                case LocLang.Romanian: return "ro";
+                case LocLang.Romanian: return "rou";
                 case LocLang.Arabic: return "ar";
                 case LocLang.Burmese: return "my";
-                default: return "en";
+                default: return "none";
             }
         }
 

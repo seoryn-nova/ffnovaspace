@@ -15,7 +15,8 @@ CELLS = [
     (0x0405606C, "TypeInfo indirection before the +1608 read guard"),
     (0x04055D6C, "destination TypeInfo indirection before the +8 static write"),
 ]
-HELPER = 0x00775150\nHELPER_LENGTH = 0x414  # .ARM.exidx next function start is 0x00775564
+HELPER = 0x00775150
+HELPER_LENGTH = 0x414  # .ARM.exidx next function start is 0x00775564
 
 class Elf32Arm:
     def __init__(self, path: Path):

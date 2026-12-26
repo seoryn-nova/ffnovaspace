@@ -2164,3 +2164,99 @@ Detailed report:
 
 No Unity Assets were changed. PR #34 remains OPEN / NOT MERGED.
 Unity Editor compile, Play Mode, APK, Garena auth and online Clash Squad remain unverified.
+
+======================================================================
+CHECKPOINT #53 — 2026-12-26 — UNITY PREFLIGHT AND LAUNCHER AUDIT REPAIRS
+======================================================================
+
+Repository:
+  https://github.com/seoryn-nova/ffnovaspace
+  Branch: main
+
+Confirmed project facts:
+  Unity project version remains 2018.4.11f1.
+  Launcher.unity, Loading.unity, FrontEnd.unity and Clash Squad scene
+  files exist in the repository.
+  The Launcher structure validation run inspected 133 C# source files,
+  133 matching script metadata files, 133 unique script GUIDs, 13
+  MonoBehaviour components, 11 distinct script GUIDs, and 2,516 enabled
+  Build Settings scenes. These are repository/static counts, not Editor
+  import or runtime proof.
+
+Changes made:
+  1. Commit b746f1cfb8b3694e33ee8bf84595126aa13d8a8e:
+     Fixed the Unity startup auditor test fixture. The fixture contains
+     two serialized GameStartup components, one enabled and one disabled;
+     the test now checks two serialized components and exactly one enabled
+     component. The test step passed in run 51978882890.
+  2. Commit 49d5fc281a4b8f92ca5b43651bede20b3483dfc0:
+     Repaired the startup-preflight workflow command invocation by using
+     one command line instead of a malformed escaped continuation.
+     The audit now runs even if the unit-test step fails, artifact upload
+     warns rather than masking the primary failure when no report exists,
+     and the final gate checks both the unit-test outcome and audit report.
+     Workflow run 51979049915 was still in progress at checkpoint time.
+  3. Commit 1955f5e625074e55cf5d3340a861db31e023d797:
+     Fixed Launcher structure validator source-name comparison. Its GUID
+     index stores *.cs.meta paths; the validator now strips the trailing
+     .meta suffix before comparing the source filename. The validation
+     run 51979112080 was queued at checkpoint time.
+
+Critical distinction:
+  These commits repair static test/validator infrastructure only.
+  They do not restore missing game code, do not change serialized Unity
+  scenes, prefabs, project settings, or gameplay logic, and do not prove
+  that Unity Editor opens or that the project enters Play Mode.
+
+Known blockers / evidence:
+  The repository currently has only 133 C# source files in the inspected
+  launcher-structure report, while Assembly-CSharp.csproj references
+  thousands of source files. Assets/Scripts/COW is missing:
+    COWGameEntry.cs
+    COWGameBase.cs
+    UILauncherController.cs
+  Assets/Scripts/GCommon is missing:
+    UIBaseController.cs
+    UIBaseScene.cs
+  The tracked historical unity_compile.log contains many CS2001 errors
+  ("Source file ... could not be found") for missing Assets/Scripts files.
+  The compile log is evidence of a prior failed compilation, not a current
+  successful build.
+  The current Unity startup auditor marks missing required startup sources
+  as blockers. Its report is the next source of exact current counts once
+  run 51979049915 completes.
+
+Not done / not claimed:
+  No Unity Editor process was launched from this hosted session.
+  No current local Unity batch compile, Editor scene-load smoke test, Play
+  Mode test, Android APK build/launch, Garena authentication, backend
+  connection, or online Clash Squad match has been verified.
+  No Unity gameplay Assets were modified in this checkpoint.
+  Native/CIL recovery artifacts remain evidence for further source recovery;
+  blocked C# quality screens must not be treated as Unity-ready source.
+
+Next actions:
+  1. Read startup-preflight artifact from run 51979049915 and fix actual
+     startup-source/GUID/build-setting blockers rather than weakening checks.
+  2. Read the result of Launcher structure validation run 51979112080.
+  3. Recover or implement verified startup dependencies, starting with
+     COWGameEntry, COWGameBase, UILauncherController, UIBaseController and
+     UIBaseScene. Do not create empty shells as substitutes for required
+     startup behavior.
+  4. Reconcile Assembly-CSharp.csproj's missing source list with recovered
+     code. Restore only source files whose types, members, references,
+     fields and serialized GUIDs can be validated.
+  5. Run Unity 2018.4.11f1 batch import/compile on the actual project, then
+     execute EditorLaunchSmokeTest against Launcher.unity.
+  6. Only after the Launcher smoke test passes, proceed to FrontEnd and
+     Clash Squad scene dependency closure, runtime bindings and network tests.
+
+Investor-facing status:
+  Static validation tooling improved; actual Unity launch remains blocked
+  pending recovery of required C# startup sources and a real Editor test.
+  Do not report "game running" or "Unity compile passed" until the explicit
+  tests above pass.
+
+======================================================================
+END CHECKPOINT #53
+======================================================================

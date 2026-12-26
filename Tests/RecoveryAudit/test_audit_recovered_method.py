@@ -105,14 +105,14 @@ class ConstructorNameMappingTests(unittest.TestCase):
 
     def test_instance_constructor_selector_maps_to_csharp_constructor_name(self):
         report = audit(self.source_dir, "GCommon.UIBaseScene::.ctor")
-        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"])
-        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"], repr(report))
+        self.assertEqual(1, report["method_match_count"], repr(report))
         self.assertIn("UIBaseScene()", report["methods"][0]["signature"])
 
     def test_static_constructor_selector_maps_to_csharp_type_initializer(self):
         report = audit(self.source_dir, "GCommon.UIBaseScene::.cctor")
-        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"])
-        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"], repr(report))
+        self.assertEqual(1, report["method_match_count"], repr(report))
         self.assertIn("static UIBaseScene()", report["methods"][0]["signature"])
 
 

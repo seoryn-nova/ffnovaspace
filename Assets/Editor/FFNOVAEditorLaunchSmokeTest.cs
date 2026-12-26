@@ -170,6 +170,33 @@ namespace FFNOVA.EditorTests
                 if (missingScripts != 0)
                     throw new InvalidOperationException("Launcher contains " + missingScripts + " missing MonoBehaviour script reference(s).");
 
+                int totalGameStartupComponents = 0;
+                int enabledGameStartupComponents = 0;
+                List<GameObject> startupObjects;
+                if (objectsByName.TryGetValue("GameStartup", out startupObjects))
+                {
+                    foreach (GameObject startupObject in startupObjects)
+                    {
+                        foreach (MonoBehaviour behaviour in startupObject.GetComponents<MonoBehaviour>())
+                        {
+                            if (behaviour == null ||
+                                !string.Equals(behaviour.GetType().Name, "GameStartup", StringComparison.Ordinal))
+                                continue;
+
+                            totalGameStartupComponents++;
+                            if (behaviour.enabled && startupObject.activeInHierarchy)
+                                enabledGameStartupComponents++;
+                        }
+                    }
+                }
+
+                report.AppendLine("GameStartupComponentSlots: " + totalGameStartupComponents);
+                report.AppendLine("EnabledGameStartupComponents: " + enabledGameStartupComponents);
+                if (enabledGameStartupComponents != 1)
+                    throw new InvalidOperationException(
+                        "Expected exactly one active GameStartup component; found " +
+                        enabledGameStartupComponents + " enabled out of " + totalGameStartupComponents + ".");
+
                 if (!requirementsPassed)
                     throw new InvalidOperationException("One or more required Launcher objects/components were not found.");
 

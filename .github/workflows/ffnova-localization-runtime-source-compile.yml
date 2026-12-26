@@ -1,0 +1,141 @@
+name: FFNOVA Localization Runtime Source Compile (1.62.2)
+
+on:
+  push:
+    branches: [ffnova-ngui-unity2018-compat]
+    paths:
+      - '.github/workflows/ffnova-localization-runtime-source-compile.yml'
+      - 'Assets/Scripts/COW/LocLang.cs'
+      - 'Assets/Scripts/COW/LocGlobalComponent.cs'
+      - 'Assets/Scripts/COW/LocComponent.cs'
+      - 'Assets/Scripts/COW/LocManager.cs'
+      - 'Assets/Resources/localization/LocGlobal.prefab'
+      - 'Assets/Resources/ui/UIFakeLoading.prefab'
+      - 'Assets/Resources/ui/UIAccountIDNickNameLoginWindow.prefab'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout localization runtime and serialized assets
+        uses: actions/checkout@v4
+        with:
+          ref: ffnova-ngui-unity2018-compat
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/COW/LocLang.cs
+            Assets/Scripts/COW/LocGlobalComponent.cs
+            Assets/Scripts/COW/LocComponent.cs
+            Assets/Scripts/COW/LocManager.cs
+            Assets/Resources/localization/LocGlobal.prefab
+            Assets/Resources/ui/UIFakeLoading.prefab
+            Assets/Resources/ui/UIAccountIDNickNameLoginWindow.prefab
+          sparse-checkout-cone-mode: false
+
+      - name: Download recovered Free Fire 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Verify serialized component GUIDs and localization fields
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          checks = [
+              ("Assets/Scripts/COW/LocComponent.cs.meta", "a37546b69a328c23124763fdb8a974e0"),
+              ("Assets/Scripts/COW/LocGlobalComponent.cs.meta", "17f14795919ea93ababc9a10fc80834d"),
+          ]
+          for path, expected in checks:
+              text = Path(path).read_text()
+              match = re.search(r"(?m)^guid: ([0-9a-f]{32})$", text)
+              if not match or match.group(1) != expected:
+                  raise SystemExit(f"GUID mismatch: {path}")
+          prefab_checks = {
+              "Assets/Resources/localization/LocGlobal.prefab": "17f14795919ea93ababc9a10fc80834d",
+              "Assets/Resources/ui/UIFakeLoading.prefab": "a37546b69a328c23124763fdb8a974e0",
+              "Assets/Resources/ui/UIAccountIDNickNameLoginWindow.prefab": "a37546b69a328c23124763fdb8a974e0",
+          }
+          for path, expected in prefab_checks.items():
+              text = Path(path).read_text()
+              if f"guid: {expected}" not in text:
+                  raise SystemExit(f"Prefab no longer references expected script: {path}")
+          loc_global = Path("Assets/Resources/localization/LocGlobal.prefab").read_text()
+          for field in ["SupportedLanguages:", "FontSetting:", "Name:", "Fonts:", "Lang:", "FontResource:"]:
+              if field not in loc_global:
+                  raise SystemExit(f"LocGlobal serialized schema mismatch: {field}")
+          print("Original LocComponent and LocGlobalComponent script GUIDs verified.")
+          PY
+
+      - name: Prepare C# 7.3 compile harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p SourceCompile
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.sax.saxutils as xml
+          refs = Path("refs")
+          excluded = {"mscorlib.dll", "system.dll", "system.core.dll", "system.xml.dll", "mono.security.dll"}
+          dlls = sorted(p for p in refs.glob("*.dll") if p.name.lower() not in excluded)
+          for name in ["Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll"]:
+              if not (refs / name).is_file():
+                  raise SystemExit(f"Missing recovered reference: {name}")
+          references = [
+              f'<Reference Include="{xml.escape(p.stem)}"><HintPath>../refs/{xml.escape(p.name)}</HintPath><Private>false</Private></Reference>'
+              for p in dlls
+          ]
+          sources = [
+              "../Assets/Scripts/COW/LocLang.cs",
+              "../Assets/Scripts/COW/LocGlobalComponent.cs",
+              "../Assets/Scripts/COW/LocComponent.cs",
+              "../Assets/Scripts/COW/LocManager.cs",
+          ]
+          project = """<Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net471</TargetFramework>
+              <LangVersion>7.3</LangVersion>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+              <NoWarn>0436;0618</NoWarn>
+              <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(references) + """
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(f'<Compile Include="{xml.escape(s)}" />' for s in sources) + """
+            </ItemGroup>
+          </Project>
+          """
+          Path("SourceCompile/LocalizationRuntime.csproj").write_text(project, encoding="utf-8")
+          print(f"Prepared {len(sources)} localization source files and {len(dlls)} recovered references.")
+          PY
+
+      - name: Compile localization runtime source set
+        run: dotnet build SourceCompile/LocalizationRuntime.csproj --configuration Release --nologo
+
+      - name: Report limitations
+        if: always()
+        run: |
+          {
+            echo "### Verified"
+            echo "- C# 7.3 compile of the four restored localization runtime source files."
+            echo "- Original component GUIDs and serialized prefab fields checked."
+            echo "- Not a Unity Editor compile, runtime font-load test, or full localization-data integration test."
+          } >> "$GITHUB_STEP_SUMMARY"

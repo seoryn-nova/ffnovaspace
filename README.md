@@ -188,3 +188,12 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - Full dependency artifact: [workflow 51969794648](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51969794648), artifact `17920138684`, SHA-256 `62ee51bbd6a9d109bd7113d23e0e550a30846a422a323c149a0f00814a63199c`.
 - Scene metadata confirms UnityEngine.SceneManagement.Scene is a 4-byte value type with m_Handle:int32 at offset 0. The callback stack annotation `Expected VT, got I4` remains blocked until the actual CIL stack category is reconciled.
 - No Unity Assets changed; PR #34 remains open/unmerged; Unity compile, Play Mode, APK, login and online Clash Squad remain unverified.
+
+## UIBaseController close dependency update (2026-12-26)
+
+- Added five method recoveries to [dependency workflow 51971163914](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51971163914): UIBaseController.RemoveChild, OnUIClose, OnUIDestory, OnUIDestroy and UIBaseScene.RemoveRootController. All five produced CIL with 0 NotImplemented and passing stack audit.
+- Three virtual lifecycle hooks are empty base bodies and passed the independent C# static screen: OnUIClose (0x01E82294), OnUIDestory (0x01E82298), OnUIDestroy (0x01E8229C), each 4 native bytes / 1 ISIL / 1 CIL. UILauncherController has no overrides for these names.
+- RemoveChild (0x01E81B18) and RemoveRootController (0x01E81AA4) each implement List.Remove(controller), but C# screens remain BLOCKED with 1 null marker, 4 raw pointers and 3 static fallbacks per method.
+- Parent Close() semantics are now mapped more accurately: unregister root; unlink from parent; clear child ParentController and remove first item before recursively closing each child; call empty lifecycle hooks; unparent transform; set IsClosed; destroy GameObject.
+- Artifact: [ffnova-restart-dependency-methods-ui-lifecycle.zip](sandbox:/mnt/data/ffnova-restart-dependency-methods-ui-lifecycle.zip). Workflow artifact ID 17921267227, SHA-256 a70ba06670b502cc9c372f4584f02e4a6b50425fe541ead710baf10835a1d6c8.
+- Dependency workflow remains BLOCKED at C# source gate (11 reports), while native body recovery for all selected methods succeeded. Unity structure / Launcher GUID integrity passed. PR #34 remains open/unmerged. No Unity Assets modified; no runtime or online match test performed.

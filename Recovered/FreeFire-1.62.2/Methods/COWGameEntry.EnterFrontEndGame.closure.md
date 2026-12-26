@@ -138,4 +138,7 @@ Metadata probe workflow [51969242170](https://github.com/seoryn-nova/ffnovaspace
 
 The independent C# body for GameStartup.CloseLauncher is straightforward: return if m_LaucherController is null; otherwise call m_LaucherController.Close(), then set the field to null. Its source-quality report is BLOCKED only by 8 raw pointer expressions and 4 native static fallbacks (no Unsafe.Read, no null-pointer dereference, and no stack-category mismatch). Thus its managed semantics are clear, but its raw address dependencies are not yet source-audit-clean.
 
-A follow-up dependency workflow now recovers GCommon.UIBaseController.Close separately, so the inherited close path can be compared against the managed method before accepting the closure callback chain. That follow-up is pending at this checkpoint.
+Metadata confirms COW.UILauncherController (token 0x0200279F) derives from GCommon.UIBaseController. UILauncherController has no declared Close override; the inherited GCommon.UIBaseController.Close() is an instance System.Void method at 0x01E815E0, token 0x0600FF14. The callback dependency workflow now recovers this inherited Close method separately to compare its native body against the current managed base-controller implementation.
+
+
+The standalone COW.GameStartup.CloseLauncher recovery (0x010E9300, token 0x0600DC1F) generated CIL and decompiled C#. Its source body confirms null-check → inherited Close() → clear m_LaucherController. The separate C# source screen remains BLOCKED only by 8 raw pointer dereferences and 4 native static fallbacks; it has no stack-category mismatch, Unsafe.Read, or null-pointer dereference. The current Assets managed body follows the same high-level sequence, but native base Close behavior must still be inspected.

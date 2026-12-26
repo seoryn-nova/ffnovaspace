@@ -42,6 +42,9 @@ internal static class Program
             DumpMethodsNamed(context, "Close");
             DumpTypeMethods(context, "UnityEngine.SceneManagement.Scene");
             DumpTypeMethods(context, "COW.UILauncherController");
+            DumpTypeMethods(context, "GCommon.UIBaseScene");
+            DumpStaticField(context, "GCommon.UIBaseScene",
+                "Instance", 8, "GCommon.UIBaseScene");
             DumpTypesContaining(context, "UIBaseController");
             DumpTypesContaining(context, "UIBaseScene");
             DumpMethodsNamed(context, "RemoveRootController");
@@ -90,6 +93,7 @@ internal static class Program
                 "TcpBackgroundDeactiveTime_Android", 1608, "System.Single");
             DumpStaticField(context, "GCommon.TCPParameters",
                 "BACKGROUND_DEACTIVE_TIME", 8, "System.Double");
+            ValidateUiBaseSceneLifecycle(context);
 
             Console.WriteLine("PASS: exact method pointers, static flags and field metadata verified.");
             return 0;
@@ -191,6 +195,31 @@ internal static class Program
 
             Console.WriteLine($"INSTANCE_FIELD type={typeName} name={field.Field.Name} field_type={field.Field.FieldType} offset={field.FieldOffset}");
         }
+    }
+
+    private static void ValidateUiBaseSceneLifecycle(LibMC2ILContext context)
+    {
+        var types = context.Metadata.typeDefs
+            .Where(type => type.FullName == "GCommon.UIBaseScene")
+            .ToArray();
+        if (types.Length != 1)
+            throw new InvalidOperationException("Expected one GCommon.UIBaseScene type.");
+        var type = types[0];
+        var methods = (type.Methods ?? Array.Empty<Il2CppMethodDefinition>())
+            .Select(method => method.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var required in new[] { ".ctor", ".cctor", "Init", "Destory", "IsDuringSceneDestroy", "OnInit", "OnDestory", "RemoveRootController" })
+        {
+            if (!methods.Contains(required))
+                throw new InvalidOperationException($"GCommon.UIBaseScene.{required} is missing from metadata.");
+        }
+        var instanceField = (type.FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
+            .SingleOrDefault(field => field.Field.Name == "Instance" &&
+                (field.Attributes & FieldAttributes.Static) != 0);
+        if (instanceField == null || instanceField.FieldOffset != 8 ||
+            instanceField.Field.FieldType?.ToString() != "GCommon.UIBaseScene")
+            throw new InvalidOperationException("GCommon.UIBaseScene.Instance static field metadata mismatch.");
+        Console.WriteLine("PASS: UIBaseScene.Instance is static offset +8; ctor/cctor/Init/Destory/OnInit/OnDestory lifecycle metadata is complete.");
     }
 
     private static void DumpStaticField(LibMC2ILContext context, string typeName,

@@ -30,58 +30,65 @@ jobs:
           from pathlib import Path
 
           expected = {
-              "94b6b0e3b07aff647a61021d75dd21e4": "Assets/Scripts/COW/GlobalUIEditorHelper.cs.meta",
-              "32c1b67683ecab446ab733be1cd31544": "Assets/Scripts/COW/AppsFlyerObject.cs.meta",
+              "18655a7572bf97abcb6cb6553c941e5e": "Assets/Scripts/UIRoot.cs.meta",
+              "ec8e5262f9083d24f997a01b09539747": "Assets/Scripts/UICamera.cs.meta",
               "6e087d68d938f8e4395f98252a9dcfa1": "Assets/Scripts/COW/SDKManager.cs.meta",
+              "116630f170bcf5945a525dd27b8e4221": "Assets/Scripts/COW/GameStartup.cs.meta",
+              "32c1b67683ecab446ab733be1cd31544": "Assets/Scripts/COW/AppsFlyerObject.cs.meta",
+              "eb9e37bb7f1c48d43ae0d6cfb9345b32": "Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs.meta",
+              "614142b7d5433ee943123d988a26497c": "Assets/Scripts/UISprite.cs.meta",
+              "94b6b0e3b07aff647a61021d75dd21e4": "Assets/Scripts/COW/GlobalUIEditorHelper.cs.meta",
+              "bb70fb1d0e0085b2584da035910762fa": "Assets/Scripts/UIPanel.cs.meta",
+              "cf8211cdd6089334f86147c336f6d71c": "Assets/Scripts/NetworkInitializer.cs.meta",
+              "f769e1854050a0e418cf1e783fc7147c": "Assets/Scripts/COW/FrontEndClickEffect.cs.meta",
           }
-          locations = {}
           all_locations = {}
           for meta in Path("Assets").rglob("*.meta"):
               try:
                   text = meta.read_text(encoding="utf-8", errors="replace")
               except OSError:
                   continue
-              match = re.search(r"(?m)^guid:\s*([0-9a-f]{32})\s*$", text)
+              match = re.search(r"(?m)^guid:\\s*([0-9a-f]{32})\\s*$", text)
               if match:
                   all_locations.setdefault(match.group(1), []).append(meta.as_posix())
-                  if match.group(1) in expected:
-                      locations.setdefault(match.group(1), []).append(meta.as_posix())
-
-          for guid, expected_path in expected.items():
-              found = locations.get(guid, [])
-              if found != [expected_path]:
-                  raise SystemExit(
-                      f"Launcher GUID {guid} expected exactly once at {expected_path}; found {found}"
-                  )
 
           scene = Path("Assets/Scenes/Launcher.unity").read_text(encoding="utf-8", errors="replace")
+          null_script_refs = re.findall(r"m_Script:\\s*\\{fileID:\\s*0\\}", scene)
+          if null_script_refs:
+              raise SystemExit(f"Launcher contains {len(null_script_refs)} MonoBehaviour components with a null m_Script reference.")
+
           scene_guids = re.findall(
-              r"m_Script:\s*\{fileID:\s*11500000,\s*guid:\s*([0-9a-f]{32}),\s*type:\s*3\}",
+              r"m_Script:\\s*\\{fileID:\\s*11500000,\\s*guid:\\s*([0-9a-f]{32}),\\s*type:\\s*3\\}",
               scene
           )
+          unique = sorted(set(scene_guids))
           print(f"Launcher MonoBehaviour script references: {len(scene_guids)}")
-          for guid, path in expected.items():
+          print(f"Launcher distinct script GUIDs: {len(unique)}")
+          if len(scene_guids) != len(expected) or len(unique) != len(expected):
+              raise SystemExit(
+                  f"Expected {len(expected)} unique Launcher script references; "
+                  f"found {len(scene_guids)} references / {len(unique)} unique GUIDs."
+              )
+
+          for guid, expected_path in expected.items():
+              matches = all_locations.get(guid, [])
+              if matches != [expected_path]:
+                  raise SystemExit(
+                      f"Launcher GUID {guid} expected exactly once at {expected_path}; found {matches}"
+                  )
+              script_path = Path(expected_path[:-5])
+              if not script_path.is_file():
+                  raise SystemExit(f"GUID {guid} points to metadata without a C# source file: {script_path}")
               count = scene_guids.count(guid)
               if count != 1:
                   raise SystemExit(f"Expected one Launcher component reference for {guid}, found {count}")
-              print(f"VERIFIED {guid} -> {path}")
+              print(f"VERIFIED {guid} -> {expected_path[:-5]}")
 
-          unique = sorted(set(scene_guids))
           unresolved = [guid for guid in unique if guid not in expected]
-          print(f"Launcher distinct script GUIDs: {len(unique)}")
-          print("All GUID-to-asset paths found in the full Assets metadata tree:")
-          for guid in unique:
-              matches = all_locations.get(guid, [])
-              if len(matches) == 1:
-                  path = matches[0]
-                  label = Path(path[:-5]).name if path.endswith(".cs.meta") else path
-                  print(f"FOUND {guid} -> {path} (script candidate: {label})")
-              elif len(matches) > 1:
-                  print(f"DUPLICATE {guid} -> {matches}")
-              else:
-                  print(f"UNRESOLVED {guid}")
-          print(f"GUIDs without any asset metadata match: {sum(1 for guid in unique if not all_locations.get(guid))}")
-          print(f"GUIDs still awaiting a verified class mapping: {len(unresolved)}")
+          if unresolved:
+              raise SystemExit(f"Launcher contains GUIDs without a verified source mapping: {unresolved}")
+
+          print("PASS: every Launcher m_Script GUID maps to exactly one tracked C# source and .meta file.")
           PY
 
       - name: Validate project metadata

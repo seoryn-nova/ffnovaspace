@@ -1,0 +1,171 @@
+name: FFNOVA COWGameEntry Restart Recovery with Patched MC2IL
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-cowgameentry-restart-patched-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-cowgameentry-restart-patched-recovery
+  cancel-in-progress: true
+
+jobs:
+  recover-restart:
+    name: Recover COWGameEntry.Restart from pinned 1.62.2 inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact FFNOVA ARMv7 inputs and method auditor
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify exact Free Fire 1.62.2 native inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="MC2IL_Input/libil2cpp.so"
+          meta="MC2IL_Input/global-metadata.dat"
+          sha256sum "$so" "$meta"
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  $meta" | sha256sum -c -
+
+      - name: Checkout MC2IL VFP and PC-indexed fix from PR #34
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 2ed29d59d562ebe511524f13f304eadf81b867a2
+          path: mc2il
+
+      - name: Verify the exact tested MC2IL revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="2ed29d59d562ebe511524f13f304eadf81b867a2"
+          echo "MC2IL=$actual"
+          test "$actual" = "$expected"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build tested MC2IL revision
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover only COWGameEntry.Restart
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          set -uo pipefail
+          output="cowgameentry-restart-recovery"
+          mkdir -p "$output"
+          set +e
+          timeout --signal=TERM --kill-after=30s 18m \
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode \
+              --verbose \
+              --force-binary-path MC2IL_Input/libil2cpp.so \
+              --force-metadata-path MC2IL_Input/global-metadata.dat \
+              --force-unity-version 2018.4.11f1 \
+              --output-as dll_il_recovery \
+              --recover-only "COW.COWGameEntry::Restart" \
+              --output-to "$output" >"$output/run.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$output/exit-code.txt"
+          echo "Selector=COW.COWGameEntry::Restart ExitCode=$code"
+          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" "$output/run.log" | tail -n 120 || true
+          test "$code" -eq 0
+          test -s "$output/Assembly-CSharp.dll"
+          test -s "$output/recovery-audit.json"
+
+      - name: Require clean method-level CIL recovery
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("cowgameentry-restart-recovery")
+          audit = json.loads((root / "recovery-audit.json").read_text(encoding="utf-8"))
+          matches = [
+              method for method in audit.get("Methods", [])
+              if method.get("Type") == "COW.COWGameEntry"
+              and "::Restart(" in method.get("Method", "")
+          ]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one COW.COWGameEntry::Restart record; found {len(matches)}")
+          method = matches[0]
+          summary = {
+              "selector": method.get("Type") + "::Restart",
+              "status": method.get("Status"),
+              "native_pointer": method.get("NativePointer"),
+              "raw_machine_code_bytes": method.get("RawMachineCodeBytes"),
+              "isil_instruction_count": method.get("IsilInstructionCount"),
+              "cil_instruction_count": method.get("CilInstructionCount"),
+              "not_implemented_instruction_count": method.get("NotImplementedInstructionCount"),
+              "cil_stack_audit_failed": method.get("CilStackAuditFailed"),
+              "analysis_warnings": method.get("AnalysisWarnings", []),
+              "detail": method.get("Detail"),
+          }
+          (root / "restart-method-quality.json").write_text(
+              json.dumps(summary, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(summary, indent=2))
+          if method.get("NotImplementedInstructionCount", 0) != 0:
+              raise SystemExit("Restart still contains NotImplemented ISIL instructions.")
+          if method.get("CilStackAuditFailed", False):
+              raise SystemExit("Restart failed the CIL stack audit.")
+          if method.get("Status") == "AnalysisOrCodegenFailed":
+              raise SystemExit("Restart analysis/codegen failed.")
+          hard_warnings = [
+              warning for warning in method.get("AnalysisWarnings", [])
+              if ("Stack argument" in warning and "was not recovered" in warning)
+              or "Missing argument" in warning
+          ]
+          if hard_warnings:
+              raise SystemExit("Restart contains unresolved CIL call arguments: " + str(hard_warnings))
+          PY
+
+      - name: Decompile COWGameEntry to inspect the emitted Restart body
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="cowgameentry-restart-recovery"
+          find "$output" -maxdepth 1 -type f -name '*.dll' -size +100M \
+            ! -name 'Assembly-CSharp.dll' -print -delete
+          mkdir -p "$output/decompiled"
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "COW.COWGameEntry" --languageversion CSharp7_3 \
+            --outputdir "$output/decompiled" "$output/Assembly-CSharp.dll" \
+            >"$output/ilspy.stdout.log" 2>"$output/ilspy.stderr.log"
+          find "$output/decompiled" -type f -name '*.cs' -size +0c | sort > "$output/csharp-files.txt"
+          test -s "$output/csharp-files.txt"
+          python3 Tools/RecoveryAudit/audit_recovered_method.py \
+            "$output/decompiled" --selector "COW.COWGameEntry::Restart" \
+            --output "$output/csharp-quality-report.json"
+
+      - name: Upload patched Restart CIL, C# and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cowgameentry-restart-patched-mc2il-1-62-2
+          path: cowgameentry-restart-recovery/**
+          if-no-files-found: warn
+          retention-days: 14

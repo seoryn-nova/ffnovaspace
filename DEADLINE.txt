@@ -1987,3 +1987,84 @@ PR #34 remains OPEN and NOT MERGED.
 Restart's earlier CIL recovery success remains true, while the C# audit remains
 BLOCKED by 24 raw pointer dereferences and 8 native static fallbacks.
 No Unity compile, Play Mode, APK, Garena login, or online Clash Squad proof.
+
+======================================================================
+CHECKPOINT #50 — 2026-12-26 — CLOSURE, LIFECYCLE AND MAP ID EVIDENCE
+======================================================================
+
+COWGameEntry.Restart receiver analysis:
+  Metadata says COWGameEntry.RefreshConfigData() is an instance method.
+  Native caller invokes it after static InitModules with r0=0.
+  Native callee prologue at 0x00A12384 immediately overwrites incoming r0
+  with a class-initialization guard address before preserving or reading a
+  receiver. Generated C# has no use of this and only warns that the this
+  local is absent. Receiver concern is RESOLVED: incoming null is unused.
+  RefreshConfigData remains blocked for source integration:
+    16,296 native bytes; 5,648 ISIL; 10,015 CIL.
+    C# audit: 373 stack-category annotations, 80 Unsafe.Read,
+    46 null dereferences, 391 raw pointers, 104 static fallbacks.
+
+EnterFrontEndGame closure:
+  Metadata exact:
+    Nested type COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0
+      token 0x020001AE.
+    Field scene: UnityEngine.SceneManagement.Scene, offset +8.
+    Parent m_GameEngine: GCommon.GameEngine, offset +12.
+    Parent Paused backing field: bool, offset +20.
+    Closure .ctor: 0x00A184CC, token 0x06000873.
+    Callback <>m__0: 0x00A184F0, token 0x06000874.
+  Native/CIL recovery:
+    Parent EnterFrontEndGame: 272 bytes, 97 ISIL / 135 CIL.
+    Closure constructor: 8 bytes, 3 ISIL / 1 CIL.
+    Callback <>m__0: 184 bytes, 76 ISIL / 117 CIL.
+    All generated; NotImplemented=0; CIL stack audit passed for all.
+  Combined CIL-backed DLL keeps parent and nested closure related; ILSpy
+  emits the nested callback body in the same C# source file.
+  Constructor suppression is handled by an evidence-gated checker:
+    TRIVIAL_DEFAULT_CONSTRUCTOR, exact pointer/size/ISIL/CIL/no warnings.
+  The closure callback is still BLOCKED:
+    1 stack-category mismatch (Expected VT, got I4),
+    1 Unsafe.Read, 12 raw pointers, 5 native-static fallbacks.
+  Parent EnterFrontEndGame is still BLOCKED:
+    1 Unsafe.Read, 2 null dereferences, 10 raw pointers, 5 static fallbacks.
+  Combined closure audit run 51966643845 completed extraction and verified
+  the TRIVIAL_DEFAULT_CONSTRUCTOR classification, but other C# methods
+  remain blocked.
+  Detailed docs:
+    Recovered/FreeFire-1.62.2/Methods/COWGameEntry.EnterFrontEndGame.closure.md
+    Recovered/FreeFire-1.62.2/Methods/SingletonModuleAppContext.lifecycle.md
+
+Corrected dependency workflow:
+  .github/workflows/ffnova-cowgameentry-restart-dependencies.yml
+  Standalone --recover-only closure slices are diagnostic only; official
+  C# closure audits use the linked combined DLL. Constructor uses the
+  native-proof checker. Blocked report counter now increments per actual
+  failed report instead of printing a boolean as a count.
+  Latest rerun: 51967500167; it was running at checkpoint creation.
+  Latest workflow source commit: 48379c432942e1530a3e55ce672e80e30093678e.
+
+Room/Map config ID:
+  Source fragment:
+    Recovered/FreeFire-1.62.2/Methods/MapConfigData.ConfigId.csfrag
+  Methods:
+    MakeConfigID = unchecked(map_id * 1000u + mode_id).
+    GetMapIDFromConfigID = unsigned quotient by 1000 (magic multiplier).
+    GetModeIDFromConfigID = unsigned remainder.
+  Separate executable regression mirror stays outside Assets.
+  Workflow 51965841718 PASSED, checking uint32 boundaries and 100,000
+  deterministic samples against unsigned division/modulo.
+  Room/map batch 51963172649: 6 of 10 methods CLEAR_STATIC_SCREEN, 4 BLOCKED.
+  Report:
+    Recovered/FreeFire-1.62.2/Methods/RoomMaps.priority-audit.md
+  No MapConfigData Unity MonoScript or GUID was modified.
+
+Lifecycle:
+  Workflow 51960415170 passed registration order, idempotent Init, Cleanup,
+  and re-Init tests against checked-in C# sources.
+  Repository integrity workflow 51965031128 passed Unity structure,
+  Launcher MonoScript GUID mapping, and project metadata checks.
+
+No Unity Assets were modified.
+PR #34 remains OPEN / NOT MERGED.
+No Unity Editor compile, Play Mode, APK launch, Garena authentication or
+online Clash Squad proof is claimed.

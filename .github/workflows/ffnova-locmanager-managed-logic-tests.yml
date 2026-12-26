@@ -278,8 +278,8 @@ jobs:
                   Set(manager, "m_CurrentLang", LocLang.English);
 
                   manager.AddCurrentTranslation(
-                      "alpha,text\nbravo,text,1\ncollided,text,1,1",
-                      "Alpha\nBravo\nCollided");
+                      "alpha,text\nbravo,text,1\ncollided,text,1,1\nnamed,text,LobbyOnly",
+                      "Alpha\nBravo\nCollided\nNamed lobby");
 
                   ushort alphaIndex = manager.GetTranslationIndex("alpha");
                   ushort bravoIndex = manager.GetTranslationIndex("bravo");
@@ -293,8 +293,12 @@ jobs:
                       "Name-hash-collided entry was not stored in the name dictionary.");
                   Assert(names.ContainsKey("collided"),
                       "Name-hash-collided entry is missing from name dictionary.");
+                  Assert(manager.GetTranslationByIndex(manager.GetTranslationIndex("named")) == "Named lobby",
+                      "Named LocUseCase value was not parsed.");
                   Assert((hashes[StringConverter.ToHashCode("bravo")] & LobbyOnlyFlag) != 0,
-                      "LobbyOnly use-case flag not stored for third CSV column.");
+                      "Numeric LobbyOnly use-case flag not stored.");
+                  Assert((hashes[StringConverter.ToHashCode("named")] & LobbyOnlyFlag) != 0,
+                      "Named LobbyOnly use-case flag not stored.");
                   Assert(manager.HasLobbyOnlyStrings,
                       "HasLobbyOnlyStrings was not set when a LobbyOnly row was parsed.");
                   Assert(manager.DoLoc("alpha", null) == "Alpha",

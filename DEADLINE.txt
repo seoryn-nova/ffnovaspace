@@ -2432,3 +2432,184 @@ NOT MERGED. No empty stubs were introduced.
 ======================================================================
 END CHECKPOINT #55
 ======================================================================
+
+======================================================================
+CHECKPOINT #56 — 2026-12-26 — TRANSITIVE LAUNCHER RECOVERY AUDIT
+======================================================================
+
+Repository head at checkpoint:
+  ffnova-cowgameentry-full-recovery quality gate:
+    commit f2a1d72f5003299d768b57bc6b07efcfbbb1b3e9
+    run 51982107682 — FAILED AT QUALITY GATE, evidence uploaded.
+  UIBaseController quality gate:
+    commit 4b7637f23ec24a0ab7d9b9adb07c5692be5e8e51
+    rerun 51982338120 — IN PROGRESS at checkpoint.
+  UILauncherController quality gate:
+    commit 936d965daea43c971314eeae6bf5457848011ab1
+    rerun 51982343875 — IN PROGRESS at checkpoint.
+  Whole-type BaseGame/BaseGameContext recovery:
+    run 51981458780 — BaseGameContext job SUCCESS, BaseGame job FAILED.
+  Repository integrity after BaseGameContext evidence:
+    run 51981957871 — SUCCESS.
+
+Recovery results and artifacts:
+
+1. GCommon.BaseGameContext:
+   Run 51981458780, job Recover base_game_context — SUCCESS.
+   Artifact ID 17925405996.
+   CIL audit: 7 methods / 7 audited / 0 blocked.
+   C# pattern audit:
+     0 stack-category mismatch comments
+     0 Unsafe.Read calls
+     0 null-pointer dereferences
+     0 raw unsafe pointer expressions
+     0 native-pointer fallbacks
+   Metadata:
+     token 0x02002A47, base System.Object, no static constructor.
+     m_HasInit Boolean at offset 8.
+     CurrentGame backing field GCommon.BaseGame at offset 12.
+   Recovered source and evidence staged outside Unity Assets:
+     Recovered/FreeFire-1.62.2/Types/GCommon.BaseGameContext.cs
+     Recovered/FreeFire-1.62.2/Types/GCommon.BaseGameContext.evidence.md
+   Commits:
+     45ebf3311637f355dd4e9cc57237b41a4fc57c1e
+     bfeafb0accc32e294193baa67bf19e4a0451232b
+   Not integrated into Assets: CurrentGame depends on missing GCommon.BaseGame.
+
+2. GCommon.BaseGame:
+   Run 51981458780, job Recover base_game — FAILED.
+   Artifact ID 17925376682.
+   60 methods audited; 1 blocked:
+     GCommon.BaseGame.UnInit() — one NotImplemented ISIL instruction.
+   C# quality audit BLOCKED:
+     66 stack-category mismatch comments
+     47 Unsafe.Read calls
+     31 null-pointer dereferences
+     81 native-pointer fallbacks
+   Its field layout confirms additional dependencies:
+     UIBaseScene, TimeService, EventDispatcher, BaseGameContext,
+     LoadingProcessManager, UniqueIDGenerator, TimerAction, Entity,
+     IEntityTicker and related collections.
+   The source must not be copied to Assets in its current form.
+
+3. COW.COWGameEntry:
+   Full-class run 51981756242 completed the extraction and uploaded artifact
+   17923994749. The audit tooling tests passed 16/16; MC2IL generated
+   21/21 selected CIL bodies with no empty bodies or codegen failures.
+   Per-method source audit was still blocked; pipeline quality gate added.
+   Gated run 51982107682 — FAILED AS EXPECTED:
+     20 method reports, 19 blocked.
+     3 selected members reported NO_SOURCE (.ctor, get_Paused, set_Paused).
+     Restart, EnterFrontEndGame, Awake, Start, RefreshConfigData and
+     supporting callbacks still contain raw-pointer/static-address or
+     stack-category risks.
+   Artifact from gated run: 17925133948.
+   No COWGameEntry implementation was added to Assets.
+
+4. COW.UILauncherController:
+   Startup extraction run 51981944234 completed and uploaded artifact
+   17925347777. The extraction generated 59/59 selected CIL bodies.
+   Its independent method audit reported 16 blocked methods; only a small
+   subset of callbacks cleared the static pattern screen. The startup path
+   (OnUIInit, OnUIOpen, Update, CheckVersion, StartCheckVersion,
+   StartLaunchGame and iterator MoveNext methods) remained blocked.
+   Added a final quality gate to avoid treating artifact-upload success as
+   source-code readiness.
+   Rerun 51982343875 was in progress at checkpoint time.
+
+5. GCommon.UIBaseController:
+   Whole-type run 51980094932 previously found:
+     49 methods, 2 CIL-blocked methods.
+     C# audit: 2 stack mismatch comments, 15 Unsafe.Read calls,
+     9 null-pointer dereferences, 26 native-pointer fallbacks.
+   A focused startup recovery run 51982115292 was superseded/cancelled
+   when the quality gate was added.
+   Rerun 51982338120 was in progress at checkpoint time.
+
+6. COW.COWGameBase:
+   Run 51980094932 generated CIL bodies for all 5 methods and had no blocked
+   CIL methods. However its decompiled implementation still contains
+   unsafe native-address dereferences and unresolved game behavior.
+   Metadata confirms it inherits from GCommon.BaseGame. It is not integrated.
+
+Metadata probe:
+  Run 51981662604 — SUCCESS; expanded artifact 17924439167.
+  It now dumps metadata methods and instance fields for BaseGame and
+  BaseGameContext as well as COWGameEntry.
+  COWGameEntry native metadata confirmed:
+    m_GameEngine : GCommon.GameEngine, offset 12
+    m_QuitDialog : COW.UIPopupMessageBoxController, offset 16
+    Paused backing field Boolean, offset 20
+  COWGameEntry.Restart semantic/native probe remains evidence only; it is
+  not a verified Unity C# implementation.
+
+CI integrity changes:
+  - COWGameEntry full recovery workflow now includes the missing launcher
+    structure validator in sparse checkout.
+  - COWGameEntry, UIBaseController and UILauncherController recovery jobs
+    now have final static-quality gates. A job cannot report success when
+    its selected method reports are BLOCKED or NO_SOURCE.
+  - Workflow success means extraction/artifact steps completed; only the
+    explicit quality gate determines whether recovered methods pass the
+    static screen. A clear static screen is still not a Unity compile pass.
+
+Unity readiness:
+  Last confirmed startup preflight run 51980661392 — BLOCKED.
+  134 actual C# sources exist under Assets; five critical Launcher source
+  files remain absent:
+    Assets/Scripts/COW/COWGameEntry.cs
+    Assets/Scripts/COW/COWGameBase.cs
+    Assets/Scripts/COW/UILauncherController.cs
+    Assets/Scripts/GCommon/UIBaseController.cs
+    Assets/Scripts/GCommon/UIBaseScene.cs
+  Assembly-CSharp.csproj has 9,049 source includes; 8,916 paths are absent
+  from the checkout. This is a project-file/source-tree discrepancy count,
+  not a claim that all 8,916 are distinct active Unity compile errors.
+  Launcher structure validation remains successful (run 51980661414):
+    133 script sources/meta files and GUIDs; 13 Launcher MonoBehaviours;
+    2,516 enabled scene entries; no static scene/GUID validator errors.
+  Launcher is first enabled scene, followed by Loading and FrontEnd.
+  No Unity Editor compile, Editor scene-open smoke test, Play Mode, Android
+  build, Garena authentication, server handshake or online match has been
+  run or verified in this hosted session.
+
+Changes made in this checkpoint:
+  - Added metadata-verified BaseGameContext recovered source and evidence
+    under Recovered/ only; no gameplay scripts were added to Assets.
+  - Added BaseGameContext to the whole-type recovery matrix because it is
+    a direct BaseGame dependency.
+  - Extended metadata probe to dump BaseGame and BaseGameContext methods
+    and field layouts.
+  - Added explicit CI quality gates for COWGameEntry, UIBaseController
+    and UILauncherController recovery pipelines.
+  - No gameplay scenes, prefabs, serialized references or original GUIDs
+    were changed in this checkpoint.
+
+Next critical path:
+  1. Finish UIBaseController and UILauncherController quality-gated runs
+     and retain their full artifacts.
+  2. Resolve BaseGame.UnInit's missing ISIL instruction and the CIL stack
+     category/IL2CPP pointer model before attempting C# integration.
+  3. Recover/validate BaseGame's required dependency types recursively,
+     including BaseGameContext, UIBaseScene, TimeService, EventDispatcher,
+     LoadingProcessManager, UniqueIDGenerator, TimerAction and entity types.
+  4. Reconstruct the five Launcher startup types only after method bodies,
+     fields, inheritance, original metadata identity and dependency closure
+     can be validated.
+  5. Run Unity 2018.4.11f1 local batch compile:
+       powershell -ExecutionPolicy Bypass -File .\FFNOVA_OPEN_UNITY.ps1 -ProjectPath C:\FFNOVA -BatchCompile
+     Then run:
+       powershell -ExecutionPolicy Bypass -File .\FFNOVA_EDITOR_LAUNCH_SMOKE.ps1 -ProjectPath C:\FFNOVA
+  6. Only after these pass, validate Play Mode, FrontEnd, Main/GameEntry,
+     then online Clash Squad. Do not claim the game runs before that.
+
+Investor-facing state:
+  Launcher scene serialization and static GUID/build-settings validation pass.
+  Core launcher/game C# logic remains unrecovered or blocked by native pointer
+  and IL stack reconstruction. Unity compile and launch remain unverified.
+  Recovery tooling is more reliable and now rejects false-green outcomes;
+  this is not yet a runnable game milestone.
+
+======================================================================
+END CHECKPOINT #56
+======================================================================

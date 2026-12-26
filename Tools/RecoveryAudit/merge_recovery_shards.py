@@ -33,12 +33,17 @@ def main() -> int:
 
     output_sources = args.output / "Source" / "Assembly-CSharp"
     output_sources.mkdir(parents=True, exist_ok=True)
+    output_references = args.output / "References"
+    output_references.mkdir(parents=True, exist_ok=True)
 
     merged_records: list[dict] = []
     merged_statuses: collections.Counter[str] = collections.Counter()
     shard_results: list[dict] = []
     copied_sources = 0
     source_bytes = 0
+    copied_references = 0
+    reference_bytes = 0
+    reference_collisions: list[str] = []
     collisions: list[str] = []
 
     for shard in manifest["shards"]:
@@ -93,6 +98,21 @@ def main() -> int:
                     source_bytes += source.stat().st_size
                 row["source_file_count"] += 1
                 row["source_bytes"] += source.stat().st_size
+
+        # Preserve a consistent set of non-target assemblies for the C# 7.3
+        # compile check. Assembly-CSharp is rebuilt from merged source instead.
+        for reference in sorted(recovery_root.glob("*.dll")):
+            if reference.name.lower() == "assembly-csharp.dll":
+                continue
+            target_reference = output_references / reference.name
+            if target_reference.exists():
+                if hashlib.sha256(target_reference.read_bytes()).digest() != hashlib.sha256(reference.read_bytes()).digest():
+                    reference_collisions.append(reference.name)
+                    continue
+            else:
+                shutil.copy2(reference, target_reference)
+                copied_references += 1
+                reference_bytes += reference.stat().st_size
 
         if audit_path.is_file() and names:
             audit = json.loads(audit_path.read_text(encoding="utf-8"))
@@ -178,6 +198,9 @@ def main() -> int:
         "shards": shard_results,
         "merged_source_file_count": copied_sources,
         "merged_source_bytes": source_bytes,
+        "merged_reference_assembly_count": copied_references,
+        "merged_reference_bytes": reference_bytes,
+        "reference_assembly_collisions": sorted(set(reference_collisions)),
         "merged_selected_method_audit_records": len(merged_records),
         "selected_method_status_counts": dict(sorted(merged_statuses.items())),
         "selected_methods_with_codegen_or_stack_failures": len(semantic_failures),
@@ -196,6 +219,7 @@ def main() -> int:
         "observed_unique_selector_count": report["observed_unique_selector_count"],
         "failed_or_incomplete_shards": failed_shards,
         "merged_source_file_count": copied_sources,
+        "merged_reference_assembly_count": copied_references,
         "merged_selected_method_audit_records": len(merged_records),
         "selected_method_status_counts": report["selected_method_status_counts"],
         "selected_methods_with_codegen_or_stack_failures": len(semantic_failures),
@@ -203,7 +227,7 @@ def main() -> int:
         "integration_ready": False,
     }, indent=2))
 
-    if duplicates or len(all_selectors) != report["expected_type_count"] or failed_shards or collisions:
+    if duplicates or len(all_selectors) != report["expected_type_count"] or failed_shards or collisions or reference_collisions:
         return 2
     if semantic_failures:
         return 3

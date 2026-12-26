@@ -19,6 +19,7 @@ jobs:
     name: Merge sixteen recovery shards and audit all selected methods
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    if: github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Checkout recovery audit tools
         uses: actions/checkout@v4
@@ -27,6 +28,7 @@ jobs:
           sparse-checkout: |
             Tools/RecoveryAudit/audit_recovered_csharp.py
             Tools/RecoveryAudit/merge_recovery_shards.py
+            Tools/RecoveryAudit/compile_recovered_csharp73.py
           sparse-checkout-cone-mode: false
 
       - name: Download exact selector manifest

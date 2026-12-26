@@ -202,6 +202,12 @@ namespace GCommon
             return m_TypeList;
         }
 
+        public void AfterTranslationsAdded()
+        {
+            if (m_LocTextTranslations.Capacity - m_LocTextTranslations.Count > 1024)
+                m_LocTextTranslations = new List<string>(m_LocTextTranslations);
+        }
+
         public void AddTranslation(string translation, bool use_new = true, bool is_hotfix = false)
         {
             if (!use_new || string.IsNullOrEmpty(translation))
@@ -428,6 +434,16 @@ namespace GCommon
         {
             bool needFix;
             return _DoLoc(stringID, out needFix, parameters);
+        }
+
+        public string LocOrFix(string stringID, object[] parameters)
+        {
+            bool needFix;
+            string text = _DoLoc(stringID, out needFix, parameters);
+            if (m_CurrentLang == LocLang.Arabic)
+                text = ArabicFixer.FixRTL(text, false, false);
+
+            return text;
         }
 
         public string DoLocWithOptions(string stringID, LocOptions options, object[] parameters)

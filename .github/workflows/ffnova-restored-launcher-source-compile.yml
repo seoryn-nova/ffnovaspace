@@ -10,6 +10,10 @@ on:
       - 'Assembly-CSharp.csproj'
   workflow_dispatch:
 
+concurrency:
+  group: ffnova-restored-launcher-source-compile
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read

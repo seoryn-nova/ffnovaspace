@@ -107,3 +107,9 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - Launcher.unity binds FrontEndClickEffect.m_ClickEffect to the existing child Animator on UI_touchHint (fileID 26). UI_touchHint.anim scales and fades the two ripple children Hint01 and Hint02, matching the click handler's recovered role. Integrity run 51880981384 passed the serialized-field and hierarchy checks.
 - A further Integrity check is pending to ensure the Animator controller GUID resolves to exactly one tracked .controller.meta file.
 - The 20-source compile does not load the scene or launch Unity. Play Mode, APK startup, native login and online Clash Squad remain unverified.
+## GCommon lifecycle executable regression test (verified 2026-12-26)
+
+- Added a standalone test project under `Tests/GCommonSingletonModules/` which links the actual three `Assets/Scripts/GCommon` source files; it does not duplicate their implementation.
+- Workflow [51882632893](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51882632893) passed on .NET 8 using sparse checkout. It exercises lazy singleton creation, constructor-time registration, registration order, Init idempotence, Cleanup resetting the initialized flag, repeated unload dispatch, and reload only after unload.
+- This is an executable regression test for the reconstructed managed behavior. It does not establish exact native equivalence or Unity runtime behavior.
+- Source-call-site review found `GameStartup.Restart()` calls `SingletonModuleAppContext.CleanupModules()`, but no `InitModules()` call exists in the currently restored source closure. The startup call site may be in one of the 8,916 missing source files; do not invent one until that source is recovered.

@@ -25,41 +25,62 @@ jobs:
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
       - name: Test Unity startup auditor
+        id: unit_tests
         run: python -m unittest discover -s Tests/UnityPreflight -p 'test_*.py' -v
+
       - name: Audit Launcher scene and source closure
         id: audit
+        if: always()
         continue-on-error: true
         run: |
           mkdir -p Reports/UnityPreflight
-          python Tools/UnityPreflight/audit_unity_startup.py \\
-            --project-root . \\
-            --output Reports/UnityPreflight/startup-preflight.json
+          python Tools/UnityPreflight/audit_unity_startup.py --project-root . --output Reports/UnityPreflight/startup-preflight.json
+
       - name: Publish startup preflight report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ffnova-unity-startup-preflight
           path: Reports/UnityPreflight/startup-preflight.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
+
       - name: Fail if Unity startup is not ready
         if: always()
+        env:
+          UNIT_TEST_OUTCOME: ${{ steps.unit_tests.outcome }}
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
-          report = json.loads(Path("Reports/UnityPreflight/startup-preflight.json").read_text())
+
+          path = Path("Reports/UnityPreflight/startup-preflight.json")
+          if not path.is_file():
+              print("PREFLIGHT_REPORT: MISSING")
+              raise SystemExit(1)
+
+          report = json.loads(path.read_text(encoding="utf-8"))
+          print("UNIT_TEST_OUTCOME:", os.environ.get("UNIT_TEST_OUTCOME", "unknown"))
           print("STATUS:", report["status"])
           print("ACTUAL_CSHARP_FILES:", report["actual_asset_csharp_files"])
           print("MISSING_STARTUP_SOURCES:", len(report["missing_required_startup_sources"]))
           print("LAUNCHER_SCRIPT_REFERENCE_ERRORS:", len(report["launcher_scene"]["unresolved_script_references"]))
           print("MISSING_PROJECT_SOURCES:", report["project_compile_list"]["missing_source_count"])
+
           for blocker in report["blockers"]:
               print("BLOCKER:", blocker)
-          raise SystemExit(0 if report["status"] != "BLOCKED" else 1)
+          for warning in report["warnings"]:
+              print("WARNING:", warning)
+
+          tests_passed = os.environ.get("UNIT_TEST_OUTCOME") == "success"
+          audit_passed = report["status"] != "BLOCKED"
+          raise SystemExit(0 if tests_passed and audit_passed else 1)
           PY

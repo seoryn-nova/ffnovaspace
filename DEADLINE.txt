@@ -1,5 +1,5 @@
 FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
-Last updated: 2026-12-24 06:40 UTC (Africa/Algiers +01)
+Last updated: 2026-12-26 01:58 UTC (Africa/Algiers +01)
 Release target: 2026-12-31
 Project: FFNOVA | Free Fire Nova Space
 Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
@@ -13,7 +13,7 @@ Repository: https://github.com/seoryn-nova/ffnovaspace
 Branch: main
 Visibility: Public (temporarily, for GitHub Actions hosted-runner availability)
 Latest known commit at checkpoint:
-  03883188a2fd2f75974ebf926d0bfb298bf369ca
+  022cee26a2ef168d1aeceb790251d1cad1ccda7f
 Latest key earlier commits include:
   58a9ea50071e45a7ae88819ddeb3873e196a7590 — targeted recovery pins resolver patch
   7dd3cb914ece2282c7f37d2a4960ad71c716a58e — original APK analysis inputs import
@@ -1346,3 +1346,76 @@ CHECKPOINT #39 — 2026-12-26 — GUID AUDIT REGEX FIX / TSIU STATUS
 
 Checkpoint #39 — direct Launcher GUID audit 11/11; TsiU singleton source added;
 automated integrity rerun pending; SingletonModule context pending.
+
+======================================================================
+CHECKPOINT #40 — 2026-12-26 — LAUNCHER CIL AUDIT / MONOSINGLETON FIX
+======================================================================
+
+Repository state:
+- Latest commit: 022cee26a2ef168d1aeceb790251d1cad1ccda7f.
+- Repository Integrity run 51879435462 completed SUCCESS:
+  Launcher MonoScript GUID check, project metadata validation and file checks
+  passed. The Launcher scene has 13 script component references, 11 unique
+  non-null GUIDs, all resolving to tracked source/meta pairs.
+- Focused 17-source Launcher-core compile run 51878927672 passed before the
+  latest MonoSingleton source change: 31 recovered references, C# 7.3,
+  0 errors, 2 warnings. The new source change still needs a fresh compile run.
+
+MonoSingleton<T>:
+- Downloaded and inspected the full 1.62.2 recovery artifact
+  (artifact 17885676005).
+- Native CIL audit: 8 methods, 0 blocked; generated C# failed static audit
+  with 16 stack-category mismatch comments, 8 Unsafe.Read calls and
+  5 native-pointer fallbacks.
+- The inspected ILSpy method body for OnApplicationQuit writes null to the
+  static singleton reference unconditionally; it does not compare this.
+- Updated the managed reconstruction accordingly in commit
+  022cee26a2ef168d1aeceb790251d1cad1ccda7f.
+- This is a targeted semantic correction based on the recovered control flow;
+  the full generic getter still has native IL layout artifacts and must be
+  runtime-checked in Unity.
+
+Whole-type recovery run 51879026148:
+- AppsFlyerObject: 10 methods; CIL clear; generated C# static audit passed;
+  workflow job succeeded.
+- SDKManager: 24 methods; CIL clear; generated C# blocked by 8 stack-category
+  mismatch comments, 2 Unsafe.Read calls and 10 native-pointer fallbacks.
+- MonoSingleton<T>: 8 methods; CIL clear; generated C# blocked as described
+  above.
+- FrontEndClickEffect: 9 methods; one CIL method remains blocked because
+  vector conversion / Camera.ScreenToWorldPoint / Transform.position stack
+  operands were not recovered and one ISIL instruction was not implemented.
+  C# audit also blocks its output (2 Unsafe.Read calls, 6 native-pointer
+  fallbacks).
+- SingletonModule<T>, ISingletonModule, SingletonModuleAppContext and
+  TsiU.TSingleton recovery jobs remained queued at last inspection. UI label
+  and UI text engine jobs were in progress. Do not implement module lifecycle
+  before reviewing these artifacts.
+
+Code/validation boundaries:
+- AppsFlyerObject recovery is not proof of the complete startup chain.
+- The managed SDKManager, MonoSingleton<T>, and FrontEndClickEffect sources
+  are controlled reconstructions; do not copy the unsafe generated C# into
+  Assets/Scripts.
+- Launcher Animator field m_ClickEffect is still unassigned in Launcher.unity;
+  no visual click effect has been proven in runtime.
+- No Unity 2018.4.11f1 Editor compile, Launcher Play Mode, Android APK smoke
+  test, native Garena login, or two-client online Clash Squad test has run.
+- Backend CI 51877814243 still covers only the custom FFNOVA TCP guest-session
+  handshake and heartbeat, not Garena's original network protocol or match
+  replication.
+
+NEXT:
+1. Confirm a fresh 17-source compile run after commit 022cee26.
+2. Wait for and inspect the queued SingletonModule context/interface/generic
+   artifacts; only then decide whether a managed lifecycle implementation is
+   justified.
+3. Resolve or deliberately disable the unassigned click Animator only after
+   finding the intended source asset/component binding.
+4. Run FFNOVA_OPEN_UNITY.ps1 -BatchCompile on the user's Windows Unity machine.
+5. Only after that, test Launcher Play Mode, APK startup, and the online
+   Clash Squad path.
+
+Checkpoint #40 — integrity workflow passed; MonoSingleton quit cleanup was
+corrected to match recovered 1.62.2 CIL; fresh compile and all runtime tests
+remain pending.

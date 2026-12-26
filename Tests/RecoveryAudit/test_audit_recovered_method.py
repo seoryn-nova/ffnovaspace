@@ -73,5 +73,48 @@ namespace COW
         self.assertIn("public <EnterFrontEndGame>c__AnonStorey0()", matches[0][0])
 
 
+
+class ConstructorNameMappingTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.UIBaseScene.decompiled.cs"
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class UIBaseScene
+    {
+        public unsafe UIBaseScene()
+        {
+            m_RootControllers = new System.Collections.Generic.List<UIBaseController>();
+        }
+
+        static UIBaseScene()
+        {
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_instance_constructor_selector_maps_to_csharp_constructor_name(self):
+        report = audit(self.source_dir, "GCommon.UIBaseScene::.ctor")
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"])
+        self.assertEqual(1, report["method_match_count"])
+        self.assertIn("UIBaseScene()", report["methods"][0]["signature"])
+
+    def test_static_constructor_selector_maps_to_csharp_type_initializer(self):
+        report = audit(self.source_dir, "GCommon.UIBaseScene::.cctor")
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"])
+        self.assertEqual(1, report["method_match_count"])
+        self.assertIn("static UIBaseScene()", report["methods"][0]["signature"])
+
+
 if __name__ == "__main__":
     unittest.main()

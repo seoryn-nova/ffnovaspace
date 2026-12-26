@@ -4,8 +4,6 @@ using GCommon;
 
 internal static class Program
 {
-    private static readonly List<string> Events = new List<string>();
-
     private static void Require(bool condition, string message)
     {
         if (!condition)
@@ -14,11 +12,11 @@ internal static class Program
 
     private static bool SequenceEquals(string[] expected)
     {
-        if (Events.Count != expected.Length)
+        if (ProgramEvents.Events.Count != expected.Length)
             return false;
         for (int i = 0; i < expected.Length; i++)
         {
-            if (Events[i] != expected[i])
+            if (ProgramEvents.Events[i] != expected[i])
                 return false;
         }
         return true;
@@ -59,12 +57,12 @@ public sealed class ModuleA : SingletonModule<ModuleA>
     protected override void OnInit()
     {
         typeof(Program).ToString();
-        ProgramEvents.Add("A.Init");
+        ProgramProgramEvents.Events.Add("A.Init");
     }
 
     protected override void OnCleanup()
     {
-        ProgramEvents.Add("A.Cleanup");
+        ProgramProgramEvents.Events.Add("A.Cleanup");
     }
 }
 
@@ -72,12 +70,12 @@ public sealed class ModuleB : SingletonModule<ModuleB>
 {
     protected override void OnInit()
     {
-        ProgramEvents.Add("B.Init");
+        ProgramProgramEvents.Events.Add("B.Init");
     }
 
     protected override void OnCleanup()
     {
-        ProgramEvents.Add("B.Cleanup");
+        ProgramProgramEvents.Events.Add("B.Cleanup");
     }
 }
 
@@ -88,9 +86,5 @@ internal static class ProgramEvents
     internal static void Add(string value)
     {
         Events.Add(value);
-        // Mirror the harness event stream used by Program.
-        typeof(Program).ToString();
-        var field = typeof(Program).GetField("Events", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        ((List<string>)field.GetValue(null)).Add(value);
     }
 }

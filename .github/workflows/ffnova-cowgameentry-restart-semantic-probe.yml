@@ -1,0 +1,91 @@
+name: FFNOVA COWGameEntry Restart Semantic Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-cowgameentry-restart-semantic-probe.yml'
+      - 'Tools/RecoveryAudit/RestartSemanticProbe/**'
+      - 'Tools/RecoveryAudit/inspect_restart_references.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-cowgameentry-restart-semantic-probe
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 inputs and probe
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/RestartSemanticProbe
+            Tools/RecoveryAudit/inspect_restart_references.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify pinned binary inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Inspect native PIC cells and class-init helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+          mkdir -p restart-semantic-probe
+          python3 Tools/RecoveryAudit/inspect_restart_references.py \
+            --binary MC2IL_Input/libil2cpp.so \
+            --output restart-semantic-probe/native-reference-map.json
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00775150 --stop-address=0x00775250 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/class-init-helper.asm
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00A183A4 --stop-address=0x00A184B0 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/restart-references.asm
+
+      - name: Checkout exact tested MC2IL revision
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 2ed29d59d562ebe511524f13f304eadf81b867a2
+          path: mc2il
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build metadata probe
+        run: dotnet build Tools/RecoveryAudit/RestartSemanticProbe/RestartSemanticProbe.csproj --configuration Release --nologo
+
+      - name: Inspect exact method signatures and static flags
+        run: |
+          dotnet run --no-build --configuration Release \
+            --project Tools/RecoveryAudit/RestartSemanticProbe/RestartSemanticProbe.csproj -- \
+            MC2IL_Input/libil2cpp.so MC2IL_Input/global-metadata.dat \
+            | tee restart-semantic-probe/method-metadata.txt
+
+      - name: Upload semantic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cowgameentry-restart-semantic-probe
+          path: restart-semantic-probe/**
+          if-no-files-found: error
+          retention-days: 14

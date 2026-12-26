@@ -33,6 +33,7 @@ internal static class Program
 
             DumpTypeMethods(context, "GCommon.ISingletonModule");
             DumpTypeMethods(context, "GCommon.SingletonModuleAppContext");
+            DumpInstanceFields(context, "COW.COWGameEntry");
 
             foreach (var target in Targets)
             {
@@ -122,6 +123,23 @@ internal static class Program
             if (names.Length != 2 || names[0] != "Init" || names[1] != "Cleanup")
                 throw new InvalidOperationException("ISingletonModule interface method order is not exactly Init, Cleanup.");
             Console.WriteLine("PASS: ISingletonModule first interface method is Init; second is Cleanup.");
+        }
+    }
+
+
+    private static void DumpInstanceFields(LibMC2ILContext context, string typeName)
+    {
+        var types = context.Metadata.typeDefs.Where(t => t.FullName == typeName).ToArray();
+        if (types.Length != 1)
+            throw new InvalidOperationException($"Expected one type {typeName}, got {types.Length}.");
+
+        foreach (var field in types[0].FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
+        {
+            var isStatic = (field.Attributes & FieldAttributes.Static) != 0;
+            if (isStatic)
+                continue;
+
+            Console.WriteLine($"INSTANCE_FIELD type={typeName} name={field.Field.Name} field_type={field.Field.FieldType} offset={field.FieldOffset}");
         }
     }
 

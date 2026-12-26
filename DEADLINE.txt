@@ -1,5 +1,5 @@
 FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
-Last updated: 2026-12-26 12:34 UTC (Africa/Algiers +01)
+Last updated: 2026-12-26 12:48 UTC (Africa/Algiers +01)
 Release target: 2026-12-31
 Project: FFNOVA | Free Fire Nova Space
 Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
@@ -13,7 +13,7 @@ Repository: https://github.com/seoryn-nova/ffnovaspace
 Branch: main
 Visibility: Public (temporarily, for GitHub Actions hosted-runner availability)
 Latest source/documentation commit before this deadline correction:
-  19b49bde20e9bf53b8e918244f24b7a1d81f8b3d
+  a2f3d10d140823efa93c55fc7f5cf490a6d84763
 Latest key earlier commits include:
   58a9ea50071e45a7ae88819ddeb3873e196a7590 — targeted recovery pins resolver patch
   7dd3cb914ece2282c7f37d2a4960ad71c716a58e — original APK analysis inputs import
@@ -1562,7 +1562,7 @@ Animator/Unity metadata validation:
 
 Recent commits:
   Integrity controller-motion check: eaf2341e6f1062cb427f96d8f464b992664d68cb
-  README lifecycle correction: e450e0408047a27b196ff012f6bb725c118af2aa
+  README lifecycle / ARMv7 forensic workflow: a2f3d10d140823efa93c55fc7f5cf490a6d84763
   Latest repo DEADLINE commit to be set after this file update.
 
 Still not verified:
@@ -1587,3 +1587,52 @@ Method-level recovery audit for the call chain (workflow run 51879026148):
 Do not treat the full call chain as fully recovered: LaunchGame has a warning and
 COWGameEntry.Restart retains two unsupported instructions. The method-level call
 order is visible; the full COWGameEntry class remains blocked by native-layout issues.
+======================================================================
+CHECKPOINT #44 — 2026-12-26 — COWGAMEENTRY NATIVE ARMV7 METHOD EXTRACTION
+======================================================================
+
+Main source/documentation head before this deadline update:
+  a2f3d10d140823efa93c55fc7f5cf490a6d84763
+
+Added forensic tool:
+  Tools/RecoveryAudit/dump_armv7_method.py
+  Tests/RecoveryAudit/test_dump_armv7_method.py
+  .github/workflows/ffnova-gameentry-armv7-method-dump.yml
+
+Targets use NativePointer and RawMachineCodeBytes from the 1.62.2 MC2IL audit:
+  COWGameEntry.Awake  0x00A11110  4724 bytes
+  COWGameEntry.Start  0x00A16648  2176 bytes
+  COWGameEntry.Restart 0x00A183A4   296 bytes
+Tool validates ELF32 little-endian ARM, executable PT_LOAD coverage and bounds;
+it emits raw method bytes plus ARM-state and forced-Thumb objdump outputs.
+
+Workflow 51949656866 state at checkpoint update:
+  Checkout completed.
+  Exact libil2cpp.so SHA-256 verification passed.
+  ELF32 extractor unit tests passed.
+  ARM binutils install was in progress; disassembly and artifact upload were pending.
+Do not claim the native instructions or two NotImplemented sites are resolved
+until the workflow completes and the raw/disassembly artifact is inspected.
+
+Why this step matters:
+  COWGameEntry.Restart is 296 bytes / 113 ISIL / 79 CIL, with 2 NotImplemented
+  instructions and no method-level analysis warnings. Its full type decompile is
+  not safe to merge; isolating native bytes permits evidence-based manual mapping
+  of the small restart body without carrying the 109 KB unsafe class into Unity.
+
+Existing evidence retained:
+  GCommon lifecycle regression workflow 51882632893 SUCCESS.
+  Launcher / Animator / GCommon integrity workflow 51882837827 SUCCESS.
+  Focused C# 7.3 source compile 51881377244 SUCCESS (20 sources; 0 errors, 2 warnings).
+
+Still not verified:
+- Full Unity Editor import/compilation and Launcher Play Mode.
+- COWGameEntry Awake/Start integration: both have 2 NotImplemented instructions
+  and method-level non-empty-stack analysis warnings (-8).
+- Actual APK launch, Garena login, production protocol, online Clash Squad.
+- Full COWGameEntry type; whole-type audit remains blocked (306 stack mismatch
+  comments, 22 Unsafe.Read calls, 81 native-pointer fallbacks).
+
+Checkpoint #44 — created a reproducible, hash-pinned native ARMv7 method dump
+pipeline and passed its ELF32 unit tests plus source-binary hash verification.
+Native disassembly is pending review; no unsupported instructions were patched.

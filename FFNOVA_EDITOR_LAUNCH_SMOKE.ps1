@@ -37,7 +37,8 @@ if ($runningEditor) {
 }
 
 New-Item -ItemType Directory -Force -Path $Diagnostics | Out-Null
-$stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+$smokeStartedAt = Get-Date
+$stamp = $smokeStartedAt.ToString('yyyyMMdd_HHmmss')
 $editorLog = Join-Path $Diagnostics "UNITY_LAUNCHER_SMOKE_EDITOR_$stamp.log"
 $arguments = @(
     '-batchmode',
@@ -61,6 +62,7 @@ if (Test-Path -LiteralPath $editorLog -PathType Leaf) {
 $reports = @()
 if (Test-Path -LiteralPath $Diagnostics) {
     $reports = Get-ChildItem -LiteralPath $Diagnostics -Filter 'UNITY_LAUNCHER_SMOKE_*.txt' -File |
+        Where-Object { $_.LastWriteTime -ge $smokeStartedAt } |
         Sort-Object LastWriteTime -Descending
 }
 $smokeReport = $reports | Select-Object -First 1

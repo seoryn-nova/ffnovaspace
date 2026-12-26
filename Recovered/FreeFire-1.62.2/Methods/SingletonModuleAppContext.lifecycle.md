@@ -128,3 +128,8 @@ ILSpy suppresses the explicit parameterless closure constructor from C# output b
 5. Run Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android build and device startup only after source/scene bindings have been validated.
 
 **No Unity Assets were changed in this audit.** PR #34 remains open/unmerged. No claim is made that the game currently boots, authenticates with Garena, or completes online Clash Squad.
+
+
+## UIBaseController close chain (2026-12-26)
+
+`COW.UILauncherController` inherits `GCommon.UIBaseController` and does not override `OnUIClose`, `OnUIDestory`, or `OnUIDestroy`. The base bodies for these three hooks were recovered from the native binary; each is 4 bytes / 1 ISIL / 1 CIL and passed the independent C# static screen with no unsafe constructs. The close path first removes root/parent/child list links and recursively closes child controllers, then invokes the empty base hooks, unparents the GameObject, sets IsClosed, and destroys the object. `UIBaseController.RemoveChild` (0x01E81B18) and `UIBaseScene.RemoveRootController` (0x01E81AA4) both reduce to List.Remove(controller), but C# audits remain blocked by raw pointer/static address fallbacks. Full details: [UIBaseController.Close.dependencies.md](UIBaseController.Close.dependencies.md).

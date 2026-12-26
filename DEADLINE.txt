@@ -2115,3 +2115,52 @@ but their generated C# outputs remain blocked by raw pointers/static refs.
 
 PR #34 remains OPEN / NOT MERGED. No Unity Editor compile, Play Mode, APK,
 Garena authentication, or online Clash Squad proof. No Unity Assets changed.
+
+======================================================================
+CHECKPOINT #52 — 2026-12-26 — UI CLOSE DEPENDENCY RECOVERY
+======================================================================
+
+Latest workflow: 51971163914. MC2IL PR #34 head 2ed29d59d562ebe511524f13f304eadf81b867a2 was rebuilt; targeted recovery/decompilation of all selected methods completed. All methods generated one CIL body each, 0 NotImplemented, no analysis warnings and passing CIL stack audit. Final C# quality screen remains BLOCKED with 11 reports.
+
+Added five UI close dependencies:
+  GCommon.UIBaseController.RemoveChild
+    VA 0x01E81B18, 116 bytes, 54 ISIL / 51 CIL; BLOCKED C# screen.
+  GCommon.UIBaseController.OnUIClose
+    VA 0x01E82294, 4 bytes, 1 ISIL / 1 CIL; CLEAR_STATIC_SCREEN.
+  GCommon.UIBaseController.OnUIDestory
+    VA 0x01E82298, 4 bytes, 1 ISIL / 1 CIL; CLEAR_STATIC_SCREEN.
+  GCommon.UIBaseController.OnUIDestroy
+    VA 0x01E8229C, 4 bytes, 1 ISIL / 1 CIL; CLEAR_STATIC_SCREEN.
+  GCommon.UIBaseScene.RemoveRootController
+    VA 0x01E81AA4, 116 bytes, 54 ISIL / 51 CIL; BLOCKED C# screen.
+
+Exact field metadata:
+  UIBaseController.m_ChildControllers: List<UIBaseController>, instance +20.
+  UIBaseScene.m_RootControllers: List<UIBaseController>, instance +8.
+The two remove methods each perform List.Remove(controller) in the generated
+body, but remain blocked by 1 null marker, 4 raw pointers and 3 static fallbacks.
+The three lifecycle hooks are empty base implementations and passed static
+source screen. UILauncherController has no overrides for those hook names.
+
+UIBaseController.Close flow now mapped:
+  1. Return if IsClosed.
+  2. Remove from root list if IsRootController.
+  3. Remove from ParentController list if parent exists.
+  4. Loop children: clear child's ParentController, remove index zero, then
+     recursively call child.Close().
+  5. Call empty base OnUIClose for UILauncherController.
+  6. Unparent GameObject transform.
+  7. Set IsClosed true.
+  8. Call empty base OnUIDestory and OnUIDestroy.
+  9. Destroy GameObject.
+
+Artifact: ffnova-restart-dependency-methods-1-62-2
+  ID 17921267227
+  SHA-256 a70ba06670b502cc9c372f4584f02e4a6b50425fe541ead710baf10835a1d6c8
+  Local file: /mnt/data/ffnova-restart-dependency-methods-ui-lifecycle.zip
+Detailed report:
+  Recovered/FreeFire-1.62.2/Methods/UIBaseController.Close.dependencies.md
+  Recovered/FreeFire-1.62.2/Methods/COWGameEntry.EnterFrontEndGame.closure.md
+
+No Unity Assets were changed. PR #34 remains OPEN / NOT MERGED.
+Unity Editor compile, Play Mode, APK, Garena auth and online Clash Squad remain unverified.

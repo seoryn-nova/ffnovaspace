@@ -29,7 +29,10 @@ def main() -> int:
     if not isinstance(records, list):
         raise SystemExit("recovery-audit.json is missing the Methods array.")
 
-    chosen = [row for row in records if row.get("Type") in selected]
+    chosen = [
+        row for row in records
+        if row.get("Assembly") == "Assembly-CSharp" and row.get("Type") in selected
+    ]
     status_counts = collections.Counter(row.get("Status", "UNKNOWN") for row in chosen)
     types_with_methods = {row.get("Type") for row in chosen}
     failed = [

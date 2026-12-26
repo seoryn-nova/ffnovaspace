@@ -90,3 +90,29 @@ This fixed the source audit for <>m__0: the nested class and the actual callback
 5. Only after those steps consider merging a clean source fragment into the Unity project and wiring it to the actual scene/prefab hierarchy.
 
 **No Unity Assets were modified.** No Unity Editor compile, Play Mode, APK, Garena login or online Clash Squad test is claimed.
+
+
+## 7. Callback dependency mapping — GameStartup / SceneManager
+
+The metadata probe workflow [51967897449](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51967897449) resolved the exact callback targets:
+
+- COW.GameStartup, token 0x0200279A, HasCctor=true.
+- Static field GameStartup.instance: type COW.GameStartup, offset +0.
+- GameStartup.CloseLauncher(): instance System.Void, VA 0x010E9300, token 0x0600DC1F.
+- UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(Scene): static AsyncOperation, VA 0x029E6598, token 0x060009A2.
+- Other overloads were separately enumerated: UnloadSceneAsync(string) at 0x029E6564 and UnloadSceneAsync(string, UnloadSceneOptions) at 0x029E65BC. The callback uses the Scene overload.
+
+The checked-in managed reconstruction at Assets/Scripts/COW/GameStartup.cs contains this implementation:
+
+```csharp
+public void CloseLauncher()
+{
+    if (m_LaucherController == null)
+        return;
+
+    m_LaucherController.Close();
+    m_LaucherController = null;
+}
+```
+
+This source body is a plausible match to the named native method and the field metadata identifies m_LaucherController at offset +52. The original method body has now been added to the targeted dependency recovery workflow using selector COW.GameStartup::CloseLauncher; its CIL/C# audit result is pending. Do not treat the managed reconstruction as natively confirmed until that recovered body is compared.

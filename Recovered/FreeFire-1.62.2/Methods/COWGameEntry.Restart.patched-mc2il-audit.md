@@ -69,7 +69,7 @@ The field identity proof does not automatically resolve every TypeInfo/global sl
 ## Semantic issues to resolve before integration
 
 1. The generated C# contains empty conditional blocks around the repeated native helper at `0x00775150`. Do not assume these guards are redundant until their runtime class-initialization semantics are mapped.
-2. The decompiler renders the `RefreshConfigData` call through a default local (`COWGameEntry cOWGameEntry = default;`). The native sequence calls `InitModules` after explicitly setting `r0 = 0`, then calls `RefreshConfigData` without restoring the saved `this` register into `r0`. The method's exact receiver/static semantics must be reconciled with metadata and IL before source-level integration.
+2. Metadata confirms `RefreshConfigData()` is an instance method, while the caller invokes it after `InitModules` with `r0=0` and does not restore the saved `this` register. The native callee prologue at `0x00A12384` immediately overwrites incoming `r0` with a PC-relative class-init guard address; it does not save or read the incoming receiver before that overwrite. The generated body contains no use of `this`, and the only MC2IL warning is `'this' local not found (operand: r0)`. This resolves the receiver question: the null receiver is unused by this native method body. It does **not** make the method source-ready; its raw-pointer and stack-category blockers remain.
 3. The generated body retains raw native static addresses. These must be replaced by type-safe field/type references or otherwise proven against the exact IL2CPP layout.
 
 ## Artifacts
@@ -82,7 +82,7 @@ The workflow's nonzero result is intentional: method-level CIL recovery passed, 
 
 1. Resolve the five raw static/TypeInfo addresses above against exact metadata, registration, and reference sites.
 2. Determine what `0x00775150` does and whether its class-initialization side effects are represented in the clean C# method.
-3. Resolve `RefreshConfigData` receiver semantics.
+3. Receiver semantics are now resolved: native `RefreshConfigData` ignores incoming `r0`. Keep the method blocked until pointer/static fallbacks are mapped.
 4. Regenerate the method and rerun the source-quality audit; only then consider moving the cleaned fragment toward Unity source integration.
 5. Recover `Awake` and `Start` independently; do not copy the type emitted by this recover-only run into `Assets`, because all unselected methods are deliberately excluded.
 

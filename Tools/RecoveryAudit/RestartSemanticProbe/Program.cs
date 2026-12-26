@@ -41,6 +41,7 @@ internal static class Program
             DumpTypesContaining(context, "UILauncherController");
             DumpMethodsNamed(context, "Close");
             DumpTypeMethods(context, "UnityEngine.SceneManagement.Scene");
+            DumpTypeMethods(context, "COW.UILauncherController");
             DumpMethodsNamed(context, "CloseLauncher");
             DumpMethodsNamed(context, "UnloadSceneAsync");
 
@@ -100,7 +101,7 @@ internal static class Program
             throw new InvalidOperationException($"Expected one type {typeName}, got {types.Length}.");
 
         var type = types[0];
-        Console.WriteLine($"TYPE type={type.FullName} token=0x{type.Token:X8} interface={((type.Attributes & TypeAttributes.Interface) != 0)} value_type={type.IsValueType} native_size={type.Size} has_cctor={type.HasCctor}");
+        Console.WriteLine($"TYPE type={type.FullName} token=0x{type.Token:X8} base_type={type.BaseType} interface={((type.Attributes & TypeAttributes.Interface) != 0)} value_type={type.IsValueType} native_size={type.Size} has_cctor={type.HasCctor}");
 
         var methods = type.Methods ?? Array.Empty<Il2CppMethodDefinition>();
         for (var index = 0; index < methods.Length; index++)

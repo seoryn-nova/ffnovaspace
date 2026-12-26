@@ -50,3 +50,32 @@ The Launcher scene contains a gateway endpoint of `10.21.248.113:39001`. The bac
 
 The custom FFNOVA TCP handshake is an FFNOVA guest-session protocol, not Garena's original Free Fire 1.62.2 wire protocol. It does not establish native in-match movement, combat, or state replication.
 
+
+
+## Local Unity Editor compile check
+
+After closing any Unity Editor instance that has the project open, run this on
+the Windows project machine:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\FFNOVA\FFNOVA_OPEN_UNITY.ps1 -BatchCompile
+```
+
+The batch mode runs Unity 2018.4.11f1 with batch import / script compilation,
+writes a fresh Editor log and preflight report under C:\FFNOVA\FFNOVA_Diagnostics,
+and returns a failing exit code if Unity exits unsuccessfully or C# compiler
+errors are detected. This is a prepared local test path; it has not been run
+on the user's Windows machine from this session. Review the generated log
+before treating the project as compiled.
+
+## Backend TCP handshake test (verified 2026-12-26)
+
+Backend CI run 51877814243 passed:
+- Protobuf protocol module tests and vet.
+- Server tests, including the raw TCP ClientHello -> ServerHello ->
+  Heartbeat -> HeartbeatAck round trip.
+- Server race tests, vet, and build.
+
+The test initializes a guest session with the FFNOVA backend's own custom
+protocol. It does not prove Garena login, original Free Fire wire compatibility,
+Unity-client reachability from the VPS, or live Clash Squad gameplay.

@@ -1,5 +1,5 @@
 FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
-Last updated: 2026-12-26 02:05 UTC (Africa/Algiers +01)
+Last updated: 2026-12-26 12:34 UTC (Africa/Algiers +01)
 Release target: 2026-12-31
 Project: FFNOVA | Free Fire Nova Space
 Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
@@ -12,8 +12,8 @@ Release priority: Online Clash Squad first; Lone Wolf second; BR lower priority.
 Repository: https://github.com/seoryn-nova/ffnovaspace
 Branch: main
 Visibility: Public (temporarily, for GitHub Actions hosted-runner availability)
-Latest known commit at checkpoint:
-  022cee26a2ef168d1aeceb790251d1cad1ccda7f
+Latest source/documentation commit before this deadline correction:
+  19b49bde20e9bf53b8e918244f24b7a1d81f8b3d
 Latest key earlier commits include:
   58a9ea50071e45a7ae88819ddeb3873e196a7590 — targeted recovery pins resolver patch
   7dd3cb914ece2282c7f37d2a4960ad71c716a58e — original APK analysis inputs import
@@ -1514,19 +1514,19 @@ Unchanged critical blockers:
   two-client Clash Squad verification.
 - No proof that custom FFNOVA TCP session protocol matches Garena native protocol
   or provides match movement/combat replication.
-- Launcher Animator Controller GUID existence check remained pending.
+- Integrity run 51882837827 passed: Animator controller GUID resolves uniquely, the controller default state references UI_touchHint.anim, and GCommon source/meta GUIDs are unique.
 
 Checkpoint #42 — GCommon managed module lifecycle restored and included in a
 20-source C# 7.3 CI compile (0 errors); Launcher click ripple Animator bound
 to its existing child Animator and verified by Integrity run 51880981384.
-Final controller-asset GUID integrity check pending; Unity runtime unverified.
+Animator controller GUID and controller-to-clip binding checks passed in run 51882837827; Unity runtime unverified.
 ======================================================================
 CHECKPOINT #43 — 2026-12-26 — LIFECYCLE CALL-CHAIN + REGRESSION + ANIMATOR
 ======================================================================
 
-Repository head before this checkpoint append:
-  e450e0408047a27b196ff012f6bb725c118af2aa
-README now documents the full soft-restart call chain and its recovery caveat.
+Repository source/documentation head before this deadline correction:
+  19b49bde20e9bf53b8e918244f24b7a1d81f8b3d
+README documents the full soft-restart call chain and method-level recovery caveats.
 
 Lifecycle call-chain was located in the actual MC2IL recovery artifact:
   workflow run: 51879026148

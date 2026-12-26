@@ -2634,3 +2634,82 @@ The Unity startup state remains as recorded in checkpoint #56.
 ======================================================================
 END CHECKPOINT #57
 ======================================================================
+
+======================================================================
+CHECKPOINT #58 — 2026-12-26 — STARTUP CONTROLLER QUALITY GATES FINALIZED
+======================================================================
+
+1. GCommon.UIBaseController startup recovery:
+   Run 51982338120:
+     https://github.com/seoryn-nova/ffnovaspace/actions/runs/51982338120
+   Result: FAILED AT THE NEW QUALITY GATE; artifact uploaded.
+   Artifact ID: 17925701887.
+   MC2IL generated 49/49 selected CIL bodies, with no empty bodies or
+   analysis/codegen failures. The method audit covered 16 startup methods:
+     10 blocked, 6 clear the static pattern screen.
+   Blocked:
+     constructor (NO_SOURCE), Awake, UIOpen, Close, Destroy, CreateView,
+     AddChild, RemoveChild, RefreshVisibility, SetGameObjectActive.
+   Clear static screen only:
+     OnUIInit, OnUIOpen, GetViewRootObject, GetViewRootTransform,
+     Show, Hide.
+   The clear subset is not a Unity compile/runtime pass.
+
+2. COW.UILauncherController startup recovery:
+   Run 51982343875:
+     https://github.com/seoryn-nova/ffnovaspace/actions/runs/51982343875
+   Result: FAILED AT THE NEW QUALITY GATE; artifact uploaded.
+   Artifact ID: 17925506085.
+   MC2IL generated 59/59 selected CIL bodies, with no empty bodies or
+   analysis/codegen failures. The method audit covered 18 startup/callback
+   methods:
+     16 blocked, 2 clear the static pattern screen.
+   Critical methods still blocked include OnUIInit, OnUIOpen, Update,
+   CheckVersion, StartCheckVersion, StartLaunchGame, StartHotUpdating,
+   StartLocDownload, RetrieveVerInfo and the iterator MoveNext methods.
+   OnLocDownloaded and one nested hot-update callback cleared the static
+   pattern screen only; this is not a Unity compile/runtime pass.
+
+3. COW.COWGameEntry full-class recovery:
+   Run 51982107682 — FAILED AT THE NEW QUALITY GATE.
+   Artifact ID: 17925133948.
+   Extraction produced 21/21 selected CIL bodies. Quality gate found
+   19 blocked reports out of 20; three selected members are NO_SOURCE.
+   Only the closure default constructor was classified as a trivial
+   default constructor. Core methods such as Awake, Start, Restart,
+   EnterFrontEndGame and RefreshConfigData remain blocked.
+
+CI safeguards added:
+  - UIBaseController recovery workflow commit:
+    4b7637f23ec24a0ab7d9b9adb07c5692be5e8e51
+  - UILauncherController recovery workflow commit:
+    936d965daea43c971314eeae6bf5457848011ab1
+  - COWGameEntry full recovery quality gate:
+    f2a1d72f5003299d768b57bc6b07efcfbbb1b3e9
+  All three workflows now upload evidence and then fail the job if a selected
+  method is BLOCKED or NO_SOURCE. This prevents a successful artifact-upload
+  step from being misread as successful source recovery.
+
+Downloadable handover automation:
+  Workflow:
+    .github/workflows/ffnova-deadline-artifact.yml
+  Commit: 3ce30a7389666af0244ec22fd0e037225da156af
+  Run 51982736538 completed successfully and uploaded artifact
+  17925007913. A later DEADLINE.txt update will create a newer artifact.
+
+Current Unity status unchanged:
+  Launcher static structure still passes; startup source closure remains
+  BLOCKED by the five missing C# types and unresolved transitive dependencies.
+  No recovered controller/GameEntry code from these artifacts has been added
+  to Assets. No Unity Editor batch compile, Launcher smoke test, Play Mode,
+  APK, login, backend handshake or Clash Squad match is verified.
+
+Next:
+  Resolve the IL2CPP native-pointer/stack model and recover dependency types
+  before integration; then run the two local Unity commands recorded in
+  checkpoint #56 on the actual Windows project. Do not represent the game
+  as runnable until the real compile and Launcher smoke test pass.
+
+======================================================================
+END CHECKPOINT #58
+======================================================================

@@ -35,8 +35,14 @@ def read_types(path: Path) -> list[str]:
     return sorted(selected, key=lambda item: item.encode("utf-8"))
 
 
+def root_type_name(name: str) -> str:
+    # Nested IL2CPP types must share the same shard as their top-level owner,
+    # because C# source export is emitted once per top-level type.
+    return name.split("+", 1)[0]
+
+
 def bucket_for(name: str, count: int) -> int:
-    digest = hashlib.sha256(name.encode("utf-8")).digest()
+    digest = hashlib.sha256(root_type_name(name).encode("utf-8")).digest()
     return int.from_bytes(digest[:8], "big") % count
 
 
@@ -60,7 +66,7 @@ def main() -> int:
         "schema_version": 1,
         "selector_source": str(args.types_file),
         "selector_source_sha256": hashlib.sha256(args.types_file.read_bytes()).hexdigest(),
-        "selection_rule": "sha256(UTF-8 full type name) first 8 bytes interpreted big-endian modulo shard count",
+        "selection_rule": "sha256(UTF-8 top-level type name before the first +) first 8 bytes interpreted big-endian modulo shard count; nested types stay with their root",
         "shard_count": args.shards,
         "total_type_count": len(types),
         "shards": [],

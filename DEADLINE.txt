@@ -1,5 +1,5 @@
 FFNOVA — PROJECT HANDOVER / DEADLINE CHECKPOINT
-Last updated: 2026-12-26 12:48 UTC (Africa/Algiers +01)
+Last updated: 2026-12-26 13:04 UTC (Africa/Algiers +01)
 Release target: 2026-12-31
 Project: FFNOVA | Free Fire Nova Space
 Baseline: Free Fire 1.62.2 / Unity 2018.4.11f1 / Android ARMv7 / IL2CPP metadata 24.1
@@ -13,7 +13,7 @@ Repository: https://github.com/seoryn-nova/ffnovaspace
 Branch: main
 Visibility: Public (temporarily, for GitHub Actions hosted-runner availability)
 Latest source/documentation commit before this deadline correction:
-  a2f3d10d140823efa93c55fc7f5cf490a6d84763
+  5f189b734f588acfe83d4fac64861fbfe4afc73f
 Latest key earlier commits include:
   58a9ea50071e45a7ae88819ddeb3873e196a7590 — targeted recovery pins resolver patch
   7dd3cb914ece2282c7f37d2a4960ad71c716a58e — original APK analysis inputs import
@@ -1592,7 +1592,7 @@ CHECKPOINT #44 — 2026-12-26 — COWGAMEENTRY NATIVE ARMV7 METHOD EXTRACTION
 ======================================================================
 
 Main source/documentation head before this deadline update:
-  a2f3d10d140823efa93c55fc7f5cf490a6d84763
+  5f189b734f588acfe83d4fac64861fbfe4afc73f
 
 Added forensic tool:
   Tools/RecoveryAudit/dump_armv7_method.py
@@ -1606,13 +1606,11 @@ Targets use NativePointer and RawMachineCodeBytes from the 1.62.2 MC2IL audit:
 Tool validates ELF32 little-endian ARM, executable PT_LOAD coverage and bounds;
 it emits raw method bytes plus ARM-state and forced-Thumb objdump outputs.
 
-Workflow 51949656866 state at checkpoint update:
-  Checkout completed.
+Workflow 51949656866 completed SUCCESS:
   Exact libil2cpp.so SHA-256 verification passed.
   ELF32 extractor unit tests passed.
-  ARM binutils install was in progress; disassembly and artifact upload were pending.
-Do not claim the native instructions or two NotImplemented sites are resolved
-until the workflow completes and the raw/disassembly artifact is inspected.
+  ARM-state and forced-Thumb disassemblies and raw method bytes were uploaded.
+  ARM-state decoding is consistent with the prologues and call flow; forced Thumb is not.
 
 Why this step matters:
   COWGameEntry.Restart is 296 bytes / 113 ISIL / 79 CIL, with 2 NotImplemented
@@ -1635,4 +1633,74 @@ Still not verified:
 
 Checkpoint #44 — created a reproducible, hash-pinned native ARMv7 method dump
 pipeline and passed its ELF32 unit tests plus source-binary hash verification.
-Native disassembly is pending review; no unsupported instructions were patched.
+Native disassembly was inspected. The high-level Restart sequence is now cross-checked against exact field metadata; the two MC2IL NotImplemented markers remain in the audit and were not patched.
+======================================================================
+CHECKPOINT #45 — 2026-12-26 — RESTART METHOD + STATIC FIELD IDENTITY RECOVERED
+======================================================================
+
+Latest source/documentation commit before this DEADLINE update:
+  5f189b734f588acfe83d4fac64861fbfe4afc73f
+
+Strict metadata resolution workflow SUCCESS:
+  Run 51950883215, MC2IL source revision:
+  5a35682c647e82ddb1104e3c0f36912b987c0899
+  Input: libil2cpp.so SHA-256
+  a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2
+  Unity 2018.4.11f1; metadata version 24.1; 32-bit ARM.
+
+Static transfer field identity is asserted by CI, not inferred from a name alone:
+  Source: COW.GameVarDef.TcpBackgroundDeactiveTime_Android
+    System.Single, static offset +1608.
+  Destination: GCommon.TCPParameters.BACKGROUND_DEACTIVE_TIME
+    System.Double, static offset +8.
+  Strict assertions require exactly one matching metadata type and static field
+  with the specified field name, type and offset; workflow prints PASS.
+
+ARM-state method sequence, COWGameEntry.Restart (VA 0x00A183A4, 296 bytes):
+  0x00A18410 call SingletonModuleAppContext.InitModules() (target 0x01E68A5C)
+  0x00A18414 call COWGameEntry.RefreshConfigData() (target 0x00A12384)
+  0x00A18464 load float32 from COW.GameVarDef static offset +1608
+  0x00A18490 convert float32 to float64
+  0x00A18498 store float64 to TCPParameters static offset +8
+  0x00A184A8 tail branch EnterFrontEndGame() (target 0x00A16EC8)
+
+Method body fragment preserved outside Assets:
+  Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.csfrag
+Evidence report:
+  Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.evidence.md
+Reconstructed body order:
+  InitModules(); RefreshConfigData();
+  TCPParameters.BACKGROUND_DEACTIVE_TIME = GameVarDef.TcpBackgroundDeactiveTime_Android;
+  EnterFrontEndGame();
+This body is not yet integrated into Unity because the containing COWGameEntry
+type remains unsafe to merge as a whole and its native MonoScript identity / full
+source closure still require recovery.
+
+Raw TypeInfo slot contents:
+  0x0404C3D8 -> class pointer 0x040E41D8 (runtime .bss, not file-backed)
+  0x04055D6C -> class pointer 0x040E44C0 (runtime .bss, not file-backed)
+  Direct metadataUsage mapping did not resolve these slots. Class names were
+  identified via exact static field name/type/offset metadata and the method body;
+  do not claim names were decoded directly from the .bss class pointers.
+
+Audit limits remain:
+  COWGameEntry.Restart is GeneratedWithNotImplemented: 113 ISIL / 79 CIL /
+  2 NotImplemented; method-level CIL stack audit passes and no analysis warnings.
+  Native disassembly confirms the float-to-double transfer and call order, but
+  MC2IL's two NotImplemented records remain unresolved as individual ISIL nodes.
+  Full COWGameEntry type audit remains blocked: 306 stack-category mismatch
+  comments, 22 Unsafe.Read, 81 native-pointer fallbacks.
+  Awake and Start remain separately blocked; cold-start InitModules path not proven.
+
+Tests retained:
+  51949656866 SUCCESS — hash-pinned ELF32 ARM method extraction/disassembly.
+  51950883215 SUCCESS — strict metadata static-field identity validation.
+  51882632893 SUCCESS — GCommon lifecycle regression.
+  51882837827 SUCCESS — Launcher Animator/GCommon metadata Integrity.
+  51881377244 SUCCESS — focused 20-source C# 7.3 compile (0 errors, 2 warnings).
+
+Checkpoint #45 — recovered the exact COWGameEntry.Restart high-level C# body
+and the names/types of both static fields from original native bytes and
+matching metadata. Preserved it as an out-of-Assets merge fragment; no unsafe
+whole-type source was merged. Full Unity import/Play Mode and online gameplay
+remain unverified.

@@ -48,7 +48,7 @@ jobs:
           import xml.sax.saxutils as xml
           refs=Path("refs")
           dlls=sorted(p for p in refs.glob("*.dll")
-                      if p.name.lower() not in {"mscorlib.dll","system.dll","system.core.dll","system.xml.dll","mono.security.dll"})
+                      if p.name.lower() not in {"mscorlib.dll","system.dll","system.core.dll","system.xml.dll","mono.security.dll","unity.tasks.dll"})
           if not (refs/"Assembly-CSharp.dll").is_file():
               raise SystemExit("Recovered Assembly-CSharp.dll reference is missing.")
           if not (refs/"Assembly-CSharp-firstpass.dll").is_file():

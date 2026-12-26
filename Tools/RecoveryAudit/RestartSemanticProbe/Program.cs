@@ -1,0 +1,100 @@
+using System.Reflection;
+using AssetRipper.Primitives;
+using LibMC2IL;
+using LibMC2IL.Metadata;
+using LibMC2IL.Reflection;
+
+internal static class Program
+{
+    private static readonly (string Type, string Method, ulong Pointer)[] Targets =
+    {
+        ("COW.COWGameEntry", "Awake", 0x00A11110),
+        ("COW.COWGameEntry", "Start", 0x00A16648),
+        ("COW.COWGameEntry", "Restart", 0x00A183A4),
+        ("COW.COWGameEntry", "RefreshConfigData", 0x00A12384),
+        ("COW.COWGameEntry", "EnterFrontEndGame", 0x00A16EC8),
+        ("*", "InitModules", 0x01E68A5C),
+    };
+
+    private static int Main(string[] args)
+    {
+        if (args.Length != 2)
+        {
+            Console.Error.WriteLine("Usage: RestartSemanticProbe <libil2cpp.so> <global-metadata.dat>");
+            return 2;
+        }
+
+        try
+        {
+            var context = LibMC2ILContextBuilder.BuildFromFiles(
+                args[0], args[1], UnityVersion.Parse("2018.4.11f1"));
+            Console.WriteLine($"METADATA_VERSION={context.Metadata.MetadataVersion}");
+            Console.WriteLine($"POINTER_SIZE={context.Binary.PointerSizeBytes}");
+
+            foreach (var target in Targets)
+            {
+                var types = context.Metadata.typeDefs
+                    .Where(t => target.Type == "*" || t.FullName == target.Type);
+                var matches = types.SelectMany(type =>
+                        (type.Methods ?? Array.Empty<Il2CppMethodDefinition>())
+                        .Where(method => method.Name == target.Method)
+                        .Select(method => (Type: type, Method: method)))
+                    .Where(x => x.Method.MethodPointer == target.Pointer)
+                    .ToArray();
+
+                if (matches.Length != 1)
+                    throw new InvalidOperationException(
+                        $"Expected one {target.Type}::{target.Method} at 0x{target.Pointer:X8}; found {matches.Length}.");
+
+                var type = matches[0].Type;
+                var method = matches[0].Method;
+                Console.WriteLine(string.Join(" ", new[]
+                {
+                    "METHOD",
+                    $"type={type.FullName}",
+                    $"name={method.Name}",
+                    $"pointer=0x{method.MethodPointer:X8}",
+                    $"is_static={method.IsStatic}",
+                    $"attributes={method.Attributes}",
+                    $"signature={method.HumanReadableSignature}",
+                    $"token=0x{method.token:X8}",
+                    $"parameters={method.parameterCount}",
+                    $"has_cctor={type.HasCctor}",
+                    $"type_token=0x{type.Token:X8}"
+                }));
+            }
+
+            DumpStaticField(context, "COW.GameVarDef",
+                "TcpBackgroundDeactiveTime_Android", 1608, "System.Single");
+            DumpStaticField(context, "GCommon.TCPParameters",
+                "BACKGROUND_DEACTIVE_TIME", 8, "System.Double");
+
+            Console.WriteLine("PASS: exact method pointers, static flags and field metadata verified.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            return 1;
+        }
+    }
+
+    private static void DumpStaticField(LibMC2ILContext context, string typeName,
+        string fieldName, int expectedOffset, string expectedType)
+    {
+        var types = context.Metadata.typeDefs.Where(t => t.FullName == typeName).ToArray();
+        if (types.Length != 1)
+            throw new InvalidOperationException($"Expected one type {typeName}, got {types.Length}.");
+        var type = types[0];
+        var fields = (type.FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
+            .Where(f => f.Field.Name == fieldName &&
+                        (f.Attributes & FieldAttributes.Static) != 0).ToArray();
+        if (fields.Length != 1)
+            throw new InvalidOperationException($"Expected one field {typeName}.{fieldName}, got {fields.Length}.");
+        var field = fields[0];
+        var actualType = field.Field.FieldType?.ToString() ?? "<null>";
+        Console.WriteLine($"FIELD type={typeName} name={fieldName} field_type={actualType} offset={field.FieldOffset} has_cctor={type.HasCctor}");
+        if (field.FieldOffset != expectedOffset || actualType != expectedType)
+            throw new InvalidOperationException($"Static field metadata mismatch: {typeName}.{fieldName}.");
+    }
+}

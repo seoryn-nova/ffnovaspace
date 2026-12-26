@@ -1,0 +1,136 @@
+name: FFNOVA Merge and Audit Complete CSharp Recovery
+
+on:
+  workflow_run:
+    workflows:
+      - FFNOVA Complete Assembly-CSharp Recovery (Sharded)
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ffnova-csharp-recovery-merge-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  merge-and-audit:
+    name: Merge eight recovery shards and audit all selected methods
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout recovery audit tools
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/merge_recovery_shards.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download exact selector manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-1-62-2-assembly-csharp-selectors
+          path: selector-input
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download all recovery shard artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ffnova-1-62-2-assembly-csharp-shard-*
+          path: shards
+          merge-multiple: false
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge recovered source and selected method audits
+        shell: bash
+        run: |
+          set +e
+          python3 Tools/RecoveryAudit/merge_recovery_shards.py \
+            --shards-root shards \
+            --selectors-root selector-input \
+            --output merged-recovery
+          code=$?
+          set -e
+          printf '%s\n' "$code" > merged-recovery/merge-exit-code.txt
+          echo "MERGE_EXIT_CODE=$code"
+
+      - name: Run merged CSharp source quality screen
+        if: always()
+        shell: bash
+        run: |
+          source_dir="merged-recovery/Source/Assembly-CSharp"
+          if [ -d "$source_dir" ]; then
+            python3 Tools/RecoveryAudit/audit_recovered_csharp.py \
+              "$source_dir" --output merged-recovery/csharp-quality-report.json \
+              > merged-recovery/csharp-quality-screen.log 2>&1
+            code=$?
+          else
+            mkdir -p merged-recovery
+            code=3
+            echo '{"quality":"NO_SOURCE","blocking_reasons":["Merged CSharp directory missing."]}' \
+              > merged-recovery/csharp-quality-report.json
+          fi
+          printf '%s\n' "$code" > merged-recovery/csharp-quality-exit-code.txt
+          cat merged-recovery/csharp-quality-report.json
+
+      - name: Preserve merged recovery artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-1-62-2-assembly-csharp-merged-source-and-audit
+          path: merged-recovery/**
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Final merged-recovery integrity gate
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("merged-recovery")
+          report_path = root / "merge-report.json"
+          if not report_path.exists():
+              raise SystemExit("Merge report missing; the recovery shards could not be merged.")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          quality_path = root / "csharp-quality-report.json"
+          quality = json.loads(quality_path.read_text(encoding="utf-8")) if quality_path.exists() else {"quality": "NO_SOURCE"}
+
+          failures = []
+          if report.get("failed_or_incomplete_shards"):
+              failures.append(f"incomplete shards: {report['failed_or_incomplete_shards']}")
+          if report.get("observed_unique_selector_count") != report.get("expected_type_count"):
+              failures.append("selector coverage does not match the generated type manifest")
+          if report.get("source_path_collisions"):
+              failures.append(f"source path collisions: {len(report['source_path_collisions'])}")
+          if report.get("selected_methods_with_codegen_or_stack_failures", 0):
+              failures.append(
+                  "selected methods with codegen/stack failures: "
+                  + str(report["selected_methods_with_codegen_or_stack_failures"])
+              )
+          if quality.get("quality") in {"NO_SOURCE", "BLOCKED"}:
+              failures.append("merged CSharp static source screen is " + str(quality.get("quality")))
+
+          print(json.dumps({
+              "merged_source_file_count": report.get("merged_source_file_count"),
+              "merged_selected_method_audit_records": report.get("merged_selected_method_audit_records"),
+              "selected_method_status_counts": report.get("selected_method_status_counts"),
+              "source_quality": quality.get("quality"),
+              "integration_ready": False,
+              "failures": failures,
+          }, indent=2))
+
+          if failures:
+              raise SystemExit("Full recovery integrity gate failed: " + "; ".join(failures))
+
+          print("All source shards passed extraction and the conservative static screen.")
+          print("This still does not prove original-game behavioral equivalence or Unity integration.")
+          PY

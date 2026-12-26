@@ -38,6 +38,8 @@ internal static class Program
             DumpMethodsNamed(context, "LoadAndRun");
             DumpTypesContaining(context, "EnterFrontEndGame");
             DumpTypesContaining(context, "GameStartup");
+            DumpTypesContaining(context, "UILauncherController");
+            DumpMethodsNamed(context, "Close");
             DumpTypeMethods(context, "UnityEngine.SceneManagement.Scene");
             DumpMethodsNamed(context, "CloseLauncher");
             DumpMethodsNamed(context, "UnloadSceneAsync");

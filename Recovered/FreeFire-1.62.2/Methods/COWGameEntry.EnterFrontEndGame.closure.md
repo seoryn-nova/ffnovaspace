@@ -123,3 +123,19 @@ This source body is a plausible match to the named native method and the field m
 The later metadata probe [51968704058](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51968704058) confirms UnityEngine.SceneManagement.Scene is a value type with native size 4 bytes. Its only instance field is m_Handle (System.Int32) at offset 0. It also confirms SceneManager.UnloadSceneAsync(Scene) is a static overload returning AsyncOperation at VA 0x029E6598; the string overload is a different method at 0x029E6564.
 
 The callback CIL audit annotation `Expected VT, but got I4` may be related to Scene's 4-byte integer-handle representation, but this is not sufficient proof that the CIL stack category is safe. The callback remains BLOCKED until the actual CIL evaluation-stack type and native argument passing are reconciled; the source gate is not relaxed.
+
+
+## 9. GameStartup.CloseLauncher and inherited UI close dependency
+
+Metadata probe workflow [51969242170](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51969242170) verified:
+
+- COW.GameStartup has metadata token 0x0200279A and HasCctor=true.
+- GameStartup.instance is a static COW.GameStartup field at offset +0.
+- GameStartup.m_LaucherController is an instance COW.UILauncherController field at offset +52.
+- GameStartup.CloseLauncher() is an instance System.Void method at 0x010E9300, token 0x0600DC1F.
+- COW.UILauncherController has token 0x0200279F and its metadata base type is GCommon.UIBaseController. It does not declare its own Close method.
+- GCommon.UIBaseController.Close() is the inherited instance System.Void method at 0x01E815E0, token 0x0600FF14.
+
+The independent C# body for GameStartup.CloseLauncher is straightforward: return if m_LaucherController is null; otherwise call m_LaucherController.Close(), then set the field to null. Its source-quality report is BLOCKED only by 8 raw pointer expressions and 4 native static fallbacks (no Unsafe.Read, no null-pointer dereference, and no stack-category mismatch). Thus its managed semantics are clear, but its raw address dependencies are not yet source-audit-clean.
+
+A follow-up dependency workflow now recovers GCommon.UIBaseController.Close separately, so the inherited close path can be compared against the managed method before accepting the closure callback chain. That follow-up is pending at this checkpoint.

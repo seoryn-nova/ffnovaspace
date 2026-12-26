@@ -92,7 +92,10 @@ jobs:
             test -s "$output/Assembly-CSharp.dll"
             test -s "$output/recovery-audit.json"
           }
+          recover_one "GCommon.SingletonModuleAppContext::RegisterModule" "restart-dependencies/register-module"
           recover_one "GCommon.SingletonModuleAppContext::InitModules" "restart-dependencies/init-modules"
+          recover_one "GCommon.SingletonModuleAppContext::CleanupModules" "restart-dependencies/cleanup-modules"
+          recover_one "GCommon.SingletonModuleAppContext::.cctor" "restart-dependencies/module-context-cctor"
           recover_one "COW.COWGameEntry::RefreshConfigData" "restart-dependencies/refresh-config-data"
           recover_one "COW.COWGameEntry::EnterFrontEndGame" "restart-dependencies/enter-front-end-game"
 
@@ -104,10 +107,28 @@ jobs:
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
             --type "GCommon.SingletonModuleAppContext" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/register-module/decompiled \
+            restart-dependencies/register-module/Assembly-CSharp.dll \
+            >restart-dependencies/register-module/ilspy.stdout.log \
+            2>restart-dependencies/register-module/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.SingletonModuleAppContext" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/init-modules/decompiled \
             restart-dependencies/init-modules/Assembly-CSharp.dll \
             >restart-dependencies/init-modules/ilspy.stdout.log \
             2>restart-dependencies/init-modules/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.SingletonModuleAppContext" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/cleanup-modules/decompiled \
+            restart-dependencies/cleanup-modules/Assembly-CSharp.dll \
+            >restart-dependencies/cleanup-modules/ilspy.stdout.log \
+            2>restart-dependencies/cleanup-modules/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.SingletonModuleAppContext" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/module-context-cctor/decompiled \
+            restart-dependencies/module-context-cctor/Assembly-CSharp.dll \
+            >restart-dependencies/module-context-cctor/ilspy.stdout.log \
+            2>restart-dependencies/module-context-cctor/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/refresh-config-data/decompiled \
@@ -140,9 +161,18 @@ jobs:
               failed=1
             fi
           }
+          audit_one restart-dependencies/register-module/decompiled \
+            "GCommon.SingletonModuleAppContext::RegisterModule" \
+            restart-dependencies/register-module/csharp-quality-report.json
           audit_one restart-dependencies/init-modules/decompiled \
             "GCommon.SingletonModuleAppContext::InitModules" \
             restart-dependencies/init-modules/csharp-quality-report.json
+          audit_one restart-dependencies/cleanup-modules/decompiled \
+            "GCommon.SingletonModuleAppContext::CleanupModules" \
+            restart-dependencies/cleanup-modules/csharp-quality-report.json
+          audit_one restart-dependencies/module-context-cctor/decompiled \
+            "GCommon.SingletonModuleAppContext::.cctor" \
+            restart-dependencies/module-context-cctor/csharp-quality-report.json
           audit_one restart-dependencies/refresh-config-data/decompiled \
             "COW.COWGameEntry::RefreshConfigData" \
             restart-dependencies/refresh-config-data/csharp-quality-report.json

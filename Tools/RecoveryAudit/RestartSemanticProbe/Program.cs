@@ -102,6 +102,18 @@ internal static class Program
         foreach (var field in type.FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
         {
             Console.WriteLine($"TYPE_FIELD type={type.FullName} name={field.Field.Name} field_type={field.Field.FieldType} static={((field.Attributes & FieldAttributes.Static) != 0)} offset={field.FieldOffset}");
+
+        if (typeName == "GCommon.SingletonModuleAppContext")
+        {
+            if (methods.All(method => method.Name != ".cctor"))
+                throw new InvalidOperationException("SingletonModuleAppContext static constructor is missing from metadata.");
+            if (methods.All(method => method.Name != "InitModules"))
+                throw new InvalidOperationException("SingletonModuleAppContext.InitModules is missing from metadata.");
+            if (!(type.FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
+                .Any(field => field.Field.Name == "Modules" && (field.Attributes & FieldAttributes.Static) != 0))
+                throw new InvalidOperationException("Static Modules field is missing from metadata.");
+            Console.WriteLine("PASS: singleton module registry has Modules static field, .cctor and InitModules.");
+        }
         }
 
         if (typeName == "GCommon.ISingletonModule")

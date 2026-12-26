@@ -188,6 +188,7 @@ jobs:
           using System.Collections.Generic;
           using System.Reflection;
           using System.Runtime.Serialization;
+          using COW;
           using GCommon;
 
           internal static class Program
@@ -201,7 +202,9 @@ jobs:
                   TestClearedLobbyEntryCanBeRestoredWithoutOverwrite();
                   TestActiveOverwritePreservesOriginalUseCase();
                   TestDuplicateTextFirstIndexIsMaintained();
-                  Console.WriteLine("PASS: 4 LocManager managed logic tests.");
+                  TestLegacyLineParserMapsAlignedRowsAndUseCases();
+                  TestXmlParserFeatureGateAndSpriteMap();
+                  Console.WriteLine("PASS: 6 LocManager managed logic tests.");
               }
 
               private static LocManager CreateManager(
@@ -262,6 +265,73 @@ jobs:
               private static void Assert(bool condition, string message)
               {
                   if (!condition) throw new InvalidOperationException(message);
+              }
+
+              private static void TestLegacyLineParserMapsAlignedRowsAndUseCases()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>();
+                  Dictionary<int, uint> hashes = new Dictionary<int, uint>();
+                  List<string> texts = new List<string>();
+                  LocManager manager = CreateManager(names, hashes, texts);
+                  Set(manager, "m_CurrentLangAbbr", "en");
+                  Set(manager, "m_CurrentLang", LocLang.English);
+
+                  manager.AddCurrentTranslation(
+                      "alpha,text\nbravo,text,1\ncollided,text,1,1",
+                      "Alpha\nBravo\nCollided");
+
+                  ushort alphaIndex = manager.GetTranslationIndex("alpha");
+                  ushort bravoIndex = manager.GetTranslationIndex("bravo");
+                  ushort collidedIndex = manager.GetTranslationIndex("collided");
+
+                  Assert(manager.GetTranslationByIndex(alphaIndex) == "Alpha",
+                      "Line parser did not map the first aligned translation.");
+                  Assert(manager.GetTranslationByIndex(bravoIndex) == "Bravo",
+                      "Line parser did not map the second aligned translation.");
+                  Assert(manager.GetTranslationByIndex(collidedIndex) == "Collided",
+                      "Name-hash-collided entry was not stored in the name dictionary.");
+                  Assert(names.ContainsKey("collided"),
+                      "Name-hash-collided entry is missing from name dictionary.");
+                  Assert((hashes[StringConverter.ToHashCode("bravo")] & LobbyOnlyFlag) != 0,
+                      "LobbyOnly use-case flag not stored for third CSV column.");
+                  Assert(manager.HasLobbyOnlyStrings,
+                      "HasLobbyOnlyStrings was not set when a LobbyOnly row was parsed.");
+                  Assert(manager.DoLoc("alpha", null) == "Alpha",
+                      "DoLoc did not return the indexed line translation.");
+                  Console.WriteLine("PASS: legacy line parser aligns rows, use-cases, and collision names.");
+              }
+
+              private static void TestXmlParserFeatureGateAndSpriteMap()
+              {
+                  Dictionary<string, uint> names = new Dictionary<string, uint>();
+                  Dictionary<int, uint> hashes = new Dictionary<int, uint>();
+                  List<string> texts = new List<string>();
+                  LocManager manager = CreateManager(names, hashes, texts);
+                  Set(manager, "m_CurrentLangAbbr", "en");
+                  Set(manager, "m_CurrentLang", LocLang.English);
+
+                  GameVarDef.EnableNewLocParse = false;
+                  manager.AddTranslation(
+                      "<localization><l id='gated' type='text' en='blocked'/></localization>",
+                      true,
+                      false);
+                  Assert(manager.GetTranslationIndex("gated") == ushort.MaxValue,
+                      "XML parser ignored the native EnableNewLocParse feature gate.");
+
+                  GameVarDef.EnableNewLocParse = true;
+                  manager.AddTranslation(
+                      "<localization><l id='xml.hello' type='text' en='Hello XML'/><l id='icon' type='sprite' en='sprite_localized'/></localization>",
+                      true,
+                      false);
+
+                  ushort index = manager.GetTranslationIndex("xml.hello");
+                  Assert(index != ushort.MaxValue, "XML text entry was not added.");
+                  Assert(manager.GetTranslationByIndex(index) == "Hello XML",
+                      "XML text value or language attribute was not selected.");
+                  Dictionary<string, string> sprites = GetField<Dictionary<string, string>>(manager, "m_LocAtlasSprite");
+                  Assert(sprites.ContainsKey("icon") && sprites["icon"] == "sprite_localized",
+                      "XML sprite mapping was not stored.");
+                  Console.WriteLine("PASS: XML parser feature gate, language selection, and sprite map.");
               }
 
               private static void TestUnloadMarksLobbyOnlyAndClearsText()

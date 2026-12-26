@@ -167,9 +167,21 @@ def audit(root: Path, selector: str) -> dict:
     files = find_type_files(root, type_name)
 
     extracted = []
+    csharp_method_name = method_name
+    constructor_kind = None
+    if method_name in (".ctor", ".cctor"):
+        # IL2CPP names constructors .ctor/.cctor, while C# spells both with
+        # the declaring type name (e.g. public UIBaseScene() / static UIBaseScene()).
+        csharp_method_name = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
+        constructor_kind = method_name
     for path in files:
         source = path.read_text(encoding="utf-8", errors="replace")
-        for signature, body in extract_method_bodies(source, method_name):
+        matches = extract_method_bodies(source, csharp_method_name)
+        for signature, body in matches:
+            if constructor_kind == ".ctor" and re.search(r"\\bstatic\\b", signature):
+                continue
+            if constructor_kind == ".cctor" and not re.search(r"\\bstatic\\b", signature):
+                continue
             extracted.append((path, signature, body))
 
     if not extracted:

@@ -7,6 +7,7 @@ on:
       - '.github/workflows/ffnova-cowgameentry-full-recovery.yml'
       - 'Tools/RecoveryAudit/audit_recovered_method.py'
       - 'Tools/RecoveryAudit/audit_trivial_nested_constructor.py'
+      - 'Tools/RecoveryAudit/validate_unity_launcher_structure.py'
       - 'Tests/RecoveryAudit/**'
   workflow_dispatch:
 
@@ -185,3 +186,34 @@ jobs:
             cowgameentry-full.exit-code.txt
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Reject blocked or missing COWGameEntry method source
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          root = Path("cowgameentry-full")
+          reports = sorted(root.glob("*.quality.json"))
+          if not reports:
+              print("COWGAMEENTRY_QUALITY: NO_REPORTS")
+              raise SystemExit(1)
+
+          allowed = {"TRIVIAL_DEFAULT_CONSTRUCTOR"}
+          blocked = []
+          for path in reports:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              quality = data.get("quality", "UNKNOWN")
+              if quality not in allowed:
+                  blocked.append((path.name, quality, data.get("blocking_reasons", [])))
+
+          print("COWGAMEENTRY_AUDITED_REPORTS:", len(reports))
+          print("COWGAMEENTRY_BLOCKED_REPORTS:", len(blocked))
+          for name, quality, reasons in blocked:
+              print("BLOCKED_METHOD_REPORT:", name, quality, "; ".join(reasons))
+
+          raise SystemExit(1 if blocked else 0)
+          PY

@@ -32,6 +32,20 @@ jobs:
             Tools/RecoveryAudit/build_recovery_shards.py
           sparse-checkout-cone-mode: false
 
+      - name: Verify Free Fire 1.62.2 ARMv7 inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          unzip -p free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            lib/armeabi-v7a/libil2cpp.so > "$tmp/libil2cpp.so"
+          unzip -p free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            assets/bin/Data/Managed/Metadata/global-metadata.dat > "$tmp/global-metadata.dat"
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $tmp/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  $tmp/global-metadata.dat" | sha256sum -c -
+          echo "Verified exact ARMv7 IL2CPP and metadata input hashes for Free Fire 1.62.2."
+
       - name: Checkout tested MC2IL recovery build
         uses: actions/checkout@v4
         with:

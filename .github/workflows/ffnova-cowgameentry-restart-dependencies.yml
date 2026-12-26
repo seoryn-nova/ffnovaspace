@@ -121,22 +121,35 @@ jobs:
             >restart-dependencies/enter-front-end-game/ilspy.stdout.log \
             2>restart-dependencies/enter-front-end-game/ilspy.stderr.log
 
-      - name: Audit extracted method bodies
+      - name: Audit all extracted methods and preserve every report
         shell: bash
         run: |
-          set -euo pipefail
-          python3 Tools/RecoveryAudit/audit_recovered_method.py \
-            restart-dependencies/init-modules/decompiled \
-            --selector "GCommon.SingletonModuleAppContext::InitModules" \
-            --output restart-dependencies/init-modules/csharp-quality-report.json
-          python3 Tools/RecoveryAudit/audit_recovered_method.py \
-            restart-dependencies/refresh-config-data/decompiled \
-            --selector "COW.COWGameEntry::RefreshConfigData" \
-            --output restart-dependencies/refresh-config-data/csharp-quality-report.json
-          python3 Tools/RecoveryAudit/audit_recovered_method.py \
-            restart-dependencies/enter-front-end-game/decompiled \
-            --selector "COW.COWGameEntry::EnterFrontEndGame" \
-            --output restart-dependencies/enter-front-end-game/csharp-quality-report.json
+          set -uo pipefail
+          failed=0
+          audit_one() {
+            local dir="$1"
+            local selector="$2"
+            local output="$3"
+            echo "=== Audit $selector ==="
+            python3 Tools/RecoveryAudit/audit_recovered_method.py \
+              "$dir" --selector "$selector" --output "$output"
+            code=$?
+            echo "AUDIT_EXIT=$code selector=$selector"
+            if [ "$code" -ne 0 ]; then
+              failed=1
+            fi
+          }
+          audit_one restart-dependencies/init-modules/decompiled \
+            "GCommon.SingletonModuleAppContext::InitModules" \
+            restart-dependencies/init-modules/csharp-quality-report.json
+          audit_one restart-dependencies/refresh-config-data/decompiled \
+            "COW.COWGameEntry::RefreshConfigData" \
+            restart-dependencies/refresh-config-data/csharp-quality-report.json
+          audit_one restart-dependencies/enter-front-end-game/decompiled \
+            "COW.COWGameEntry::EnterFrontEndGame" \
+            restart-dependencies/enter-front-end-game/csharp-quality-report.json
+          echo "ALL_METHOD_AUDITS_COMPLETED=1 BLOCKED_REPORTS=$failed"
+          exit "$failed"
 
       - name: Upload dependency recovery evidence
         if: always()

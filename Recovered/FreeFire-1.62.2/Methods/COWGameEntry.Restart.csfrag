@@ -1,0 +1,31 @@
+// Method-level C# reconstruction for Free Fire 1.62.2.
+// Deliberately stored outside Assets: the containing COWGameEntry class is not
+// yet restored as safe production source. Merge this body only after that type
+// and its Unity MonoScript identity are recovered and validated.
+//
+// Native source: MC2IL artifact 17886027309 (run 51879026148)
+// Native method: ARMv7 VA 0x00A183A4, 296 bytes
+// Native transfer: COW.GameVarDef.TcpBackgroundDeactiveTime_Android
+//   System.Single static field offset +1608
+//   -> GCommon.TCPParameters.BACKGROUND_DEACTIVE_TIME
+//   System.Double static field offset +8
+//
+// Verified by MC2IL metadata lookup workflow run 51950883215 and ARM-state
+// disassembly of the exact SHA-256-pinned libil2cpp.so.
+//
+// Method body fragment (not a standalone C# compilation unit):
+
+public void Restart()
+{
+    SingletonModuleAppContext.InitModules();
+    RefreshConfigData();
+
+    // Implicit float -> double conversion matches:
+    // vldr s16, [source static_fields + 1608]
+    // vcvt.f64.f32 d16, s16
+    // vstr d16, [TCPParameters static_fields + 8]
+    TCPParameters.BACKGROUND_DEACTIVE_TIME =
+        GameVarDef.TcpBackgroundDeactiveTime_Android;
+
+    EnterFrontEndGame();
+}

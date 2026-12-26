@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$ProjectPath = 'C:\FFNOVA',
-    [string]$UnityExe = 'C:\Program Files\Unity\Hub\Editor\2018.4.11f1\Editor\Unity.exe'
+    [string]$UnityExe = 'C:\Program Files\Unity\Hub\Editor\2018.4.11f1\Editor\Unity.exe',
+    [switch]$BatchCompile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -119,6 +120,49 @@ Write-Host "Preflight report: $reportPath" -ForegroundColor Cyan
 
 if ($missing.Count -gt 0) {
     Write-Warning 'Some required project files are missing or invalid. Unity will still be launched so the Editor log can reveal the next blocker.'
+}
+
+if ($BatchCompile) {
+    $normalizedProjectPath = [IO.Path]::GetFullPath($ProjectPath).TrimEnd('\')
+    $runningEditor = Get-CimInstance Win32_Process -Filter "Name = 'Unity.exe'" |
+        Where-Object {
+            $_.CommandLine -and
+            $_.CommandLine.IndexOf($normalizedProjectPath, [StringComparison]::OrdinalIgnoreCase) -ge 0
+        } |
+        Select-Object -First 1
+
+    if ($runningEditor) {
+        throw "Unity already has this project open (PID $($runningEditor.ProcessId)). Close that Editor instance before using -BatchCompile."
+    }
+
+    $batchArguments = "-batchmode -nographics -quit -projectPath `"$ProjectPath`" -logFile `"$editorLog`""
+    Write-Host 'Running Unity batch import and script compilation...' -ForegroundColor Cyan
+    $batchProcess = Start-Process -FilePath $UnityExe -ArgumentList $batchArguments -Wait -PassThru
+
+    $compileErrors = @()
+    if (Test-Path -LiteralPath $editorLog -PathType Leaf) {
+        $compileErrors = Select-String -LiteralPath $editorLog -Pattern 'error CS\d+|error BC\d+|Scripts have compiler errors|Script compilation failed'
+    }
+
+    $batchResult = @(
+        "BatchCompile: True",
+        "UnityExitCode: $($batchProcess.ExitCode)",
+        "CSharpCompilerErrorMatches: $($compileErrors.Count)",
+        "EditorLog: $editorLog"
+    ) -join "`r`n"
+    Add-Content -LiteralPath $reportPath -Value ("`r`n" + $batchResult) -Encoding UTF8
+
+    if ($batchProcess.ExitCode -ne 0 -or $compileErrors.Count -gt 0) {
+        Write-Host "[FAILED] Unity batch compile did not pass." -ForegroundColor Red
+        $compileErrors | Select-Object -First 80 | ForEach-Object { Write-Host $_.Line -ForegroundColor Red }
+        Write-Host "Full Editor log: $editorLog" -ForegroundColor Yellow
+        exit 1
+    }
+
+    Write-Host '[PASSED] Unity batch import completed with no C# compiler errors detected.' -ForegroundColor Green
+    Write-Host "Editor log: $editorLog" -ForegroundColor Cyan
+    Write-Host "Preflight report: $reportPath" -ForegroundColor Cyan
+    exit 0
 }
 
 $arguments = "-projectPath `"$ProjectPath`" -logFile `"$editorLog`""

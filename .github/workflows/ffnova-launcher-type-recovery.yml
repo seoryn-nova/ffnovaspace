@@ -27,38 +27,6 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - key: game_startup
-            type: "COW.GameStartup"
-          - key: sdk_manager
-            type: "COW.SDKManager"
-          - key: appsflyer_object
-            type: "COW.AppsFlyerObject"
-          - key: global_ui_editor_helper
-            type: "COW.GlobalUIEditorHelper"
-          - key: front_end_click_effect
-            type: "COW.FrontEndClickEffect"
-          - key: mono_singleton
-            type: "MonoSingleton`1"
-          - key: ui_label
-            type: "UILabel"
-          - key: ui_text_engine
-            type: "NGUIText"
-          - key: tsiu_singleton
-            type: "TsiU.TSingleton`1"
-          - key: singleton_module_generic
-            type: "GCommon.SingletonModule`1"
-          - key: singleton_module_context
-            type: "GCommon.SingletonModuleAppContext"
-          - key: singleton_module_interface
-            type: "GCommon.ISingletonModule"
-          - key: appsflyer_mgr
-            type: "COW.AppsFlyerMgr"
-          - key: garena_msdk_mgr
-            type: "GarenaMSDK.GarenaMSDKMgr"
-          - key: uiroot
-            type: "UIRoot"
-          - key: uicamera
-            type: "UICamera"
           - key: ui_base_controller
             type: "GCommon.UIBaseController"
           - key: ui_base_scene
@@ -67,6 +35,8 @@ jobs:
             type: "COW.UILauncherController"
           - key: game_entry
             type: "COW.COWGameEntry"
+          - key: game_base
+            type: "COW.COWGameBase"
 
     steps:
       - name: Checkout exact native inputs and whole-type auditor
@@ -94,7 +64,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
+          ref: 2ed29d59d562ebe511524f13f304eadf81b867a2
           path: mc2il
 
       - name: Verify MC2IL revision
@@ -102,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="5a35682c647e82ddb1104e3c0f36912b987c0899"
+          expected="2ed29d59d562ebe511524f13f304eadf81b867a2"
           test "$actual" = "$expected"
           echo "MC2IL=$actual"
 

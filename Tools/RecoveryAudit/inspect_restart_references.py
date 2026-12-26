@@ -8,12 +8,12 @@ EHDR = struct.Struct("<16sHHIIIIIHHHHHH")
 PHDR = struct.Struct("<IIIIIIII")
 PT_LOAD = 1
 CELLS = [
-    (0x04034C60, "PIC cell used by initial class-init guard"),
+    (0x04134C60, "class-init byte flag checked and set by Restart"),
     (0x040560E8, "PIC indirection used by initial runtime helper"),
-    (0x040560E4, "byte flag written by Restart"),
-    (0x0404C3D4, "PIC indirection reused before the +1608 static read"),
-    (0x0405606C, "PIC indirection before second class-init guard"),
-    (0x04056068, "PIC indirection before the +8 static write"),
+    (0x040560EC, "PIC indirection used by class-init lazy helper"),
+    (0x0404C3D8, "TypeInfo indirection used before the +1608 static read"),
+    (0x0405606C, "TypeInfo indirection before the +1608 read guard"),
+    (0x04055D6C, "TypeInfo indirection before the +8 static write"),
     (0x04055D68, "candidate class/type slot adjacent to prior candidate"),
     (0x04055D6C, "candidate class/type slot from prior lookup"),
     (0x0404C3D8, "prior source TypeInfo candidate"),
@@ -83,7 +83,7 @@ def main():
                              "raw_hex": helper.hex() if helper else None})
     a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(report, indent=2))
+    if helper:\n        a.output.with_name("class-init-helper.bin").write_bytes(helper)\n    print(json.dumps(report, indent=2))
 
 if __name__ == "__main__":
     main()

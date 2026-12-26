@@ -216,6 +216,7 @@ jobs:
                   Set(manager, "m_LocTextName", names);
                   Set(manager, "m_LocTextHash", hashes);
                   Set(manager, "m_LocTextTranslations", translations);
+                  Set(manager, "m_LocAtlasSprite", new Dictionary<string, string>());
 
                   Dictionary<string, int> first = new Dictionary<string, int>();
                   for (int i = 0; i < translations.Count; i++)

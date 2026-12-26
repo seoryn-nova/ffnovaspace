@@ -1834,3 +1834,72 @@ Next engineering step after authorized merge:
 Checkpoint #47 — PR #34 is fully green on push and pull_request CI and has no
 merge conflict. It remains open/unmerged. No Unity runtime or gameplay validation
 is implied by these toolchain tests.
+
+======================================================================
+CHECKPOINT #48 — 2026-12-26 — PATCHED RESTART REGENERATION / C# AUDIT
+======================================================================
+
+FFNOVA workflow 51956137621 checked out the exact CI-tested MC2IL PR #34
+revision 2ed29d59d562ebe511524f13d304eadf81b867a2 and rebuilt it successfully.
+Both original Free Fire 1.62.2 input hashes were verified.
+
+Targeted selector:
+  COW.COWGameEntry::Restart
+  Native VA 0x00A183A4; 296 bytes.
+
+Method recovery gates PASSED:
+  Status=Generated
+  ISIL=115
+  CIL=222
+  NotImplemented=0
+  CIL stack audit failed=false
+  AnalysisWarnings=0
+  Generated CIL bodies=1/1; empty/unavailable=0; codegen failures=0.
+
+The emitted type was decompiled and its Restart method inspected. The separate
+C# quality audit correctly returned BLOCKED and made the workflow exit 2:
+  Raw pointer dereferences=24
+  Native static fallbacks=8
+  Unsafe.Read=0; Unsafe.Write=0
+  Stack-category mismatches=0
+  Null-pointer dereferences reported by checker=0
+  NotImplemented markers=0
+  Missing static-data placeholders=0
+
+Unresolved native addresses in the generated method:
+  0x04134C60
+  0x040560E8
+  0x040560EC
+  0x0404C3D8
+  0x04055D6C
+
+The last two were previously identified as source/destination TypeInfo candidates,
+but the TypeInfo lookup did not map the slots to global type names. Exact metadata
+and instruction evidence separately confirms the source and destination field
+identities:
+  COW.GameVarDef.TcpBackgroundDeactiveTime_Android
+    System.Single, static offset +1608.
+  GCommon.TCPParameters.BACKGROUND_DEACTIVE_TIME
+    System.Double, static offset +8.
+
+Additional semantic review required:
+  - The generated C# has empty guards corresponding to native helper 0x00775150.
+    Verify class-initialization side effects before replacing these guards.
+  - The generated decompiler expresses RefreshConfigData through a default local.
+    The native call follows InitModules after r0 was set to zero, with no restore
+    of the saved this register. Resolve receiver/static semantics against metadata.
+  - Raw pointers and static fallbacks must be replaced or proven before integration.
+
+Artifact:
+  ffnova-cowgameentry-restart-patched-mc2il-1-62-2
+  ID 17914494877
+  SHA-256 db9a45658cfdebe6b4c8c3e54612ec650582dc3894340935820e85a4a5285bff
+
+Audit document:
+  Recovered/FreeFire-1.62.2/Methods/COWGameEntry.Restart.patched-mc2il-audit.md
+
+This was a method-level CIL recovery success with a correctly blocked C# output.
+It is NOT ready to integrate into Unity. No Unity Assets were modified.
+PR #34 is still OPEN and NOT MERGED. The COWGameEntry Awake/Start paths remain
+separate work. Full Unity compilation, Play Mode, APK launch, login, and online
+Clash Squad remain unverified.

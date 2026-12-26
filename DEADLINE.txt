@@ -1274,3 +1274,46 @@ NEXT ACTIONS
 
 Checkpoint #37 — all 11 Launcher script GUIDs now resolve; focused Launcher
 core compile succeeds; Unity Editor Play Mode remains unverified.
+======================================================================
+CHECKPOINT #38 — 2026-12-26 — TSIU GENERIC SINGLETON RESTORED
+======================================================================
+
+- Added Assets/Scripts/TsiU/TSingleton.cs and its .meta file.
+- Managed TsiU.TSingleton<T> implementation preserves the recovered
+  class,new() constraint, static instance field and lazy new T() behavior.
+- The focused Launcher core gate now compiles this source with the prior
+  SDK, localization, MonoSingleton and FrontEndClickEffect sources.
+- Successful core compile run: 51878927672.
+  17 source files; 31 recovered references; C# 7.3; 0 errors; 2 warnings.
+- Warning 1 is the test-only AccessStubs.cs LoginTime field.
+- Warning 2 is the unassigned FrontEndClickEffect.m_ClickEffect in the current
+  Launcher scene; the click visual remains unconfigured until an Animator is
+  assigned or the feature is confirmed unused.
+- Current exact source audit: 130 tracked .cs files and 130 matching .meta files;
+  all are present in Assembly-CSharp.csproj. It has 9,049 unique source include
+  paths and 8,919 original source paths remain absent.
+- Launcher scene: 13 script component references / 11 unique GUIDs / 0 null
+  m_Script references; all 11 unique GUIDs map to unique tracked script metas.
+- Repository Integrity now validates the complete 11-GUID mapping and duplicate
+  or null script conditions. Latest run 51879099472 was in progress at update.
+- Whole-type recovery matrix now also targets GCommon.ISingletonModule and
+  GCommon.SingletonModuleAppContext alongside GCommon.SingletonModule`1.
+  Latest run: 51879026148; those jobs remain queued while SDKManager and
+  GameStartup recovery jobs are active.
+- The managed MonoSingleton and FrontEndClickEffect sources are controlled
+  reconstructions; the generated ILSpy C# was rejected for unsafe pointer reads
+  and stack mismatches. FrontEndClickEffect touch projection uses current
+  Animator depth because that original operand was not fully recovered.
+- Backend CI 51877814243 still passes the custom FFNOVA TCP handshake and
+  heartbeat integration test, server tests/race/vet/build.
+- No Unity 2018.4.11f1 Editor compile, Launcher Play Mode, APK smoke test, native
+  Garena login, or two-client Clash Squad has been demonstrated.
+
+NEXT: finish the singleton module context/interface audit; then implement the
+module lifecycle only from the audited API, run the expanded Repository
+Integrity workflow, and run FFNOVA_OPEN_UNITY.ps1 -BatchCompile on Windows.
+Resolve the unassigned Animator and validate actual Play Mode before claiming
+the Launcher is runnable.
+
+Checkpoint #38 — TsiU.TSingleton added; 17-source core compile passes; all
+Launcher GUIDs resolve; SingletonModule and Unity Play Mode remain open.

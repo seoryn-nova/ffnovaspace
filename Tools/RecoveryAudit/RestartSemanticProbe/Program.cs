@@ -31,6 +31,9 @@ internal static class Program
             Console.WriteLine($"METADATA_VERSION={context.Metadata.MetadataVersion}");
             Console.WriteLine($"POINTER_SIZE={context.Binary.PointerSizeBytes}");
 
+            DumpTypeMethods(context, "GCommon.ISingletonModule");
+            DumpTypeMethods(context, "GCommon.SingletonModuleAppContext");
+
             foreach (var target in Targets)
             {
                 var types = context.Metadata.typeDefs
@@ -76,6 +79,37 @@ internal static class Program
         {
             Console.Error.WriteLine(ex);
             return 1;
+        }
+    }
+
+
+    private static void DumpTypeMethods(LibMC2ILContext context, string typeName)
+    {
+        var types = context.Metadata.typeDefs.Where(t => t.FullName == typeName).ToArray();
+        if (types.Length != 1)
+            throw new InvalidOperationException($"Expected one type {typeName}, got {types.Length}.");
+
+        var type = types[0];
+        Console.WriteLine($"TYPE type={type.FullName} token=0x{type.Token:X8} interface={type.IsInterface} has_cctor={type.HasCctor}");
+
+        var methods = type.Methods ?? Array.Empty<Il2CppMethodDefinition>();
+        for (var index = 0; index < methods.Length; index++)
+        {
+            var method = methods[index];
+            Console.WriteLine($"TYPE_METHOD type={type.FullName} index={index} name={method.Name} pointer=0x{method.MethodPointer:X8} static={method.IsStatic} slot={method.slot} token=0x{method.token:X8} signature={method.HumanReadableSignature}");
+        }
+
+        foreach (var field in type.FieldInfos ?? Array.Empty<Il2CppFieldReflectionData>())
+        {
+            Console.WriteLine($"TYPE_FIELD type={type.FullName} name={field.Field.Name} field_type={field.Field.FieldType} static={((field.Attributes & FieldAttributes.Static) != 0)} offset={field.FieldOffset}");
+        }
+
+        if (typeName == "GCommon.ISingletonModule")
+        {
+            var names = methods.Select(method => method.Name).ToArray();
+            if (names.Length != 2 || names[0] != "Init" || names[1] != "Cleanup")
+                throw new InvalidOperationException("ISingletonModule interface method order is not exactly Init, Cleanup.");
+            Console.WriteLine("PASS: ISingletonModule first interface method is Init; second is Cleanup.");
         }
     }
 

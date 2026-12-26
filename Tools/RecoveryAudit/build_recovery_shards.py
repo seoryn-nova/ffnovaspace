@@ -13,30 +13,78 @@ import collections
 from pathlib import Path
 
 
-def read_types(path: Path) -> tuple[list[str], list[dict[str, object]], int]:
+def read_types(path: Path) -> tuple[list[str], list[dict[str, object]], int, int, int]:
     selected: list[str] = []
+    diagnostics: list[dict[str, str]] = []
+
     for line in path.read_text(encoding="utf-8-sig").splitlines():
-        prefix = "TYPE_SELECTOR:"
-        if not line.startswith(prefix):
+        selector_prefix = "TYPE_SELECTOR:"
+        diagnostic_prefix = "TYPE_DIAGNOSTIC:"
+
+        if line.startswith(selector_prefix):
+            name = line[len(selector_prefix):].strip()
+            if name and not name.rsplit(".", 1)[-1].startswith("<Module>"):
+                selected.append(name)
             continue
-        name = line[len(prefix):].strip()
-        if not name or name.rsplit(".", 1)[-1].startswith("<Module>"):
-            continue
-        selected.append(name)
+
+        if line.startswith(diagnostic_prefix):
+            payload = line[len(diagnostic_prefix):].strip()
+            parts = payload.split("|", 2)
+            if len(parts) == 3:
+                name, assembly, token = (part.strip() for part in parts)
+                diagnostics.append({
+                    "full_name": name,
+                    "assembly": assembly,
+                    "metadata_token": token,
+                })
 
     if not selected:
         raise SystemExit(f"No TYPE_SELECTOR entries found in {path}")
 
     counts = collections.Counter(selected)
-    duplicates = [
-        {"full_name": name, "metadata_definition_count": count}
-        for name, count in sorted(counts.items(), key=lambda pair: pair[0].encode("utf-8"))
-        if count > 1
-    ]
+    diagnostics_by_name: dict[str, list[dict[str, str]]] = collections.defaultdict(list)
+    for item in diagnostics:
+        diagnostics_by_name[item["full_name"]].append(item)
+
+    duplicates: list[dict[str, object]] = []
+    same_assembly_duplicate_count = 0
+    for name, count in sorted(counts.items(), key=lambda pair: pair[0].encode("utf-8")):
+        if count <= 1:
+            continue
+
+        entries = diagnostics_by_name.get(name, [])
+        assemblies = sorted({item["assembly"] for item in entries})
+        tokens = sorted({item["metadata_token"] for item in entries})
+        per_assembly = collections.Counter(item["assembly"] for item in entries)
+        same_assembly_duplicates = sorted(
+            assembly for assembly, assembly_count in per_assembly.items()
+            if assembly_count > 1
+        )
+        if same_assembly_duplicates:
+            same_assembly_duplicate_count += 1
+
+        duplicates.append({
+            "full_name": name,
+            "metadata_definition_count": count,
+            "diagnostic_record_count": len(entries),
+            "assembly_names": assemblies,
+            "metadata_tokens": tokens,
+            "duplicate_within_same_assembly": bool(same_assembly_duplicates),
+            "same_assembly_duplicate_names": same_assembly_duplicates,
+        })
+
     # A whole-type selector deliberately resolves every matching context. Keep
-    # each unique selector once but preserve duplicate multiplicities as evidence.
+    # each unique selector once but preserve multiplicities and metadata evidence.
     unique_names = sorted(counts, key=lambda item: item.encode("utf-8"))
-    return unique_names, duplicates, len(selected)
+    diagnostic_missing_count = max(0, len(selected) - len(diagnostics))
+    return (
+        unique_names,
+        duplicates,
+        len(selected),
+        len(diagnostics),
+        diagnostic_missing_count,
+        same_assembly_duplicate_count,
+    )
 
 def root_type_name(name: str) -> str:
     # Nested IL2CPP types must share the same shard as their top-level owner,
@@ -59,7 +107,7 @@ def main() -> int:
     if args.shards < 1 or args.shards > 64:
         raise SystemExit("--shards must be between 1 and 64")
 
-    types, duplicate_type_names, raw_type_definition_count = read_types(args.types_file)
+    (types, duplicate_type_names, raw_type_definition_count, diagnostic_record_count,\n     diagnostic_missing_count, same_assembly_duplicate_name_count) = read_types(args.types_file)
     args.output.mkdir(parents=True, exist_ok=True)
     buckets: list[list[str]] = [[] for _ in range(args.shards)]
     for name in types:
@@ -75,6 +123,9 @@ def main() -> int:
         "raw_type_definition_count": raw_type_definition_count,
         "duplicate_type_name_count": len(duplicate_type_names),
         "duplicate_type_names": duplicate_type_names,
+        "diagnostic_record_count": diagnostic_record_count,
+        "diagnostic_missing_count": diagnostic_missing_count,
+        "same_assembly_duplicate_type_name_count": same_assembly_duplicate_name_count,
         "shards": [],
     }
 
@@ -100,6 +151,9 @@ def main() -> int:
         "total_type_count": len(types),
         "raw_type_definition_count": raw_type_definition_count,
         "duplicate_type_name_count": len(duplicate_type_names),
+        "diagnostic_record_count": diagnostic_record_count,
+        "diagnostic_missing_count": diagnostic_missing_count,
+        "same_assembly_duplicate_type_name_count": same_assembly_duplicate_name_count,
         "shard_count": args.shards,
         "counts": [len(bucket) for bucket in buckets],
         "manifest": str(manifest_path),

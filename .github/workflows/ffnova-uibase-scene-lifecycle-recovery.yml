@@ -108,6 +108,7 @@ jobs:
       - name: Audit each lifecycle method independently
         shell: bash
         run: |
+          set +e
           set -uo pipefail
           blocked=0
           audit() {

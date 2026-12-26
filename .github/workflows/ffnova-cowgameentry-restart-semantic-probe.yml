@@ -50,20 +50,32 @@ jobs:
           python3 Tools/RecoveryAudit/inspect_restart_references.py \
             --binary MC2IL_Input/libil2cpp.so \
             --output restart-semantic-probe/native-reference-map.json
+          arm-linux-gnueabihf-objdump -D -b binary -m arm \
+            --adjust-vma=0x00775150 --show-raw-insn \
+            restart-semantic-probe/class-init-helper.bin \
+            > restart-semantic-probe/class-init-helper.arm.asm
+          arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb \
+            --adjust-vma=0x00775150 --show-raw-insn \
+            restart-semantic-probe/class-init-helper.bin \
+            > restart-semantic-probe/class-init-helper.thumb.asm
           arm-linux-gnueabihf-objdump -d \
-            --start-address=0x00775150 --stop-address=0x00775250 \
+            --start-address=0x01E68A5C --stop-address=0x01E68BFC \
             MC2IL_Input/libil2cpp.so \
-            > restart-semantic-probe/class-init-helper.asm
+            > restart-semantic-probe/init-modules.arm.asm
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00A12384 --stop-address=0x00A124C4 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/refresh-config-data.arm.asm
           arm-linux-gnueabihf-objdump -d \
             --start-address=0x00A183A4 --stop-address=0x00A184B0 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/restart-references.asm
 
-      - name: Checkout exact tested MC2IL revision
+      - name: Checkout metadata reader with validated IL2CPP 24.1 field offsets
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 2ed29d59d562ebe511524f13f304eadf81b867a2
+          ref: 5a35682c647e82ddb1104e3c0f36912b987c0899
           path: mc2il
 
       - name: Set up .NET 10
@@ -75,7 +87,10 @@ jobs:
         run: dotnet build Tools/RecoveryAudit/RestartSemanticProbe/RestartSemanticProbe.csproj --configuration Release --nologo
 
       - name: Inspect exact method signatures and static flags
+        shell: bash
         run: |
+          set -euo pipefail
+          echo "Metadata reader revision: 5a35682c647e82ddb1104e3c0f36912b987c0899"
           dotnet run --no-build --configuration Release \
             --project Tools/RecoveryAudit/RestartSemanticProbe/RestartSemanticProbe.csproj -- \
             MC2IL_Input/libil2cpp.so MC2IL_Input/global-metadata.dat \

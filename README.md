@@ -177,3 +177,14 @@ Unity-client reachability from the VPS, or live Clash Squad gameplay.
 - Singleton module lifecycle regression tests [51960415170](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51960415170) passed registration order, idempotent Init, Cleanup and re-Init. Unity structure / Launcher GUID integrity [51965031128](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51965031128) passed.
 - PR #34 remains OPEN / NOT MERGED. No Unity Assets were changed in this round. No Unity Editor import/compile, Play Mode, APK, Garena authentication or online Clash Squad result is claimed.
 
+
+## Launcher closure chain — UIBaseController recovery (2026-12-26)
+
+- `GameStartup.instance` is a static COW.GameStartup field at offset +0; `GameStartup.CloseLauncher()` is an instance method at `0x010E9300` / token `0x0600DC1F`; its `m_LaucherController` field is `COW.UILauncherController` at offset +52.
+- Metadata confirms `COW.UILauncherController` inherits `GCommon.UIBaseController`; it does not declare `Close()` itself. The inherited `GCommon.UIBaseController.Close()` is `0x01E815E0` / token `0x0600FF14`.
+- `CloseLauncher` recovered to CIL. C# body confirms null-check, inherited `Close()`, and then nulling the controller field. Its C# audit is BLOCKED by 8 raw pointer dereferences and 4 static fallbacks.
+- `UIBaseController.Close()` recovered: 1,220 native bytes / 575 ISIL / 693 CIL, zero NotImplemented, stack audit passed and no analysis warnings. C# audit remains BLOCKED by 1 stack-category mismatch, 5 Unsafe.Read, 51 raw pointers and 13 native static fallbacks.
+- Its semantic flow removes root/parent links, closes child controllers recursively, calls OnUIClose, unparents the GameObject transform, sets IsClosed, calls OnUIDestory and OnUIDestroy, then destroys the GameObject. This is native-recovered flow; generated C# is not safe to integrate.
+- Full dependency artifact: [workflow 51969794648](https://github.com/seoryn-nova/ffnovaspace/actions/runs/51969794648), artifact `17920138684`, SHA-256 `62ee51bbd6a9d109bd7113d23e0e550a30846a422a323c149a0f00814a63199c`.
+- Scene metadata confirms UnityEngine.SceneManagement.Scene is a 4-byte value type with m_Handle:int32 at offset 0. The callback stack annotation `Expected VT, got I4` remains blocked until the actual CIL stack category is reconciled.
+- No Unity Assets changed; PR #34 remains open/unmerged; Unity compile, Play Mode, APK, login and online Clash Squad remain unverified.

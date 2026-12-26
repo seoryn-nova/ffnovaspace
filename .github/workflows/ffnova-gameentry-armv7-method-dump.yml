@@ -37,10 +37,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "a7adebb15848da7fc b90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | tr -d ' ' | sha256sum -c -
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
 
       - name: Test ELF32 ARM extraction logic
-        run: python3 -m unittest Tests/RecoveryAudit/test_dump_armv7_method.py -v
+        run: python3 Tests/RecoveryAudit/test_dump_armv7_method.py
 
       - name: Install ARMv7 disassembler
         run: |

@@ -37,6 +37,12 @@ internal static class Program
             DumpInstanceFields(context, "COW.COWGameEntry");
             DumpMethodsNamed(context, "LoadAndRun");
             DumpTypesContaining(context, "EnterFrontEndGame");
+            DumpTypesContaining(context, "COWGameEntry");
+            DumpTypesContaining(context, "COWGameBase");
+            DumpTypesContaining(context, "UILauncherController");
+            DumpTypesContaining(context, "UIBaseController");
+            DumpTypesContaining(context, "UIBaseScene");
+
             DumpTypesContaining(context, "GameStartup");
             DumpTypesContaining(context, "UILauncherController");
             DumpMethodsNamed(context, "Close");
@@ -169,7 +175,7 @@ internal static class Program
         foreach (var type in context.Metadata.typeDefs.Where(t =>
                      t.FullName != null && t.FullName.IndexOf(fragment, StringComparison.Ordinal) >= 0))
         {
-            Console.WriteLine($"NESTED_TYPE type={type.FullName} token=0x{type.Token:X8} has_cctor={type.HasCctor}");
+            Console.WriteLine($"NESTED_TYPE type={type.FullName} token=0x{type.Token:X8} base_type={type.BaseType} interface={((type.Attributes & TypeAttributes.Interface) != 0)} value_type={type.IsValueType} native_size={type.Size} has_cctor={type.HasCctor}");
             foreach (var method in type.Methods ?? Array.Empty<Il2CppMethodDefinition>())
             {
                 Console.WriteLine($"NESTED_METHOD type={type.FullName} name={method.Name} pointer=0x{method.MethodPointer:X8} static={method.IsStatic} slot={method.slot} token=0x{method.token:X8} signature={method.HumanReadableSignature}");

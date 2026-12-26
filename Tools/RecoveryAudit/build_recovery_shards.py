@@ -13,9 +13,9 @@ import collections
 from pathlib import Path
 
 
-def read_types(path: Path) -> list[str]:
+def read_types(path: Path) -> tuple[list[str], list[dict[str, object]], int]:
     selected: list[str] = []
-    for line_no, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         prefix = "TYPE_SELECTOR:"
         if not line.startswith(prefix):
             continue
@@ -28,12 +28,15 @@ def read_types(path: Path) -> list[str]:
         raise SystemExit(f"No TYPE_SELECTOR entries found in {path}")
 
     counts = collections.Counter(selected)
-    duplicates = sorted(name for name, count in counts.items() if count > 1)
-    if duplicates:
-        raise SystemExit("MC2IL type inventory contains duplicate full names: " + ", ".join(duplicates[:20]))
-
-    return sorted(selected, key=lambda item: item.encode("utf-8"))
-
+    duplicates = [
+        {"full_name": name, "metadata_definition_count": count}
+        for name, count in sorted(counts.items(), key=lambda pair: pair[0].encode("utf-8"))
+        if count > 1
+    ]
+    # A whole-type selector deliberately resolves every matching context. Keep
+    # each unique selector once but preserve duplicate multiplicities as evidence.
+    unique_names = sorted(counts, key=lambda item: item.encode("utf-8"))
+    return unique_names, duplicates, len(selected)
 
 def root_type_name(name: str) -> str:
     # Nested IL2CPP types must share the same shard as their top-level owner,
@@ -56,7 +59,7 @@ def main() -> int:
     if args.shards < 1 or args.shards > 64:
         raise SystemExit("--shards must be between 1 and 64")
 
-    types = read_types(args.types_file)
+    types, duplicate_type_names, raw_type_definition_count = read_types(args.types_file)
     args.output.mkdir(parents=True, exist_ok=True)
     buckets: list[list[str]] = [[] for _ in range(args.shards)]
     for name in types:
@@ -69,6 +72,9 @@ def main() -> int:
         "selection_rule": "sha256(UTF-8 top-level type name before the first +) first 8 bytes interpreted big-endian modulo shard count; nested types stay with their root",
         "shard_count": args.shards,
         "total_type_count": len(types),
+        "raw_type_definition_count": raw_type_definition_count,
+        "duplicate_type_name_count": len(duplicate_type_names),
+        "duplicate_type_names": duplicate_type_names,
         "shards": [],
     }
 
@@ -92,6 +98,8 @@ def main() -> int:
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(json.dumps({
         "total_type_count": len(types),
+        "raw_type_definition_count": raw_type_definition_count,
+        "duplicate_type_name_count": len(duplicate_type_names),
         "shard_count": args.shards,
         "counts": [len(bucket) for bucket in buckets],
         "manifest": str(manifest_path),

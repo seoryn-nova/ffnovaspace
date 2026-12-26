@@ -104,6 +104,7 @@ jobs:
           recover_one "GCommon.SingletonModuleAppContext::.cctor" "restart-dependencies/module-context-cctor"
           recover_one "COW.COWGameEntry::RefreshConfigData" "restart-dependencies/refresh-config-data"
           recover_one "COW.GameStartup::CloseLauncher" "restart-dependencies/close-launcher"
+          recover_one "GCommon.UIBaseController::Close" "restart-dependencies/ui-base-controller-close"
           recover_one "COW.COWGameEntry::EnterFrontEndGame" "restart-dependencies/enter-front-end-game"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor" "restart-dependencies/enter-front-end-game-closure-ctor"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" "restart-dependencies/enter-front-end-game-closure-action"
@@ -152,6 +153,12 @@ jobs:
             restart-dependencies/close-launcher/Assembly-CSharp.dll \
             >restart-dependencies/close-launcher/ilspy.stdout.log \
             2>restart-dependencies/close-launcher/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type "GCommon.UIBaseController" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/ui-base-controller-close/decompiled \
+            restart-dependencies/ui-base-controller-close/Assembly-CSharp.dll \
+            >restart-dependencies/ui-base-controller-close/ilspy.stdout.log \
+            2>restart-dependencies/ui-base-controller-close/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
             --no-dead-code \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
@@ -218,6 +225,9 @@ jobs:
           audit_one restart-dependencies/close-launcher/decompiled \
             "COW.GameStartup::CloseLauncher" \
             restart-dependencies/close-launcher/csharp-quality-report.json
+          audit_one restart-dependencies/ui-base-controller-close/decompiled \
+            "GCommon.UIBaseController::Close" \
+            restart-dependencies/ui-base-controller-close/csharp-quality-report.json
           echo "Standalone parent recovery is diagnostic only; official parent/closure audit uses the combined DLL below."
           echo "Standalone --recover-only closure slices are diagnostic only: their C# parent type can be stripped by ILSpy. Official closure source audits use the combined recovery DLL below."
           audit_one restart-dependencies/enter-front-end-game-combined/decompiled \

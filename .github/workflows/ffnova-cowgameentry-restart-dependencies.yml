@@ -137,24 +137,28 @@ jobs:
             >restart-dependencies/module-context-cctor/ilspy.stdout.log \
             2>restart-dependencies/module-context-cctor/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --no-dead-code \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/refresh-config-data/decompiled \
             restart-dependencies/refresh-config-data/Assembly-CSharp.dll \
             >restart-dependencies/refresh-config-data/ilspy.stdout.log \
             2>restart-dependencies/refresh-config-data/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --no-dead-code \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/enter-front-end-game/decompiled \
             restart-dependencies/enter-front-end-game/Assembly-CSharp.dll \
             >restart-dependencies/enter-front-end-game/ilspy.stdout.log \
             2>restart-dependencies/enter-front-end-game/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --no-dead-code \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/enter-front-end-game-closure-ctor/decompiled \
             restart-dependencies/enter-front-end-game-closure-ctor/Assembly-CSharp.dll \
             >restart-dependencies/enter-front-end-game-closure-ctor/ilspy.stdout.log \
             2>restart-dependencies/enter-front-end-game-closure-ctor/ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --no-dead-code \
             --type "COW.COWGameEntry" --languageversion CSharp7_3 \
             --outputdir restart-dependencies/enter-front-end-game-closure-action/decompiled \
             restart-dependencies/enter-front-end-game-closure-action/Assembly-CSharp.dll \

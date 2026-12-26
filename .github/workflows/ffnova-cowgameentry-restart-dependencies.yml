@@ -105,6 +105,7 @@ jobs:
           recover_one "COW.COWGameEntry::EnterFrontEndGame" "restart-dependencies/enter-front-end-game"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor" "restart-dependencies/enter-front-end-game-closure-ctor"
           recover_one "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" "restart-dependencies/enter-front-end-game-closure-action"
+          recover_one "COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" "restart-dependencies/enter-front-end-game-combined"
 
       - name: Decompile each recovered type
         timeout-minutes: 10
@@ -164,6 +165,13 @@ jobs:
             restart-dependencies/enter-front-end-game-closure-action/Assembly-CSharp.dll \
             >restart-dependencies/enter-front-end-game-closure-action/ilspy.stdout.log \
             2>restart-dependencies/enter-front-end-game-closure-action/ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --no-dead-code \
+            --type "COW.COWGameEntry" --languageversion CSharp7_3 \
+            --outputdir restart-dependencies/enter-front-end-game-combined/decompiled \
+            restart-dependencies/enter-front-end-game-combined/Assembly-CSharp.dll \
+            >restart-dependencies/enter-front-end-game-combined/ilspy.stdout.log \
+            2>restart-dependencies/enter-front-end-game-combined/ilspy.stderr.log
 
       - name: Audit all extracted methods and preserve every report
         shell: bash
@@ -208,6 +216,15 @@ jobs:
           audit_one restart-dependencies/enter-front-end-game-closure-action/decompiled \
             "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" \
             restart-dependencies/enter-front-end-game-closure-action/csharp-quality-report.json
+          audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
+            "COW.COWGameEntry::EnterFrontEndGame" \
+            restart-dependencies/enter-front-end-game-combined/enter-front-end-game-quality-report.json
+          audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
+            "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<EnterFrontEndGame>c__AnonStorey0" \
+            restart-dependencies/enter-front-end-game-combined/closure-ctor-quality-report.json
+          audit_one restart-dependencies/enter-front-end-game-combined/decompiled \
+            "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0" \
+            restart-dependencies/enter-front-end-game-combined/closure-action-quality-report.json
           echo "ALL_METHOD_AUDITS_COMPLETED=1 BLOCKED_REPORTS=$failed"
           exit "$failed"
 

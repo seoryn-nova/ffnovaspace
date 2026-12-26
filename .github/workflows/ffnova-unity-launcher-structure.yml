@@ -34,7 +34,11 @@ jobs:
             ProjectSettings/ProjectVersion.txt
             ProjectSettings/EditorBuildSettings.asset
             Tools/RecoveryAudit/validate_unity_launcher_structure.py
+            Tests/RecoveryAudit
           sparse-checkout-cone-mode: false
+
+      - name: Test Unity MonoScript path matching
+        run: python3 -m unittest Tests.RecoveryAudit.test_validate_unity_launcher_structure -v
 
       - name: Validate Launcher script GUIDs and build-scene paths
         run: |

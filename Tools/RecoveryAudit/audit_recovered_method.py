@@ -101,8 +101,9 @@ def balanced_end(source: str, start: int, opening: str, closing: str) -> int | N
 
 def extract_method_bodies(source: str, method_name: str) -> list[tuple[str, str]]:
     """Find block-bodied C# method declarations by name and return signature/body."""
+    boundary = r"\b" if method_name and (method_name[0].isalnum() or method_name[0] == "_") else ""
     token = re.compile(
-        r"\b" + re.escape(method_name) + r"(?:\s*<[^{}\n;]*>)?\s*\("
+        boundary + re.escape(method_name) + r"(?:\s*<[^{}\n;]*>)?\s*\("
     )
     found: list[tuple[str, str]] = []
     for match in token.finditer(source):
@@ -140,7 +141,11 @@ def extract_method_bodies(source: str, method_name: str) -> list[tuple[str, str]
 
 
 def find_type_files(root: Path, full_type_name: str) -> list[Path]:
-    simple_name = full_type_name.rsplit(".", 1)[-1]
+    # IL2CPP nested type names use '+', while decompiled C# declares the
+    # nested class by its local name inside the containing type.
+    outer_type, separator, nested_name = full_type_name.partition("+")
+    simple_name = nested_name.rsplit("+", 1)[-1] if separator else outer_type.rsplit(".", 1)[-1]
+    namespace = outer_type.rsplit(".", 1)[0] if "." in outer_type else ""
     candidates = []
     for path in sorted(root.rglob("*.cs")):
         try:
@@ -148,8 +153,6 @@ def find_type_files(root: Path, full_type_name: str) -> list[Path]:
         except OSError:
             continue
         if re.search(r"\bclass\s+" + re.escape(simple_name) + r"\b", source):
-            # Namespace-qualified matching where a namespace declaration is present.
-            namespace = full_type_name.rsplit(".", 1)[0] if "." in full_type_name else ""
             if not namespace or re.search(
                 r"\bnamespace\s+" + re.escape(namespace) + r"\b", source
             ):

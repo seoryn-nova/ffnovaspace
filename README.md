@@ -28,10 +28,25 @@ GitHub Actions currently provides repository-structure validation, config-archiv
 
 The release-critical implementation target remains a working online Clash Squad client/server path. Backend presence and protocol definitions are groundwork, not proof of live server compatibility.
 
-## Current source-recovery blocker (verified 2026-12-24)
+## Current source-recovery status (verified 2026-12-26)
 
-The checked-in Unity project currently has `Assets/Scripts.meta` but **no tracked `Assets/Scripts/` directory**. The generated `Assembly-CSharp.csproj` references source paths under `Assets\\Scripts\\*.cs`, so its presence is not proof that those source files are present or compilable from this checkout. The original gameplay C# source must be recovered and committed before claiming a complete Unity source project. The generated `Assembly-CSharp.csproj` contains **9,032** `Compile Include` entries under `Assets\\Scripts`, all unavailable in this checkout; its backup contains 9,209 entries. Neither project file includes the 29 reported FFNOVA system scripts. `FFNOVA.sln` currently declares **zero** projects.
+A partial, version-aligned C# source closure is now tracked under `Assets/Scripts/`:
+- **127 C# source files** and **127 matching .meta files** are currently tracked.
+- The restored subset includes Unity-2018-compatible NGUI sources, Launcher SDK / startup components, localization sources, and the custom FFNOVA network initializer.
+- This remains a dependency subset, not the complete original Unity source tree.
+- `Assembly-CSharp.csproj` contains **9,033 unique Compile Include paths** under `Assets/Scripts`; exact path comparison shows **8,922 referenced source paths are still absent** from the current tracked source set. The project file must not be treated as proof of source completeness.
+- The Launcher scene currently has 11 non-empty `m_Script` GUID references. Ten have matching tracked script metadata. The remaining unresolved reference is `COW.FrontEndClickEffect` with GUID `f769e1854050a0e418cf1e783fc7147c`; its source is pending complete recovery and audit.
+- A focused CI harness compiled 14 Launcher-core / FFNOVA transport source files against 31 recovered 1.62.2 reference assemblies using C# 7.3: **0 compiler errors, 1 warning**. The warning is in a test-only access stub. This is not a Unity Editor compile.
+- Repository structure validation passed for the source-closure update.
+- The full project has not yet been compiled by Unity 2018.4.11f1, and Launcher Play Mode, APK startup, and two-client online Clash Squad have not been verified.
 
-The older `Reports/FFNOVA/Phase2A/SCRIPT_GUID_REFERENCE_AUDIT.csv` must not be used as a repair input: its header has 9 columns but its rows contain 8 fields, and the referenced-script column contains the literal `UNKNOWN_GUID`. A fresh audit must parse the Unity YAML `m_Script` GUIDs and match them to actual `.cs.meta` files.
+The earlier `Reports/FFNOVA/Phase2A/SCRIPT_GUID_REFERENCE_AUDIT.csv` remains unsuitable as a repair input: its header has 9 columns but its rows contain 8 fields, and the referenced-script column contains the literal `UNKNOWN_GUID`. Future repairs must parse Unity YAML `m_Script` GUIDs and match them to actual tracked `.cs.meta` files.
 
-The recovery pipeline is now focused on confirmed Free Fire 1.62.2 method selectors for player weapons/network, skills, Clash Squad room/map rules, network encryption, and config/CSV decryption. Recovered sources are not considered complete until the workflow emits them, they are reviewed, and they are added to `Assets/Scripts` with matching Unity metadata.
+The current source-recovery pipeline targets confirmed Free Fire 1.62.2 types and methods. Recovered C# is not considered complete until its CIL audit is clear, its generated source passes static review, it is added under `Assets/Scripts` with the original Unity GUID, and the Launcher dependency closure compiles in the Unity Editor.
+
+## Launcher gateway configuration note (verified 2026-12-26)
+
+The Launcher scene contains a gateway endpoint of `10.21.248.113:39001`. The backend executable defaults to `127.0.0.1:7777`, so deployment must explicitly bind the backend to a reachable address and port matching the client configuration. The backend security check also requires TLS for any non-loopback listener. The Launcher scene's `NetworkInitializer` is therefore configured to use TLS; its blank TLS server name falls back to the configured IP, so the server certificate must include that IP as a SAN or the scene must be configured with the certificate's DNS name. Do not disable certificate validation to work around a mismatch.
+
+The custom FFNOVA TCP handshake is an FFNOVA guest-session protocol, not Garena's original Free Fire 1.62.2 wire protocol. It does not establish native in-match movement, combat, or state replication.
+

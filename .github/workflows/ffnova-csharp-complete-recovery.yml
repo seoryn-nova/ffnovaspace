@@ -245,7 +245,7 @@ jobs:
           name: ffnova-1-62-2-assembly-csharp-shard-${{ matrix.shard }}
           path: |
             recovery-out/**
-            selector-input/selector-shards/selectors-${{ matrix.shard }}.txt
+            selector-input/selector-shards/selectors-*.txt
           if-no-files-found: warn
           retention-days: 30
 

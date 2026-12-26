@@ -194,6 +194,12 @@ def main() -> int:
         "expected_type_count": int(manifest["total_type_count"]),
         "observed_unique_selector_count": len(all_selectors),
         "duplicate_selector_count_detected": duplicates,
+        "raw_type_definition_count": int(manifest.get("raw_type_definition_count", manifest["total_type_count"])),
+        "diagnostic_record_count": int(manifest.get("diagnostic_record_count", 0)),
+        "diagnostic_missing_count": int(manifest.get("diagnostic_missing_count", 0)),
+        "duplicate_type_name_count": int(manifest.get("duplicate_type_name_count", 0)),
+        "same_assembly_duplicate_type_name_count": int(manifest.get("same_assembly_duplicate_type_name_count", 0)),
+        "duplicate_type_names": manifest.get("duplicate_type_names", []),
         "failed_or_incomplete_shards": failed_shards,
         "shards": shard_results,
         "merged_source_file_count": copied_sources,
@@ -216,6 +222,9 @@ def main() -> int:
     print(json.dumps({
         "expected_type_count": report["expected_type_count"],
         "observed_unique_selector_count": report["observed_unique_selector_count"],
+        "duplicate_type_name_count": report["duplicate_type_name_count"],
+        "same_assembly_duplicate_type_name_count": report["same_assembly_duplicate_type_name_count"],
+        "diagnostic_missing_count": report["diagnostic_missing_count"],
         "failed_or_incomplete_shards": failed_shards,
         "merged_source_file_count": copied_sources,
         "merged_reference_assembly_count": copied_references,
@@ -226,7 +235,14 @@ def main() -> int:
         "integration_ready": False,
     }, indent=2))
 
-    if duplicates or len(all_selectors) != report["expected_type_count"] or failed_shards or collisions:
+    if (
+        duplicates
+        or len(all_selectors) != report["expected_type_count"]
+        or failed_shards
+        or collisions
+        or report["diagnostic_missing_count"] > 0
+        or report["same_assembly_duplicate_type_name_count"] > 0
+    ):
         return 2
     if semantic_failures:
         return 3

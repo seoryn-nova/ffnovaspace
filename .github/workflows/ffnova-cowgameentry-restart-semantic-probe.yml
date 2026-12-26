@@ -71,6 +71,14 @@ jobs:
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/enter-front-end-game.arm.asm
           arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00A184CC --stop-address=0x00A184D4 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/enter-front-end-game-closure-ctor.arm.asm
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00A184F0 --stop-address=0x00A185A8 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/enter-front-end-game-closure-callback.arm.asm
+          arm-linux-gnueabihf-objdump -d \
             --start-address=0x00A183A4 --stop-address=0x00A184B0 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/restart-references.asm

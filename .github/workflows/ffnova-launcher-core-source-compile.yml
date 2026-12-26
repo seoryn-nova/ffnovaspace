@@ -1,0 +1,200 @@
+name: FFNOVA Launcher Core Source Compile (Unity 2018 / C# 7.3)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-launcher-core-source-compile.yml'
+      - 'Assets/Scripts/UILabel.cs'
+      - 'Assets/Scripts/NetworkInitializer.cs'
+      - 'Assets/Scripts/COW/PlatformType.cs'
+      - 'Assets/Scripts/COW/SDKType.cs'
+      - 'Assets/Scripts/COW/SDKManager.cs'
+      - 'Assets/Scripts/COW/GameStartup.cs'
+      - 'Assets/Scripts/COW/AppsFlyerObject.cs'
+      - 'Assets/Scripts/COW/AppsFlyerMgr.cs'
+      - 'Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs'
+      - 'Assets/Scripts/COW/GlobalUIEditorHelper.cs'
+      - 'Assets/Scripts/COW/LocGlobalComponent.cs'
+      - 'Assets/Scripts/COW/LocComponent.cs'
+      - 'Assets/Scripts/COW/LocManager.cs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ffnova-launcher-core-source-compile
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Launcher core source closure from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts/UILabel.cs
+            Assets/Scripts/NetworkInitializer.cs
+            Assets/Scripts/COW/PlatformType.cs
+            Assets/Scripts/COW/SDKType.cs
+            Assets/Scripts/COW/SDKManager.cs
+            Assets/Scripts/COW/GameStartup.cs
+            Assets/Scripts/COW/AppsFlyerObject.cs
+            Assets/Scripts/COW/AppsFlyerMgr.cs
+            Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs
+            Assets/Scripts/COW/GlobalUIEditorHelper.cs
+            Assets/Scripts/COW/LocGlobalComponent.cs
+            Assets/Scripts/COW/LocComponent.cs
+            Assets/Scripts/COW/LocManager.cs
+          sparse-checkout-cone-mode: false
+
+      - name: Download recovered Free Fire 1.62.2 reference assemblies
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-launcher-type-sdk_manager-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 51849990814
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: refs
+
+      - name: Build test-only same-assembly access shims
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p SourceCompile
+          cat > SourceCompile/AccessStubs.cs <<'CS'
+          using System;
+          using GCommon;
+          using message;
+          using UnityEngine;
+
+          // Test-only shims for internals normally compiled into Assembly-CSharp.
+          // These are never copied to Assets.
+          namespace GCommon
+          {
+              public class UIBaseController : MonoBehaviour
+              {
+                  public void Close() { }
+                  public void UIOpen() { }
+              }
+
+              internal class GameEngine : MonoBehaviour
+              {
+                  public static Action<string, string> BugReportSetKeyValue;
+              }
+          }
+
+          namespace COW
+          {
+              internal class UILauncherController : GCommon.UIBaseController
+              {
+                  public bool IsRestart;
+                  public Action OnLaunchGame;
+                  public Func<string, Type, GCommon.UIBaseController> OnCreateMessageBox;
+              }
+
+              internal class HttpRequestMonitor : IHttpManagerMonitor
+              {
+                  public ulong LoginTime;
+                  private static readonly HttpRequestMonitor _instance = new HttpRequestMonitor();
+                  public static HttpRequestMonitor Instance { get { return _instance; } }
+                  public void OnStartRequest(HttpManager.EHttpChannel channel, HttpRequest request) { }
+                  public void OnEndRequest(HttpManager.EHttpChannel channel, string command, bool hasNext) { }
+                  public void OnUnauthorized(HttpManager.EHttpChannel channel) { }
+                  public void OnRetryFailed(HttpManager.EHttpChannel channel, HttpRequest request) { }
+                  public bool IsQueueningHttpMessageType(ServiceMessageTypeHTTP type, ref HttpRequest request) { return false; }
+                  public void OnApplicationResume() { }
+              }
+
+              internal class UIModelManager : SingletonModule<UIModelManager>
+              {
+                  protected override void OnInit() { }
+                  protected override void OnCleanup() { }
+                  public T GetModel<T>() where T : class { return default(T); }
+              }
+
+              internal class UIModelLogin
+              {
+                  public enum ELogoutType { Exception }
+                  public string DeviceUniqueIdentifier { get; set; }
+                  public void RequestLogout(ELogoutType type) { }
+              }
+          }
+          CS
+
+      - name: Prepare C# 7.3 integration harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.sax.saxutils as xml
+          refs = Path("refs")
+          excluded = {"mscorlib.dll", "system.dll", "system.core.dll", "system.xml.dll", "mono.security.dll", "unity.tasks.dll"}
+          dlls = sorted(p for p in refs.glob("*.dll") if p.name.lower() not in excluded)
+          for name in ["Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll"]:
+              if not (refs / name).is_file():
+                  raise SystemExit(f"Missing recovered reference: {name}")
+          sources = [
+              "../Assets/Scripts/UILabel.cs",
+              "../Assets/Scripts/NetworkInitializer.cs",
+              "../Assets/Scripts/COW/PlatformType.cs",
+              "../Assets/Scripts/COW/SDKType.cs",
+              "../Assets/Scripts/COW/SDKManager.cs",
+              "../Assets/Scripts/COW/GameStartup.cs",
+              "../Assets/Scripts/COW/AppsFlyerObject.cs",
+              "../Assets/Scripts/COW/AppsFlyerMgr.cs",
+              "../Assets/Scripts/GarenaMSDK/GarenaMSDKMgr.cs",
+              "../Assets/Scripts/COW/GlobalUIEditorHelper.cs",
+              "../Assets/Scripts/COW/LocGlobalComponent.cs",
+              "../Assets/Scripts/COW/LocComponent.cs",
+              "../Assets/Scripts/COW/LocManager.cs",
+              "AccessStubs.cs",
+          ]
+          references = [
+              f'<Reference Include="{xml.escape(p.stem)}"><HintPath>../refs/{xml.escape(p.name)}</HintPath><Private>false</Private></Reference>'
+              for p in dlls
+          ]
+          project = """<Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net471</TargetFramework>
+              <LangVersion>7.3</LangVersion>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+              <NoWarn>0436;0618</NoWarn>
+              <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(references) + """
+            </ItemGroup>
+            <ItemGroup>
+              """ + "\n".join(f'<Compile Include="{xml.escape(s)}" />' for s in sources) + """
+            </ItemGroup>
+          </Project>
+          """
+          Path("SourceCompile/LauncherCore.csproj").write_text(project, encoding="utf-8")
+          print(f"Prepared {len(sources)} sources and {len(dlls)} recovered references.")
+          print("LocLang remains from the recovered 1.62.2 reference assembly in this test to avoid duplicate type identity.")
+          PY
+
+      - name: Compile Launcher core and custom FFNOVA transport together
+        run: dotnet build SourceCompile/LauncherCore.csproj --configuration Release --nologo
+
+      - name: Scope and limitations
+        if: always()
+        run: |
+          {
+            echo "### Scope"
+            echo "- This checks C# 7.3 integration of Launcher startup, SDK, AppsFlyer, Garena wrapper, localization bridge, UILabel, and FFNOVA custom TCP initializer."
+            echo "- The recovered APK assemblies are metadata/reference inputs; this is not an actual Unity Editor build."
+            echo "- It does not prove the Free Fire native network protocol or in-match gameplay replication."
+          } >> "$GITHUB_STEP_SUMMARY"

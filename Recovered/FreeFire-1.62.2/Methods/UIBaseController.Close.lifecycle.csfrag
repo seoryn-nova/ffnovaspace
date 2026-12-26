@@ -1,0 +1,92 @@
+// Semantic source fragment reconstructed from Free Fire 1.62.2 native ARMv7.
+// This is NOT a drop-in Unity source file: the original GCommon.UIBaseController
+// class source, MonoScript identity, field serialization and scene references
+// still require project-wide validation.
+//
+// Evidence:
+//   UIBaseController.Close       0x01E815E0 / token 0x0600FF14
+//   UIBaseController.RemoveChild 0x01E81B18 / token 0x0600FF1C
+//   UIBaseScene.RemoveRootController 0x01E81AA4 / token 0x0600FF79
+//   UIBaseScene.Instance         static field, type UIBaseScene, offset +8
+//   UIBaseScene.m_RootControllers instance List<UIBaseController>, offset +8
+//   UIBaseController.ParentController instance offset +12
+//   UIBaseController.IsClosed    instance bool offset +18
+//   UIBaseController.IsRootController instance bool offset +19
+//   UIBaseController.m_ChildControllers instance List<UIBaseController>, offset +20
+//
+// Preserve this exact order: unlink before recursing; clear each child's parent
+// and remove index zero before invoking that child's Close().
+
+public void Close()
+{
+    if (IsClosed)
+        return;
+
+    if (IsRootController)
+    {
+        UIBaseScene scene = UIBaseScene.Instance;
+        if (scene != null)
+            scene.RemoveRootController(this);
+    }
+
+    UIBaseController parent = ParentController;
+    if (parent != null)
+        parent.RemoveChild(this);
+
+    List<UIBaseController> children = m_ChildControllers;
+    if (children != null)
+    {
+        while (children.Count > 0)
+        {
+            UIBaseController child = children[0];
+            child.ParentController = null;
+            children.RemoveAt(0);
+            if (child != null)
+                child.Close();
+
+            children = m_ChildControllers;
+            if (children == null)
+                break;
+        }
+    }
+
+    OnUIClose();
+
+    if (this != null && gameObject != null)
+    {
+        Transform currentTransform = gameObject.transform;
+        if (currentTransform != null)
+            currentTransform.parent = null;
+    }
+
+    IsClosed = true;
+    OnUIDestory();
+    OnUIDestroy();
+
+    if (this != null && gameObject != null)
+        UnityEngine.Object.Destroy(gameObject);
+}
+
+public void RemoveChild(UIBaseController controller)
+{
+    if (this != null && m_ChildControllers != null)
+        m_ChildControllers.Remove(controller);
+}
+
+public void RemoveRootController(UIBaseController controller)
+{
+    if (this != null && m_RootControllers != null)
+        m_RootControllers.Remove(controller);
+}
+
+protected virtual void OnUIClose()
+{
+}
+
+protected virtual void OnUIDestory()
+{
+}
+
+protected virtual void OnUIDestroy()
+{
+}

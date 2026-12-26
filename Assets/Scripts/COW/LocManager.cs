@@ -209,6 +209,56 @@ namespace GCommon
                 m_LocTextTranslations = new List<string>(m_LocTextTranslations);
         }
 
+        public void UnloadUselessData()
+        {
+            const uint lobbyOnlyFlag = 1u << 24;
+            List<string> nameKeysToMark = new List<string>();
+            List<int> hashKeysToMark = new List<int>();
+
+            // Preserve the native two-pass behavior: collect keys while
+            // enumerating, clear the shared string slot, then mark dictionary
+            // entries only after enumeration has finished.
+            foreach (KeyValuePair<string, uint> entry in m_LocTextName)
+            {
+                if ((entry.Value & lobbyOnlyFlag) == 0)
+                    continue;
+
+                int index = (int)(entry.Value & LocTextIdxMask);
+                if (index >= 0 && index < m_LocTextTranslations.Count)
+                    ReplaceTranslationAtIndex(index, string.Empty);
+
+                nameKeysToMark.Add(entry.Key);
+            }
+
+            for (int i = 0; i < nameKeysToMark.Count; i++)
+            {
+                string key = nameKeysToMark[i];
+                uint flags;
+                if (m_LocTextName.TryGetValue(key, out flags))
+                    m_LocTextName[key] = flags | LocTextFlagCleared;
+            }
+
+            foreach (KeyValuePair<int, uint> entry in m_LocTextHash)
+            {
+                if ((entry.Value & lobbyOnlyFlag) == 0)
+                    continue;
+
+                int index = (int)(entry.Value & LocTextIdxMask);
+                if (index >= 0 && index < m_LocTextTranslations.Count)
+                    ReplaceTranslationAtIndex(index, string.Empty);
+
+                hashKeysToMark.Add(entry.Key);
+            }
+
+            for (int i = 0; i < hashKeysToMark.Count; i++)
+            {
+                int key = hashKeysToMark[i];
+                uint flags;
+                if (m_LocTextHash.TryGetValue(key, out flags))
+                    m_LocTextHash[key] = flags | LocTextFlagCleared;
+            }
+        }
+
         public void AddTranslation(string translation, bool use_new = true, bool is_hotfix = false)
         {
             // The native implementation gates the XML localization parser behind

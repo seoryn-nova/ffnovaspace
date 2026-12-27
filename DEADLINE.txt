@@ -2848,3 +2848,77 @@ recovered output to the Unity project until all gates above pass.
 ======================================================================
 END CHECKPOINT #60
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #61 — ARMv7 field recovery + gated full rebuild — 2026-12-27
+======================================================================
+
+MC2IL recovery engine:
+  Active branch: ffnova-aapcs-vfp-safeguard-20261227
+  Latest tested commit: ec0ac2f2d545deb9024144ae90da3f478d423ddd
+  Latest CI run: 52120235800 — SUCCESS
+  Build: succeeded
+  Unit tests: 432 total / 431 succeeded / 0 failed / 1 diagnostic skipped
+
+  New confirmed behavior:
+    - ARMv7 native field-offset resolution is now invoked during method analysis
+      rather than being restricted to ARM64.
+    - A dedicated 32-bit fixture test now sets the test binary pointer size
+      to 4 bytes and verifies that a known metadata field offset becomes a
+      managed FieldReference.
+    - The test-fixture pointer-width mistake was corrected; latest CI passed.
+
+Full Assembly-CSharp recovery rerun:
+  FFNOVA workflow: 52120700834
+  Triggering commit: f4cefd2779c2a27250ad8f25294d7e1fe3626d80
+  Exact MC2IL engine pin in all four workflow references:
+    ec0ac2f2d545deb9024144ae90da3f478d423ddd
+  Exact input remains the Free Fire 1.62.2 Android ARMv7 libil2cpp.so
+  and global-metadata.dat already validated by the workflow.
+  Type discovery: complete; 11,492 Assembly-CSharp type selectors exported;
+  16 deterministic shards produced.
+  Last observed state: discovery job succeeded; 8 shard jobs running and
+  8 queued. No new shard audit result is yet confirmed at this checkpoint.
+
+Prior engine-pin recovery run (do NOT integrate):
+  FFNOVA workflow: 52107423178
+  Engine used: 066fa939c92713302cca16533877858ead2c4ecf
+  All 16 recovery shard jobs failed their semantic/source gates.
+  Example shard 0:
+    - 714 selected types
+    - 4,007 selected metadata methods audited; no missing method records
+    - 3,384 Generated
+    - 425 GeneratedWithNotImplemented
+    - 110 GeneratedWithWarnings
+    - 88 NoManagedBody
+    - 535 codegen/stack failures
+    - static C# screen: 6,348 stack-category mismatch comments,
+      2,141 Unsafe.Read calls, 9 null-pointer dereferences
+  Source extraction succeeded, but the output was BLOCKED. It was not
+  merged into Assets and must not be treated as complete restoration.
+
+PR / integration state:
+  MC2IL PR #39 remains draft/open/unmerged:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/39
+  No recovered C# was copied into Unity Assets.
+  No Unity Editor compile, Launcher smoke test, Play Mode, APK, login,
+  backend handshake, or online Clash Squad test has passed.
+
+Next work:
+  1. Finish all 16 shards on workflow 52120700834.
+  2. Review every shard's method audit, CIL/stack failures, C# source screen,
+     and reference assembly output; do not relax gates to force a green run.
+  3. Fix newly exposed ARMv7 pointer/field/stack semantics at source level,
+     add regression fixtures, and rerun MC2IL CI.
+  4. Regenerate any blocked shards and merge only after all 16 pass coverage,
+     code-generation, source-quality, collision, and duplicate-type checks.
+  5. Compile against Unity 2018.4.11f1 / C# 7.3 and validate GUIDs,
+     serialized fields, scenes, prefabs, execution order and runtime bindings.
+  6. Run Unity Editor import/compile, Launcher smoke test, Play Mode,
+     and finally online Clash Squad with the intended backend.
+
+Checkpoint status: IN PROGRESS — NOT INTEGRATION READY.
+======================================================================
+END CHECKPOINT #61
+======================================================================

@@ -30,6 +30,7 @@ jobs:
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
             Tools/RecoveryAudit/build_recovery_shards.py
+            Tools/RecoveryAudit/test_recovery_shards.py
           sparse-checkout-cone-mode: false
 
       - name: Verify Free Fire 1.62.2 ARMv7 inputs
@@ -291,8 +292,16 @@ jobs:
 
           if quality.get("quality") in {"NO_SOURCE", "BLOCKED"}:
               raise SystemExit("Static C# source screen is blocked; shard is not eligible for integration.")
+          if not summary.get("selected_type_method_coverage_complete", False):
+              raise SystemExit("Selected type-to-method audit coverage is incomplete.")
+          if summary.get("selected_missing_metadata_method_count", 0):
+              raise SystemExit("One or more expected metadata methods have no recovery audit entry.")
+          if summary.get("selected_unexpected_metadata_method_count", 0):
+              raise SystemExit("Recovery audit contains unexpected metadata method entries.")
           if summary.get("selected_methods_with_codegen_or_stack_failures", 0):
               raise SystemExit("One or more selected methods have code-generation/stack-audit failures.")
-          print("Recovery artifact passed the narrow extraction/source screen.")
+          if summary.get("source_file_count", 0) == 0:
+              raise SystemExit("No C# source files were emitted for this non-empty type shard.")
+          print("Recovery artifact passed metadata coverage, method integrity and source extraction gates.")
           print("This is not Unity compilation or original-game behavioral equivalence.")
           PY

@@ -36,6 +36,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Validate merge and compile tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            Tools/RecoveryAudit/audit_recovered_csharp.py \
+            Tools/RecoveryAudit/merge_recovery_shards.py \
+            Tools/RecoveryAudit/compile_recovered_csharp73.py
+
       - name: Download exact selector manifest
         uses: actions/download-artifact@v4
         with:

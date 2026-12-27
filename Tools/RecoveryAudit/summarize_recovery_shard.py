@@ -128,6 +128,13 @@ def main() -> int:
         "source_file_count": summary["source_file_count"],
         "integration_ready": False,
     }, indent=2))
+
+    if not summary["selected_type_method_coverage_complete"]:
+        return 2
+    if summary["selected_methods_with_codegen_or_stack_failures"]:
+        return 3
+    if not summary["source_file_count"]:
+        return 4
     return 0
 
 

@@ -58,7 +58,6 @@ def read_types(path: Path):
         if len(roots) == 1:
             root_by_name[name] = roots[0]
         elif len(roots) > 1:
-            # The merge gate will reject same-assembly duplicate full names.
             root_by_name[name] = roots[0]
 
     for name, count in sorted(counts.items(), key=lambda item: item[0].encode("utf-8")):
@@ -66,15 +65,9 @@ def read_types(path: Path):
             continue
 
         records = diagnostics_by_name.get(name, [])
-        assemblies = sorted({
-            str(record.get("Assembly", "")) for record in records
-        })
-        tokens = sorted({
-            str(record.get("MetadataToken", "")) for record in records
-        })
-        roots = sorted({
-            str(record.get("RootFullName", "")) for record in records
-        })
+        assemblies = sorted({str(record.get("Assembly", "")) for record in records})
+        tokens = sorted({str(record.get("MetadataToken", "")) for record in records})
+        roots = sorted({str(record.get("RootFullName", "")) for record in records})
         per_assembly = collections.Counter(
             str(record.get("Assembly", "")) for record in records
         )
@@ -172,6 +165,7 @@ def main() -> int:
         "same_assembly_duplicate_type_name_count": same_assembly_duplicate_type_name_count,
         "root_type_mapping_count": len(root_by_name),
         "root_type_mapping_sha256": hashlib.sha256(root_mapping_json.encode("utf-8")).hexdigest(),
+        "root_type_mapping": root_by_name,
         "shards": [],
     }
 

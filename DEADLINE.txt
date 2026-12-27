@@ -2713,3 +2713,77 @@ Next:
 ======================================================================
 END CHECKPOINT #58
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #59 — CYCLE-SAFE SHARDED RECOVERY PIPELINE
+Date: 2026-12-27 (Africa/Algiers)
+======================================================================
+
+Target remains Free Fire 1.62.2 / Unity 2018.4.11f1 / ARMv7 IL2CPP
+metadata 24.1. Do not mix OB37 into this target.
+
+Confirmed MC2IL recovery branch:
+  ffnova-sharded-recovery-proven-registration-20261226
+  Current tested commit at checkpoint:
+  bc73ad977d344ce71c03d7f73e3d54672c12d3a5
+
+MC2IL CI:
+  - Run 52069311892: success (cycle-safe IL2CPP type-name recursion guard).
+  - Run 52069376879: success (recursive type-name regression tests).
+  - Run 52069399940: success (same regression test commit).
+  The regression tests cover recursive generic type identities, re-entry
+  after traversal unwinds, and distinct IL2CPP type kinds sharing a datapoint.
+
+Recovery defects found and addressed:
+  1. Full Assembly-CSharp monolithic run was previously cancelled after
+     20,808 / 86,789 methods due the long single-job execution.
+  2. New per-type sharding initially found duplicate full names and
+     ambiguous diagnostics. Inventory now filters to metadata-defined
+     Assembly-CSharp TypeDefs, emits JSON diagnostics with declaring-root
+     and token identity, and shards nested types with their metadata root.
+  3. Sharded run exposed a real StackOverflow in generic type display-name
+     recursion in LibMC2ILUtils.GetTypeName/GetGenericTypeParamNames.
+     A path-aware recursion guard was added and passes MC2IL CI.
+  4. The standalone MC2IL_Input binary/metadata hashes are checked directly:
+       libil2cpp.so:
+       A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2
+       global-metadata.dat:
+       072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69
+     Recovery CLI now explicitly forces these paths and Unity 2018.4.11f1,
+     rather than silently trusting APK-embedded file identity.
+  5. Per-type TypeCoverage is now written in recovery-audit.json. It records
+     expected, audited, missing, and unexpected metadata method definitions.
+
+FFNOVA pipeline changes on main:
+  - New 16-shard matrix workflow:
+    .github/workflows/ffnova-csharp-complete-recovery.yml
+  - Merge, method/type coverage and C# 7.3 compile workflow:
+    .github/workflows/ffnova-csharp-recovery-merge.yml
+  - Sharding uses JSON type diagnostics and metadata-declared top-level roots.
+  - Per-shard gate rejects incomplete type/method audit coverage, missing
+    source output, CIL stack failures, codegen/NotImplemented and warning
+    statuses.
+  - Merge gate checks all 16 shards, exact selector coverage, root source
+    count, type/method audit coverage, no duplicate Assembly-CSharp type
+    identities, no source collisions, and C# 7.3 compilation.
+
+Latest recovery attempt:
+  FFNOVA workflow run 52070353050
+  Commit b660d7a31978044b2a54c6d949c705095fa63941
+  Current stage at checkpoint: MC2IL build after successful input hash
+  validation, source revision verification, and recovery-tool regression
+  tests. The complete Assembly-CSharp extraction has NOT yet completed.
+  No full recovered-source artifact, Unity compile, scene integration,
+  original-game runtime parity, online login, or Clash Squad validation
+  is claimed at this checkpoint.
+
+Do not mark FFNOVA complete or integrate unverified decompiler output into
+Assets/Scripts. Preserve existing Unity .meta GUIDs and serialized bindings.
+The remaining acceptance gates are full 16-shard success, merged method
+coverage, C# 7.3 compile, semantic/native review, Unity 2018 Editor compile,
+Launcher/Play Mode smoke test, and scene/prefab binding validation.
+
+======================================================================
+END CHECKPOINT #59
+======================================================================

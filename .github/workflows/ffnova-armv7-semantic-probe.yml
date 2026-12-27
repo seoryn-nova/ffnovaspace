@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 8b9e841dd39f56bd795c8e062686b579e5458ea3
+          ref: 19aa74fda3a6ff875527802cdf107fff0e86a89e
           path: mc2il
 
       - name: Verify instrumented source revision
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="8b9e841dd39f56bd795c8e062686b579e5458ea3"
+          expected="19aa74fda3a6ff875527802cdf107fff0e86a89e"
           test "$actual" = "$expected"
           echo "MC2IL semantic trace revision: $actual"
 
@@ -130,7 +130,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ffnova-armv7-semantic-probe
+          name: ffnova-armv7-call-target-trace
           path: |
             diagnostic-types.txt
             recovery-out/**

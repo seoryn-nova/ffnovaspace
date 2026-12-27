@@ -140,8 +140,21 @@ def main() -> int:
         if summary_path.is_file():
             try:
                 row["shard_summary"] = json.loads(summary_path.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                row["shard_summary"] = {"error": "invalid JSON"}
+                row["recursive_type_name_warning_count"] = int(
+                    row["shard_summary"].get("recursive_type_name_warning_count", 0)
+                )
+                row["recursive_type_name_warning_keys"] = row["shard_summary"].get(
+                    "recursive_type_name_warning_keys", []
+                )
+                row["function_pointer_warning_count"] = int(
+                    row["shard_summary"].get("function_pointer_warning_count", 0)
+                )
+                row["missing_primitive_type_warning_count"] = int(
+                    row["shard_summary"].get("missing_primitive_type_warning_count", 0)
+                )
+            except (json.JSONDecodeError, TypeError, ValueError):
+                row["shard_summary"] = {"error": "invalid JSON or invalid resolution diagnostics"}
+                row["recursive_type_name_warning_count"] = -1
 
         if quality_path.is_file():
             try:
@@ -179,6 +192,23 @@ def main() -> int:
     )
     root_mapping = manifest.get("root_type_mapping", {})
     expected_root_source_count = len(set(root_mapping.values())) if isinstance(root_mapping, dict) else 0
+
+    recursive_type_name_warning_shards = [
+        row["shard"] for row in shard_results
+        if row.get("recursive_type_name_warning_count", 0) != 0
+    ]
+    recursive_type_name_warning_count = sum(
+        max(0, int(row.get("recursive_type_name_warning_count", 0)))
+        for row in shard_results
+    )
+    function_pointer_warning_count = sum(
+        max(0, int(row.get("function_pointer_warning_count", 0)))
+        for row in shard_results
+    )
+    missing_primitive_type_warning_count = sum(
+        max(0, int(row.get("missing_primitive_type_warning_count", 0)))
+        for row in shard_results
+    )
 
     duplicates = len(all_selectors) != sum(int(s["type_count"]) for s in manifest["shards"])
     failed_shards = [
@@ -267,6 +297,10 @@ def main() -> int:
         "selected_audited_metadata_method_count": selected_audited_methods,
         "selected_missing_metadata_method_count": selected_missing_methods,
         "selected_unexpected_metadata_method_count": selected_unexpected_methods,
+        "recursive_type_name_warning_count": recursive_type_name_warning_count,
+        "recursive_type_name_warning_shards": recursive_type_name_warning_shards,
+        "function_pointer_warning_count": function_pointer_warning_count,
+        "missing_primitive_type_warning_count": missing_primitive_type_warning_count,
         "selected_type_method_coverage_complete": (
             not missing_coverage_types
             and not duplicate_coverage_types
@@ -308,6 +342,10 @@ def main() -> int:
         "selected_audited_metadata_method_count": selected_audited_methods,
         "selected_missing_metadata_method_count": selected_missing_methods,
         "selected_type_method_coverage_complete": report["selected_type_method_coverage_complete"],
+        "recursive_type_name_warning_count": report["recursive_type_name_warning_count"],
+        "recursive_type_name_warning_shards": report["recursive_type_name_warning_shards"],
+        "function_pointer_warning_count": report["function_pointer_warning_count"],
+        "missing_primitive_type_warning_count": report["missing_primitive_type_warning_count"],
         "failed_or_incomplete_shards": failed_shards,
         "merged_source_file_count": copied_sources,
         "merged_reference_assembly_count": copied_references,
@@ -329,6 +367,8 @@ def main() -> int:
         or report["root_type_mapping_count"] != report["expected_type_count"]
         or report["merged_source_file_count"] != report["expected_root_source_count"]
         or not report["selected_type_method_coverage_complete"]
+        or report["recursive_type_name_warning_count"] > 0
+        or report["recursive_type_name_warning_shards"]
     ):
         return 2
     if semantic_failures:

@@ -3009,3 +3009,55 @@ integration readiness or successful runtime playability is made here.
 ======================================================================
 END CHECKPOINT #62
 ======================================================================
+
+======================================================================
+CHECKPOINT #63 — ARMv7 audit test hardening — 2026-12-27
+======================================================================
+
+MC2IL-NOVA branch:
+  ffnova-aapcs-vfp-safeguard-20261227
+  Latest head at checkpoint: 77ecbb73c8266cbeda20bc6c569451b09f9d34ed
+
+Additional changes after #62:
+  - recovery-audit.json now preserves unsupported instruction samples on
+    each exact method entry as well as the global grouped histogram.
+  - Added MethodRecoveryAuditReportTests coverage for grouped occurrence
+    counts, exact instruction IDs, method-local attribution and raw samples.
+  - Nullable sample extraction uses an explicit null branch to keep syntax
+    unambiguous across netstandard2.0 / net8.0 / net9.0 / net10.0 builds.
+  - The previous head 30ed6a4 had a build failure in the audit expression
+    (CS1001). That was diagnosed and replaced; do not treat that older run
+    as a passing build.
+
+CI:
+  Latest run for head 77ecbb73:
+    workflow run 52185226577
+    state when recorded: in progress / result not yet confirmed.
+  Prior run 52184796350 failed compiling the earlier audit expression.
+  Latest result must be checked before changing the FFNOVA recovery workflow
+  engine pin or running the 16-shard complete recovery again.
+
+PR:
+  PR #39 remains open, draft and unmerged:
+  https://github.com/seoryn-nova/MC2IL-NOVA/pull/39
+  Current branch contains the ARMv7 unsupported-instruction audit work.
+
+Integration:
+  No MC2IL complete 1.62.2 recovery has passed all semantic gates after this
+  new audit change. No recovered output was integrated into Unity Assets.
+  Unity compile/import, Launcher, Play Mode, online login and Clash Squad
+  remain unverified.
+
+Next:
+  1. Confirm CI run 52185226577 (build plus full tests).
+  2. Pin its tested commit into FFNOVA's complete recovery workflow.
+  3. Run the exact 16-shard Assembly-CSharp recovery and merge the
+     UnsupportedInstructionCoverage histograms across all shards.
+  4. Rank missing ARMv7 forms by real-game occurrence, then implement each
+     family with A32/T32 fixtures and differential ARM reference tests.
+  5. Require balanced/type-correct CIL and source-quality gates before Unity.
+
+Checkpoint status: IN PROGRESS — ARMv7 SUPPORT IS STILL PARTIAL.
+======================================================================
+END CHECKPOINT #63
+======================================================================

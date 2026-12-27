@@ -2922,3 +2922,90 @@ Checkpoint status: IN PROGRESS — NOT INTEGRATION READY.
 ======================================================================
 END CHECKPOINT #61
 ======================================================================
+
+======================================================================
+CHECKPOINT #62 — ARMv7 semantic coverage instrumentation — 2026-12-27
+======================================================================
+
+User request:
+  Expand MC2IL-NOVA toward comprehensive ARMv7 instruction support and
+  ARMv7 -> ISIL -> managed CIL -> C# recovery.
+
+Important architectural finding:
+  Decoding is not semantic lifting. AssetRipper.Gee.External.Capstone 2.3.2
+  is used to decode ARM/Thumb instructions, but MC2IL's hand-written
+  ArmV7InstructionSet.Lifter implements only selected forms. The fallback
+  emits OpCode.NotImplemented. A successful disassembly or C# decompile
+  therefore does not prove semantic coverage.
+
+Target profile for this project:
+  Free Fire 1.62.2 Android ARMv7
+  Unity 2018.4.11f1
+  IL2CPP metadata 24.1
+  AAPCS32 / ARM EABI
+  ARM state (A32) and Thumb-2 (T32), VFP/NEON forms encountered in target
+
+Committed work on MC2IL-NOVA branch:
+  Branch: ffnova-aapcs-vfp-safeguard-20261227
+  Latest known head: 30ed6a4affdb770209f6624236ecfd6370c6a579
+  Earlier commits in this coverage increment:
+    5864e3826645dd137685352ded8b9c7793738243
+      Preserve exact ARMv7 opcode IDs and original bytes in NotImplemented.
+    deec34ab85491b764794bedfdd1948432d8a1541
+      Add per-shard UnsupportedInstructionCoverage histogram and samples.
+    1f95ccdbe0735025d629cef1fba3042c29fde672
+      Test that skipped-data records preserve opcode and raw-byte evidence.
+    aea839c18991cd67e479327e6d6861527a1856b5
+      Add ARMv7 semantic coverage roadmap and correctness gates.
+    398ba387f7b6ef6112efcf7c9240c9810549f642
+      Correct nullable conditional-access expression.
+    30ed6a4affdb770209f6624236ecfd6370c6a579
+      Correct nullable chain syntax in the recovery audit.
+
+What this increment changes:
+  - Unsupported ARMv7 records now retain Capstone instruction ID, mnemonic,
+    operands, original instruction bytes and native address.
+  - recovery-audit.json now groups unsupported instructions by exact ID,
+    reports occurrence counts and representative encodings.
+  - Skip-data regression coverage asserts that the original native evidence
+    is not discarded.
+  - docs/ARMV7_SEMANTIC_COVERAGE_ROADMAP.md defines the target architecture,
+    current partial support, instruction-family backlog and correctness gates.
+
+CI state at checkpoint:
+  Latest branch workflow run: 52184809995 (commit 30ed6a4...)
+  Earlier build/test runs for the preceding commits were still in progress
+  when this checkpoint was written. Final pass/fail for the latest head has
+  NOT yet been confirmed.
+  Do not report this instrumentation as new architectural instruction
+  support. It makes the remaining unsupported instruction forms measurable.
+
+Known partially handled families from source inspection:
+  selected data processing, moves, loads/stores, stack/block transfers,
+  comparisons/flags, branches, byte/halfword extension, selected multiply,
+  VFP conversions/comparisons/arithmetic, and selected NEON immediate and
+  structure-memory operations.
+  This list is not an exhaustive conformance claim.
+
+Still required:
+  1. Confirm latest MC2IL CI build and tests.
+  2. Run exact 1.62.2 ARMv7 full recovery using the new coverage audit.
+  3. Download and merge UnsupportedInstructionCoverage across all shards;
+     rank by occurrence and semantic family.
+  4. Add A32/T32 encoding fixtures for every observed form and record
+     condition/flag, writeback, memory-width, shift and register-alias cases.
+  5. Implement the most frequent missing semantic families incrementally.
+  6. Differentially execute fixtures against an independent ARM reference
+     (e.g. Unicorn/QEMU) and compare registers, memory, flags and control flow.
+  7. Validate generated CIL stack/type correctness, then C# 7.3 compilation.
+  8. Re-run the FFNOVA complete-recovery gate; do not integrate output with
+     unresolved NotImplemented or CIL stack failures.
+  9. Only after semantic gates pass: Unity 2018.4.11f1 compile/import,
+     scenes/prefabs/serialized bindings, Launcher smoke test and Play Mode.
+
+Checkpoint status: IN PROGRESS — ARMv7 SUPPORT REMAINS PARTIAL.
+No claim of comprehensive ARMv7 support, original-game equivalence, Unity
+integration readiness or successful runtime playability is made here.
+======================================================================
+END CHECKPOINT #62
+======================================================================

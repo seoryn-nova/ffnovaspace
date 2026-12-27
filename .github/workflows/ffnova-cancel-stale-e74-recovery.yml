@@ -1,0 +1,23 @@
+name: FFNOVA Retire Stale e74 Recovery Run
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-cancel-stale-e74-recovery.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-csharp-complete-recovery-1-62-2-e74-16shards
+  cancel-in-progress: true
+
+jobs:
+  retire-stale-recovery:
+    name: Release obsolete recovery concurrency slot
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm obsolete recovery slot retired
+        run: echo "Retired obsolete recovery concurrency group ffnova-csharp-complete-recovery-1-62-2-e74-16shards."

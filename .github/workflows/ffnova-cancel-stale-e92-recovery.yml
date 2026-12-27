@@ -1,0 +1,23 @@
+name: FFNOVA Retire stale e92 recovery matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-cancel-stale-e92-recovery.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-csharp-complete-recovery-1-62-2-cycleaudit-e92-16shards
+  cancel-in-progress: true
+
+jobs:
+  retire:
+    name: Release obsolete e92 recovery runners
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm obsolete recovery run retired
+        run: echo "Retired obsolete recovery group ffnova-csharp-complete-recovery-1-62-2-cycleaudit-e92-16shards."

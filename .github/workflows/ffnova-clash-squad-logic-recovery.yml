@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="5a35682c647e82ddb1104e3c0f36912b987c0899"
+          expected="302a312a6d6d78d7c22dad3992b06790e2a8fba4"
           test "$actual" = "$expected"
           echo "Using ARMv7 stack-argument fix $actual"
 

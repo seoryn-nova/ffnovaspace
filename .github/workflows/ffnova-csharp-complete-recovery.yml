@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ffnova-csharp-complete-recovery-1-62-2-armv7-aapcs-066fa-16shards
+  group: ffnova-csharp-complete-recovery-1-62-2-armv7-armv7-fieldmap-ec0ac2-16shards
   cancel-in-progress: true
 
 jobs:
@@ -61,7 +61,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 066fa939c92713302cca16533877858ead2c4ecf
+          ref: ec0ac2f2d545deb9024144ae90da3f478d423ddd
           path: mc2il
 
       - name: Verify exact source revisions
@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           echo "FFNOVA commit: $(git rev-parse HEAD)"
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="066fa939c92713302cca16533877858ead2c4ecf"
+          expected="ec0ac2f2d545deb9024144ae90da3f478d423ddd"
           echo "MC2IL commit: $actual"
           test "$actual" = "$expected"
 
@@ -183,7 +183,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 066fa939c92713302cca16533877858ead2c4ecf
+          ref: ec0ac2f2d545deb9024144ae90da3f478d423ddd
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -191,7 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="066fa939c92713302cca16533877858ead2c4ecf"
+          expected="ec0ac2f2d545deb9024144ae90da3f478d423ddd"
           test "$actual" = "$expected"
           echo "MC2IL recovery commit: $actual"
 

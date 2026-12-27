@@ -36,6 +36,12 @@ def main() -> int:
     status_counts = collections.Counter(row.get("Status", "UNKNOWN") for row in chosen)
     types_with_methods = {row.get("Type") for row in chosen}
 
+    resolution = audit.get("ResolutionDiagnostics", {})
+    recursive_type_name_warning_count = int(resolution.get("RecursiveTypeNameWarningCount", 0))
+    function_pointer_warning_count = int(resolution.get("FunctionPointerWarningCount", 0))
+    missing_primitive_type_warning_count = int(resolution.get("MissingPrimitiveTypeWarningCount", 0))
+    recursive_type_name_warning_keys = resolution.get("RecursiveTypeNameWarningKeys", [])
+
     type_coverage = [
         row for row in audit.get("TypeCoverage", [])
         if row.get("Assembly") == "Assembly-CSharp" and row.get("Type") in selected
@@ -87,6 +93,16 @@ def main() -> int:
         "types_with_method_audit_records": len(types_with_methods),
         "types_without_method_audit_records": sorted(selected - types_with_methods),
         "selected_method_audit_record_count": len(chosen),
+        "resolution_diagnostics": {
+            "recursive_type_name_warning_count": recursive_type_name_warning_count,
+            "recursive_type_name_warning_keys": recursive_type_name_warning_keys,
+            "function_pointer_warning_count": function_pointer_warning_count,
+            "missing_primitive_type_warning_count": missing_primitive_type_warning_count,
+        },
+        "recursive_type_name_warning_count": recursive_type_name_warning_count,
+        "recursive_type_name_warning_keys": recursive_type_name_warning_keys,
+        "function_pointer_warning_count": function_pointer_warning_count,
+        "missing_primitive_type_warning_count": missing_primitive_type_warning_count,
         "method_status_counts": dict(sorted(status_counts.items())),
         "selected_type_coverage_record_count": len(type_coverage),
         "selected_types_without_coverage": types_without_coverage,
@@ -119,6 +135,10 @@ def main() -> int:
     print(json.dumps({
         "selected_type_count": summary["selected_type_count"],
         "selected_method_audit_record_count": summary["selected_method_audit_record_count"],
+        "recursive_type_name_warning_count": summary["recursive_type_name_warning_count"],
+        "recursive_type_name_warning_keys": summary["recursive_type_name_warning_keys"],
+        "function_pointer_warning_count": summary["function_pointer_warning_count"],
+        "missing_primitive_type_warning_count": summary["missing_primitive_type_warning_count"],
         "selected_type_method_coverage_complete": summary["selected_type_method_coverage_complete"],
         "selected_expected_metadata_method_count": summary["selected_expected_metadata_method_count"],
         "selected_audited_metadata_method_count": summary["selected_audited_metadata_method_count"],
@@ -133,6 +153,8 @@ def main() -> int:
         return 2
     if summary["selected_methods_with_codegen_or_stack_failures"]:
         return 3
+    if summary["recursive_type_name_warning_count"]:
+        return 5
     if not summary["source_file_count"]:
         return 4
     return 0

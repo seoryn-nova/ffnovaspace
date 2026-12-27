@@ -29,6 +29,8 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/build_recovery_shards.py
             Tools/RecoveryAudit/test_recovery_shards.py
           sparse-checkout-cone-mode: false
@@ -39,13 +41,19 @@ jobs:
           set -euo pipefail
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
+          test -s MC2IL_Input/libil2cpp.so
+          test -s MC2IL_Input/global-metadata.dat
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+          echo "Verified the repository's pinned Free Fire 1.62.2 ARMv7 binary and metadata inputs."
           unzip -p free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
-            lib/armeabi-v7a/libil2cpp.so > "$tmp/libil2cpp.so"
+            lib/armeabi-v7a/libil2cpp.so > "$tmp/apk-libil2cpp.so"
           unzip -p free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
-            assets/bin/Data/Managed/Metadata/global-metadata.dat > "$tmp/global-metadata.dat"
-          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  $tmp/libil2cpp.so" | sha256sum -c -
-          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  $tmp/global-metadata.dat" | sha256sum -c -
-          echo "Verified exact ARMv7 IL2CPP and metadata input hashes for Free Fire 1.62.2."
+            assets/bin/Data/Managed/Metadata/global-metadata.dat > "$tmp/apk-global-metadata.dat"
+          echo "APK packaged input hashes (diagnostic only; MC2IL is pinned to MC2IL_Input):"
+          sha256sum "$tmp/apk-libil2cpp.so" "$tmp/apk-global-metadata.dat"
+          echo "Pinned MC2IL input sizes:"
+          wc -c MC2IL_Input/libil2cpp.so MC2IL_Input/global-metadata.dat
 
       - name: Checkout tested MC2IL recovery build
         uses: actions/checkout@v4
@@ -90,6 +98,9 @@ jobs:
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
             --list-types \
             --csharp-assemblies Assembly-CSharp \
             > assembly-csharp-types.txt 2> mc2il-list-types.stderr.log
@@ -153,6 +164,8 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_csharp.py
             Tools/RecoveryAudit/summarize_recovery_shard.py
             Tools/RecoveryAudit/build_recovery_shards.py
@@ -204,6 +217,9 @@ jobs:
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
             --output-as csharp \
             --output-as dll_il_recovery \
             --csharp-assemblies Assembly-CSharp \

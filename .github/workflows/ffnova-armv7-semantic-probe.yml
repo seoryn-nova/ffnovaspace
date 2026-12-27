@@ -1,0 +1,139 @@
+name: FFNOVA ARMv7 Semantic Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-armv7-semantic-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Trace SetSpineView and weapon-skin initialization
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+          sparse-checkout-cone-mode: false
+
+      - name: Verify pinned ARMv7 inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s MC2IL_Input/libil2cpp.so
+          test -s MC2IL_Input/global-metadata.dat
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Checkout instrumented MC2IL
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: ed99c789b4bc385aca759d7f155cc20a9be1291c
+          path: mc2il
+
+      - name: Verify instrumented source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="ed99c789b4bc385aca759d7f155cc20a9be1291c"
+          test "$actual" = "$expected"
+          echo "MC2IL semantic trace revision: $actual"
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Write exact diagnostic type selectors
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > diagnostic-types.txt <<'EOF'
+          COW.UISutoritoMainController
+          COW.UIWeaponSkinLobbyMainController
+          EOF
+          cat diagnostic-types.txt
+
+      - name: Recover with semantic-stage and final-CIL traces
+        shell: bash
+        env:
+          MC2IL_FFNOVA_SEMANTIC_TRACE: '1'
+        run: |
+          set -uo pipefail
+          mkdir -p recovery-out
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as csharp \
+            --output-as dll_il_recovery \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only-file diagnostic-types.txt \
+            --output-to recovery-out \
+            > recovery-out/recovery.log 2>&1
+          code=$?
+          set -e
+          printf '%s\n' "$code" > recovery-out/process-exit-code.txt
+          echo "MC2IL_DIAGNOSTIC_EXIT_CODE=$code"
+          tail -n 120 recovery-out/recovery.log || true
+
+      - name: Repeat without optional CIL optimizers
+        if: always()
+        shell: bash
+        env:
+          MC2IL_FFNOVA_SEMANTIC_TRACE: '1'
+          MC2IL_DISABLE_CIL_OPTIMIZATIONS: '1'
+        run: |
+          set -uo pipefail
+          mkdir -p recovery-out-noopt
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as csharp \
+            --output-as dll_il_recovery \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only-file diagnostic-types.txt \
+            --output-to recovery-out-noopt \
+            > recovery-out-noopt/recovery.log 2>&1
+          code=$?
+          set -e
+          printf '%s\n' "$code" > recovery-out-noopt/process-exit-code.txt
+          echo "MC2IL_DIAGNOSTIC_NOOPT_EXIT_CODE=$code"
+          tail -n 100 recovery-out-noopt/recovery.log || true
+
+      - name: Upload native-to-ISIL-to-CIL traces and scoped artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-armv7-semantic-probe
+          path: |
+            diagnostic-types.txt
+            recovery-out/**
+            recovery-out-noopt/**
+          if-no-files-found: warn
+          retention-days: 30

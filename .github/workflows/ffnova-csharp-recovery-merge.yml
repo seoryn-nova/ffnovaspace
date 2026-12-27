@@ -170,6 +170,11 @@ jobs:
               failures.append("one or more expected metadata methods are missing from the merged audit")
           if report.get("selected_unexpected_metadata_method_count", 0):
               failures.append("the merged method audit contains unexpected method entries")
+          if report.get("recursive_type_name_warning_count", 0):
+              failures.append(
+                  "recursive IL2CPP type-name fallback occurred in shard(s): "
+                  + str(report.get("recursive_type_name_warning_shards", []))
+              )
           if report.get("same_assembly_duplicate_type_name_count", 0):
               failures.append(
                   "duplicate full type names remain inside Assembly-CSharp: "
@@ -202,6 +207,10 @@ jobs:
               "selected_expected_metadata_method_count": report.get("selected_expected_metadata_method_count"),
               "selected_audited_metadata_method_count": report.get("selected_audited_metadata_method_count"),
               "selected_missing_metadata_method_count": report.get("selected_missing_metadata_method_count"),
+              "recursive_type_name_warning_count": report.get("recursive_type_name_warning_count"),
+              "recursive_type_name_warning_shards": report.get("recursive_type_name_warning_shards"),
+              "function_pointer_warning_count": report.get("function_pointer_warning_count"),
+              "missing_primitive_type_warning_count": report.get("missing_primitive_type_warning_count"),
               "merged_selected_method_audit_records": report.get("merged_selected_method_audit_records"),
               "selected_method_status_counts": report.get("selected_method_status_counts"),
               "source_quality": quality.get("quality"),

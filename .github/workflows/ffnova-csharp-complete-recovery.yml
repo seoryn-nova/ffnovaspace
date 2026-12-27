@@ -314,6 +314,11 @@ jobs:
               raise SystemExit("Selected type-to-method audit coverage is incomplete.")
           if summary.get("selected_missing_metadata_method_count", 0):
               raise SystemExit("One or more expected metadata methods have no recovery audit entry.")
+          if summary.get("recursive_type_name_warning_count", 0):
+              raise SystemExit(
+                  "Recursive IL2CPP type-name fallback occurred: "
+                  + str(summary.get("recursive_type_name_warning_keys", []))
+              )
           if summary.get("selected_unexpected_metadata_method_count", 0):
               raise SystemExit("Recovery audit contains unexpected metadata method entries.")
           if summary.get("selected_methods_with_codegen_or_stack_failures", 0):

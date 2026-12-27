@@ -131,6 +131,7 @@ jobs:
             --force-metadata-path MC2IL_Input/global-metadata.dat \
             --force-unity-version 2018.4.11f1 \
             --output-as dll_il_recovery \
+            --output-as isil \
             --recover-only "$RECOVERY_SELECTOR" \
             --output-to "$output_dir" >"$output_dir/run.log" 2>&1
           code=$?

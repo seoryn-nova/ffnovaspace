@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="80e521aa859629b425a3087a6b1759e7d1ce68c4"
+          expected="302a312a6d6d78d7c22dad3992b06790e2a8fba4"
           test "$actual" = "$expected"
           echo "MC2IL semantic trace revision: $actual"
 

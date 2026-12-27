@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 19aa74fda3a6ff875527802cdf107fff0e86a89e
+          ref: 80e521aa859629b425a3087a6b1759e7d1ce68c4
           path: mc2il
 
       - name: Verify instrumented source revision
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="19aa74fda3a6ff875527802cdf107fff0e86a89e"
+          expected="80e521aa859629b425a3087a6b1759e7d1ce68c4"
           test "$actual" = "$expected"
           echo "MC2IL semantic trace revision: $actual"
 

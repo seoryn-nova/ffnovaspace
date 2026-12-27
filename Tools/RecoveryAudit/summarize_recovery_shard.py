@@ -35,19 +35,47 @@ def main() -> int:
     ]
     status_counts = collections.Counter(row.get("Status", "UNKNOWN") for row in chosen)
     types_with_methods = {row.get("Type") for row in chosen}
+
+    type_coverage = [
+        row for row in audit.get("TypeCoverage", [])
+        if row.get("Assembly") == "Assembly-CSharp" and row.get("Type") in selected
+    ]
+    coverage_by_type = {row.get("Type"): row for row in type_coverage}
+    types_without_coverage = sorted(selected - set(coverage_by_type))
+    selected_expected_methods = sum(int(row.get("ExpectedMetadataMethodCount", 0)) for row in type_coverage)
+    selected_audited_methods = sum(int(row.get("AuditedMetadataMethodCount", 0)) for row in type_coverage)
+    selected_missing_methods = sum(int(row.get("MissingMetadataMethodCount", 0)) for row in type_coverage)
+    selected_unexpected_methods = sum(int(row.get("UnexpectedMetadataMethodCount", 0)) for row in type_coverage)
+
     failed = [
         {
             "type": row.get("Type"),
             "method": row.get("Method"),
             "status": row.get("Status"),
             "detail": row.get("Detail"),
+            "cil_stack_audit_failed": row.get("CilStackAuditFailed") is True,
             "analysis_warnings": row.get("AnalysisWarnings", []),
         }
         for row in chosen
         if row.get("Status") in {
             "AnalysisOrCodegenFailed",
             "GeneratedWithNotImplemented",
+            "GeneratedWithWarnings",
+            "ZeroRawBytes",
+            "NoDecodedIsil",
+            "SkippedByMethodSizeLimit",
+            "GenericVariantsWithoutNativePointer",
+            "UnexpectedEmptyIsilState",
         } or row.get("CilStackAuditFailed") is True
+        or (
+            row.get("Status") == "NoNativePointer"
+            and not row.get("IsAbstractMetadataMethod")
+            and not row.get("IsInternalCallMetadataMethod")
+            and not (
+                row.get("IsGenericMethodDefinition")
+                and int(row.get("GenericVariantCount", 0)) == 0
+            )
+        )
     ]
     sources = sorted(args.source_dir.rglob("*.cs")) if args.source_dir.exists() else []
     source_bytes = sum(path.stat().st_size for path in sources)
@@ -60,6 +88,18 @@ def main() -> int:
         "types_without_method_audit_records": sorted(selected - types_with_methods),
         "selected_method_audit_record_count": len(chosen),
         "method_status_counts": dict(sorted(status_counts.items())),
+        "selected_type_coverage_record_count": len(type_coverage),
+        "selected_types_without_coverage": types_without_coverage,
+        "selected_expected_metadata_method_count": selected_expected_methods,
+        "selected_audited_metadata_method_count": selected_audited_methods,
+        "selected_missing_metadata_method_count": selected_missing_methods,
+        "selected_unexpected_metadata_method_count": selected_unexpected_methods,
+        "selected_type_method_coverage_complete": (
+            not types_without_coverage
+            and selected_expected_methods == selected_audited_methods
+            and selected_missing_methods == 0
+            and selected_unexpected_methods == 0
+        ),
         "selected_methods_with_codegen_or_stack_failures": len(failed),
         "failure_samples": failed[:200],
         "source_file_count": len(sources),
@@ -79,6 +119,10 @@ def main() -> int:
     print(json.dumps({
         "selected_type_count": summary["selected_type_count"],
         "selected_method_audit_record_count": summary["selected_method_audit_record_count"],
+        "selected_type_method_coverage_complete": summary["selected_type_method_coverage_complete"],
+        "selected_expected_metadata_method_count": summary["selected_expected_metadata_method_count"],
+        "selected_audited_metadata_method_count": summary["selected_audited_metadata_method_count"],
+        "selected_missing_metadata_method_count": summary["selected_missing_metadata_method_count"],
         "method_status_counts": summary["method_status_counts"],
         "selected_methods_with_codegen_or_stack_failures": summary["selected_methods_with_codegen_or_stack_failures"],
         "source_file_count": summary["source_file_count"],

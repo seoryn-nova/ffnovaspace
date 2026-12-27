@@ -2787,3 +2787,64 @@ Launcher/Play Mode smoke test, and scene/prefab binding validation.
 ======================================================================
 END CHECKPOINT #59
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #60 — EXACT TYPE INVENTORY AND 16-SHARD RECOVERY STARTED
+Date: 2026-12-27 (Africa/Algiers)
+======================================================================
+
+MC2IL commit pinned for this recovery attempt:
+  e92da7a277ad94dc243aa4651fe18dd426ba1bca
+  Manual System.Text.Json Utf8JsonWriter emission replaces reflection
+  serialization in type diagnostics (NativeAOT-compatible).
+
+Confirmed:
+  - MC2IL full solution build and tests succeeded at commit
+    da9d537d8508a54bbc019062c4af39da05ae138f.
+  - At e92da7a, the MC2IL build and type-selector export both succeeded
+    in the FFNOVA full-recovery discovery job.
+  - Run: 52071895259
+  - Discovery job: 161008422191
+  - All 11,492 metadata-defined Assembly-CSharp type definitions exported.
+  - 11,492 JSON diagnostics match 11,492 selectors exactly:
+      duplicate type names: 0
+      missing diagnostics: 0
+      unexpected diagnostics: 0
+      same-assembly collisions: 0
+      metadata root mapping entries: 11,492
+  - 16 deterministic shards generated. Size range: 662–872 types/shard.
+  - Selector artifact ID: 17960477880
+  - Manifest SHA-256 (root map): 3fb8a304cd2c4de06b44ee4ff316075ab9235c1a374fd12ebe4f035d87eee2de
+  - Type discovery diagnostics artifact ID: 17960308305
+
+Critical fix confirmed by this run:
+  Earlier selector export aborted because the NativeAOT MC2IL CLI disabled
+  reflection-based System.Text.Json serialization. The CLI now writes its
+  compact JSON diagnostic records using Utf8JsonWriter directly; the
+  current exact metadata type enumeration completed without that exception.
+
+Current run state at checkpoint:
+  The 16 per-type recovery matrix jobs have started:
+  FFNOVA run 52071895259 (not yet fully recovered/merged at this checkpoint).
+  8 jobs had entered execution and 8 remained queued at last inspection.
+  No complete Assembly-CSharp output or merge artifact is yet confirmed.
+
+Still not complete:
+  - all 16 shard recovery processes
+  - per-shard code generation/metadata coverage gates
+  - merged source and reference assemblies
+  - zero missing/extra per-type method audit coverage
+  - Unity-compatible C# 7.3 compile
+  - verified semantic parity against original IL2CPP/native logic
+  - integration into production Assets/Scripts while preserving GUIDs
+  - Unity 2018 editor compile/scene binding/play mode validation
+  - online authentication/backend handshake/real Clash Squad test
+
+The type inventory and selector partition are complete, but this is not
+the complete game-script restoration milestone. Do not promote the
+recovered output to the Unity project until all gates above pass.
+
+======================================================================
+END CHECKPOINT #60
+======================================================================

@@ -37,6 +37,7 @@ def main() -> int:
     output_references.mkdir(parents=True, exist_ok=True)
 
     merged_records: list[dict] = []
+    merged_type_coverage: list[dict] = []
     merged_statuses: collections.Counter[str] = collections.Counter()
     shard_results: list[dict] = []
     copied_sources = 0
@@ -68,6 +69,7 @@ def main() -> int:
             "source_file_count": 0,
             "source_bytes": 0,
             "selected_method_records": 0,
+            "selected_type_coverage_records": 0,
             "status_counts": {},
         }
 
@@ -127,6 +129,14 @@ def main() -> int:
             row["selected_method_records"] = len(records)
             row["status_counts"] = dict(sorted(counts.items()))
 
+            coverage_records = [
+                item for item in audit.get("TypeCoverage", [])
+                if item.get("Assembly") == "Assembly-CSharp"
+                and item.get("Type") in selected_set
+            ]
+            merged_type_coverage.extend(coverage_records)
+            row["selected_type_coverage_records"] = len(coverage_records)
+
         if summary_path.is_file():
             try:
                 row["shard_summary"] = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -143,6 +153,33 @@ def main() -> int:
 
         shard_results.append(row)
 
+    coverage_by_type: dict[str, list[dict]] = collections.defaultdict(list)
+    for coverage in merged_type_coverage:
+        coverage_by_type[str(coverage.get("Type", ""))].append(coverage)
+
+    duplicate_coverage_types = sorted(
+        type_name for type_name, records in coverage_by_type.items() if len(records) != 1
+    )
+    missing_coverage_types = sorted(set(all_selectors) - set(coverage_by_type))
+    selected_expected_methods = sum(
+        int(records[0].get("ExpectedMetadataMethodCount", 0))
+        for records in coverage_by_type.values() if records
+    )
+    selected_audited_methods = sum(
+        int(records[0].get("AuditedMetadataMethodCount", 0))
+        for records in coverage_by_type.values() if records
+    )
+    selected_missing_methods = sum(
+        int(records[0].get("MissingMetadataMethodCount", 0))
+        for records in coverage_by_type.values() if records
+    )
+    selected_unexpected_methods = sum(
+        int(records[0].get("UnexpectedMetadataMethodCount", 0))
+        for records in coverage_by_type.values() if records
+    )
+    root_mapping = manifest.get("root_type_mapping", {})
+    expected_root_source_count = len(set(root_mapping.values())) if isinstance(root_mapping, dict) else 0
+
     duplicates = len(all_selectors) != sum(int(s["type_count"]) for s in manifest["shards"])
     failed_shards = [
         row["shard"] for row in shard_results
@@ -153,10 +190,25 @@ def main() -> int:
     fatal_statuses = {
         "AnalysisOrCodegenFailed",
         "GeneratedWithNotImplemented",
+        "GeneratedWithWarnings",
+        "ZeroRawBytes",
+        "NoDecodedIsil",
+        "SkippedByMethodSizeLimit",
+        "GenericVariantsWithoutNativePointer",
+        "UnexpectedEmptyIsilState",
     }
     semantic_failures = [
         item for item in merged_records
         if item.get("Status") in fatal_statuses or item.get("CilStackAuditFailed") is True
+        or (
+            item.get("Status") == "NoNativePointer"
+            and not item.get("IsAbstractMetadataMethod")
+            and not item.get("IsInternalCallMetadataMethod")
+            and not (
+                item.get("IsGenericMethodDefinition")
+                and int(item.get("GenericVariantCount", 0)) == 0
+            )
+        )
     ]
 
     audit_document = {
@@ -169,6 +221,11 @@ def main() -> int:
         "SelectorManifest": manifest,
         "MergedSelectedMethodCount": len(merged_records),
         "SelectedMethodStatusCounts": dict(sorted(merged_statuses.items())),
+        "SelectedTypeCoverageCount": len(merged_type_coverage),
+        "SelectedTypeCoverage": sorted(
+            merged_type_coverage,
+            key=lambda item: (item.get("Assembly", ""), item.get("Type", "")),
+        ),
         "Methods": sorted(
             merged_records,
             key=lambda item: (
@@ -199,7 +256,25 @@ def main() -> int:
         "diagnostic_missing_count": int(manifest.get("diagnostic_missing_count", 0)),
         "duplicate_type_name_count": int(manifest.get("duplicate_type_name_count", 0)),
         "same_assembly_duplicate_type_name_count": int(manifest.get("same_assembly_duplicate_type_name_count", 0)),
+        "diagnostic_extra_count": int(manifest.get("diagnostic_extra_count", 0)),
+        "root_type_mapping_count": int(manifest.get("root_type_mapping_count", 0)),
+        "expected_root_source_count": expected_root_source_count,
         "duplicate_type_names": manifest.get("duplicate_type_names", []),
+        "selected_type_coverage_record_count": len(merged_type_coverage),
+        "selected_types_without_method_coverage": missing_coverage_types,
+        "duplicate_type_coverage_records": duplicate_coverage_types,
+        "selected_expected_metadata_method_count": selected_expected_methods,
+        "selected_audited_metadata_method_count": selected_audited_methods,
+        "selected_missing_metadata_method_count": selected_missing_methods,
+        "selected_unexpected_metadata_method_count": selected_unexpected_methods,
+        "selected_type_method_coverage_complete": (
+            not missing_coverage_types
+            and not duplicate_coverage_types
+            and len(merged_type_coverage) == len(all_selectors)
+            and selected_expected_methods == selected_audited_methods
+            and selected_missing_methods == 0
+            and selected_unexpected_methods == 0
+        ),
         "failed_or_incomplete_shards": failed_shards,
         "shards": shard_results,
         "merged_source_file_count": copied_sources,
@@ -225,6 +300,14 @@ def main() -> int:
         "duplicate_type_name_count": report["duplicate_type_name_count"],
         "same_assembly_duplicate_type_name_count": report["same_assembly_duplicate_type_name_count"],
         "diagnostic_missing_count": report["diagnostic_missing_count"],
+        "diagnostic_extra_count": report["diagnostic_extra_count"],
+        "root_type_mapping_count": report["root_type_mapping_count"],
+        "expected_root_source_count": report["expected_root_source_count"],
+        "selected_type_coverage_record_count": report["selected_type_coverage_record_count"],
+        "selected_expected_metadata_method_count": selected_expected_methods,
+        "selected_audited_metadata_method_count": selected_audited_methods,
+        "selected_missing_metadata_method_count": selected_missing_methods,
+        "selected_type_method_coverage_complete": report["selected_type_method_coverage_complete"],
         "failed_or_incomplete_shards": failed_shards,
         "merged_source_file_count": copied_sources,
         "merged_reference_assembly_count": copied_references,
@@ -241,7 +324,11 @@ def main() -> int:
         or failed_shards
         or collisions
         or report["diagnostic_missing_count"] > 0
+        or report["diagnostic_extra_count"] > 0
         or report["same_assembly_duplicate_type_name_count"] > 0
+        or report["root_type_mapping_count"] != report["expected_type_count"]
+        or report["merged_source_file_count"] != report["expected_root_source_count"]
+        or not report["selected_type_method_coverage_complete"]
     ):
         return 2
     if semantic_failures:

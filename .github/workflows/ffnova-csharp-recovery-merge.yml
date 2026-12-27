@@ -31,6 +31,11 @@ jobs:
             Tools/RecoveryAudit/compile_recovered_csharp73.py
           sparse-checkout-cone-mode: false
 
+      - name: Install .NET SDK for Unity 2018 C# compatibility check
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
       - name: Download exact selector manifest
         uses: actions/download-artifact@v4
         with:
@@ -144,6 +149,27 @@ jobs:
                   + str(report["diagnostic_missing_count"])
                   + " type definition(s)"
               )
+          if report.get("diagnostic_extra_count", 0):
+              failures.append(
+                  "IL2CPP type metadata diagnostics include "
+                  + str(report["diagnostic_extra_count"])
+                  + " unexpected record(s)"
+              )
+          if report.get("root_type_mapping_count") != report.get("expected_type_count"):
+              failures.append("metadata root-type mapping does not cover every selected type")
+          if report.get("merged_source_file_count") != report.get("expected_root_source_count"):
+              failures.append(
+                  "recovered top-level C# source files do not match metadata root types: "
+                  + str(report.get("merged_source_file_count"))
+                  + " / "
+                  + str(report.get("expected_root_source_count"))
+              )
+          if not report.get("selected_type_method_coverage_complete", False):
+              failures.append("selected metadata types do not have complete method-audit coverage")
+          if report.get("selected_missing_metadata_method_count", 0):
+              failures.append("one or more expected metadata methods are missing from the merged audit")
+          if report.get("selected_unexpected_metadata_method_count", 0):
+              failures.append("the merged method audit contains unexpected method entries")
           if report.get("same_assembly_duplicate_type_name_count", 0):
               failures.append(
                   "duplicate full type names remain inside Assembly-CSharp: "
@@ -169,6 +195,13 @@ jobs:
               "duplicate_type_name_count": report.get("duplicate_type_name_count"),
               "same_assembly_duplicate_type_name_count": report.get("same_assembly_duplicate_type_name_count"),
               "diagnostic_missing_count": report.get("diagnostic_missing_count"),
+              "diagnostic_extra_count": report.get("diagnostic_extra_count"),
+              "root_type_mapping_count": report.get("root_type_mapping_count"),
+              "expected_root_source_count": report.get("expected_root_source_count"),
+              "selected_type_method_coverage_complete": report.get("selected_type_method_coverage_complete"),
+              "selected_expected_metadata_method_count": report.get("selected_expected_metadata_method_count"),
+              "selected_audited_metadata_method_count": report.get("selected_audited_metadata_method_count"),
+              "selected_missing_metadata_method_count": report.get("selected_missing_metadata_method_count"),
               "merged_selected_method_audit_records": report.get("merged_selected_method_audit_records"),
               "selected_method_status_counts": report.get("selected_method_status_counts"),
               "source_quality": quality.get("quality"),

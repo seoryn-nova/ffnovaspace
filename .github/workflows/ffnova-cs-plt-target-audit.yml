@@ -151,6 +151,45 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x0078F6E0 --stop-address=0x0078F790 "$so" \
             > "$out/null-guard-helper-0078F71C.arm.asm"
+          python3 - <<'PY'
+          import hashlib,json,struct
+          from pathlib import Path
+          data=Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          address=0x0078F71C
+          length=0x3C  # .ARM.exidx next function begins at 0x0078F758
+          phoff=struct.unpack_from("<I",data,28)[0]
+          entsize=struct.unpack_from("<H",data,42)[0]
+          count=struct.unpack_from("<H",data,44)[0]
+          matches=[]
+          for index in range(count):
+              p=phoff+index*entsize
+              fields=struct.unpack_from("<IIIIIIII",data,p)
+              if fields[0] != 1:
+                  continue
+              _,off,vaddr,_,filesz,memsz,flags,_=fields
+              if vaddr<=address and address+length<=vaddr+filesz:
+                  matches.append((index,off,vaddr,flags))
+          if len(matches)!=1:
+              raise SystemExit(f"Expected one file-backed PT_LOAD for null helper; found {len(matches)}")
+          index,off,vaddr,flags=matches[0]
+          raw_offset=off+address-vaddr
+          raw=data[raw_offset:raw_offset+length]
+          decoded=bytes(x^0x1F for x in raw)
+          out=Path("cs-plt-target-audit")
+          (out/"null-guard-helper-0078F71C.raw.bin").write_bytes(raw)
+          (out/"null-guard-helper-0078F71C.decoded.bin").write_bytes(decoded)
+          report={"address":"0x0078F71C","size":length,"next_unwind_function":"0x0078F758","file_offset":f"0x{raw_offset:X}","segment_index":index,"segment_flags":f"0x{flags:X}","raw_hex":raw.hex().upper(),"xor_mask":"0x1F","decoded_sha256":hashlib.sha256(decoded).hexdigest().upper(),"decoded_hex":decoded.hex().upper()}
+          (out/"null-guard-helper-0078F71C.json").write_text(json.dumps(report,indent=2)+"\\n")
+          print(json.dumps(report,indent=2))
+          PY
+          arm-linux-gnueabihf-objdump -D -b binary -m arm \
+            --adjust-vma=0x0078F71C --show-raw-insn \
+            "$out/null-guard-helper-0078F71C.decoded.bin" \
+            > "$out/null-guard-helper-0078F71C.decoded.arm.asm"
+          arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb \
+            --adjust-vma=0x0078F71C --show-raw-insn \
+            "$out/null-guard-helper-0078F71C.decoded.bin" \
+            > "$out/null-guard-helper-0078F71C.decoded.thumb.asm"
           arm-linux-gnueabihf-readelf -u "$so" > "$out/unwind-index.txt"
           arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
           arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"

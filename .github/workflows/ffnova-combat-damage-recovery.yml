@@ -110,6 +110,7 @@ jobs:
           }
           output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
           print(json.dumps({k:v for k,v in payload.items() if k != "methods"}, indent=2))
+          raise SystemExit(0 if payload["quality"] == "CLEAR_STATIC_SCREEN" else 2)
           PY
 
       - name: Summarize recovered combat methods
@@ -127,6 +128,7 @@ jobs:
             "process_exit_code":int(code.read_text().strip()) if code.exists() else None,
             "csharp_file_count":len(files),
             "source_bytes":sum(p.stat().st_size for p in files),
+            "method_quality":json.loads((root/"method-quality-summary.json").read_text()).get("quality") if (root/"method-quality-summary.json").exists() else "NO_REPORT",
             "csharp_files":[str(p.relative_to(root)) for p in files],
           }
           (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
@@ -141,3 +143,21 @@ jobs:
           path: recovery-combat/**
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Enforce recovered combat method quality
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, sys
+          root=Path("recovery-combat")
+          code_file=root/"exit-code.txt"
+          process_exit=int(code_file.read_text().strip()) if code_file.exists() else None
+          quality_file=root/"method-quality-summary.json"
+          quality=json.loads(quality_file.read_text()).get("quality") if quality_file.exists() else "NO_REPORT"
+          print(f"Recovery exit={process_exit} | method quality={quality}")
+          if process_exit != 0 or quality != "CLEAR_STATIC_SCREEN":
+              print("Combat recovery is retained as evidence but is not integration-ready.")
+              sys.exit(1)
+          PY

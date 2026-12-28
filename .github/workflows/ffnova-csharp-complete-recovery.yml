@@ -61,7 +61,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 7963dbe7a13b78797e5c686b3b2bdc4c0f221c57
+          ref: 1f184e027abe89b3fa73ce71262b5f6f1de53483
           path: mc2il
 
       - name: Verify exact source revisions
@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           echo "FFNOVA commit: $(git rev-parse HEAD)"
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="7963dbe7a13b78797e5c686b3b2bdc4c0f221c57"
+          expected="1f184e027abe89b3fa73ce71262b5f6f1de53483"
           echo "MC2IL commit: $actual"
           test "$actual" = "$expected"
 
@@ -183,7 +183,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 7963dbe7a13b78797e5c686b3b2bdc4c0f221c57
+          ref: 1f184e027abe89b3fa73ce71262b5f6f1de53483
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -191,7 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="7963dbe7a13b78797e5c686b3b2bdc4c0f221c57"
+          expected="1f184e027abe89b3fa73ce71262b5f6f1de53483"
           test "$actual" = "$expected"
           echo "MC2IL recovery commit: $actual"
 

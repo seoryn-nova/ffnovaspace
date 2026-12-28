@@ -105,6 +105,23 @@ jobs:
             --start-address=0x00A183A4 --stop-address=0x00A184B0 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/restart-references.asm
+          python3 - <<'PY'
+          from pathlib import Path
+          raw = Path("restart-semantic-probe/runtime-class-init-helper.bin").read_bytes()
+          decoded = bytes(value ^ 0x1F for value in raw)
+          output = Path("restart-semantic-probe/runtime-class-init-helper.decoded.bin")
+          output.write_bytes(decoded)
+          print(f"Decoded runtime class-init helper with byte XOR 0x1F: {len(decoded)} bytes")
+          print("Decoded ARM bytes:", decoded[:32].hex())
+          PY
+          arm-linux-gnueabihf-objdump -D -b binary -m arm \
+            --adjust-vma=0x00765E50 --show-raw-insn \
+            restart-semantic-probe/runtime-class-init-helper.decoded.bin \
+            > restart-semantic-probe/runtime-class-init-helper.decoded.arm.asm
+          arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb \
+            --adjust-vma=0x00765E50 --show-raw-insn \
+            restart-semantic-probe/runtime-class-init-helper.decoded.bin \
+            > restart-semantic-probe/runtime-class-init-helper.decoded.thumb.asm
           arm-linux-gnueabihf-objdump -d \
             --start-address=0x00765E50 --stop-address=0x00766250 \
             MC2IL_Input/libil2cpp.so \

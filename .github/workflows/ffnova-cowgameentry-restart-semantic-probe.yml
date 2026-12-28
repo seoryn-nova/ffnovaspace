@@ -106,6 +106,18 @@ jobs:
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/restart-references.asm
           arm-linux-gnueabihf-objdump -d \
+            --start-address=0x00765E50 --stop-address=0x00766250 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/runtime-metadata-resolver.arm.asm
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x007C5984 --stop-address=0x007C5A80 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/class-init-support-routines.arm.asm
+          arm-linux-gnueabihf-objdump -d \
+            --start-address=0x007A5240 --stop-address=0x007A53C0 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/metadata-accessor.arm.asm
+          arm-linux-gnueabihf-objdump -d \
             --start-address=0x00774F00 --stop-address=0x00775350 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/class-init-helper-context.arm.asm

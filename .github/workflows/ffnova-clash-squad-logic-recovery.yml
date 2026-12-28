@@ -265,7 +265,7 @@ jobs:
           binary = Path("MC2IL_Input/libil2cpp.so")
           data = binary.read_bytes()
           slot = 0x040E10B4
-          if data[:4] != b"\\x7fELF" or data[4] != 1 or data[5] != 1:
+          if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
               raise SystemExit("Expected ELF32 little-endian libil2cpp.so")
           phoff = struct.unpack_from("<I", data, 28)[0]
           phentsize = struct.unpack_from("<H", data, 42)[0]

@@ -3377,3 +3377,89 @@ commitment on the evidence currently available.
 
 END CHECKPOINT #67
 ======================================================================
+
+======================================================================
+CHECKPOINT #68 — FIRST GREEN ARMv7 AGGREGATE ENGINE + REAL GAME RERUNS
+Date: 2026-12-28 (UTC)
+
+MC2IL engine validation:
+  - Latest candidate head: f4089cfd566fa16d17ed1bea6b2b454e2b1d8469
+    on branch ffnova-systems-recovery-20261227.
+  - MC2IL CI run #738 (ID 52212918150) COMPLETED SUCCESS.
+    Build passed; test suite: 449 succeeded, 0 failed, 1 skipped.
+  - The green run includes the new ARMv7 raw-aggregate ISIL dataflow tests,
+    aggregate word-lane resolver test, carry arithmetic tests, LDRD tests and
+    the earlier VABS bit-preserving lift coverage.
+  - PR #40 remains OPEN / NOT MERGED. The green CI applies to this exact head;
+    it does not establish Unity import or game runtime success.
+  - Earlier CI runs #737 and #736 were stale failed runs from commits before
+    the final test-helper fixes. Do not cite them as the status of f4089cfd.
+
+FFNOVA workflow pin changes:
+  - Updated complete 16-shard Assembly-CSharp recovery workflow, replacing all
+    four old engine pin occurrences with f4089cfd... .
+    Commit: b6069e5bb42aaaae56697cf133fbf72302ca830b.
+  - Updated focused player/combat/Clash Squad workflow, replacing both pins
+    with f4089cfd... . Commit: c0ee54decaaf3043448a0b555ece3ff7e40994ee.
+  - Updated four-method CS essential recovery workflow, replacing both pins
+    with f4089cfd... . Commit: dec2d685efeb6923f8f1e27803e9a7c1c6893c5c.
+  - Confirmed latest workflow file contents contain the new exact engine pin.
+
+Additional real-game target identified:
+  - Added exact metadata root COW.GamePlay.{QAb\u0082~u to the focused
+    gameplay recovery selector list. This value-type is a high-fan-out player
+    identity/target key used by Player.CreatePlayer, Player.TakeDamage,
+    PlayerNetwork and PlayerReaper.Dead, and also by Clash Squad team-state UI.
+  - The prior run #4 audited it only as an out-of-scope dependency; its methods
+    showed the old resolver rejecting the aggregate parameters and emitting
+    default/unresolved call arguments. The old report shows the aggregate
+    warning on methods across Player and PlayerReaper.
+  - The old scoped C# body evidence shows accesses at byte offsets 0, 8 and 16,
+    including a Double beginning at offset 16; actual field layout and size
+    must be confirmed from the new QAb root output, not inferred from this
+    partial use-site source.
+  - Focused run #5 (ID 52213228346) is currently building with the new QAb root
+    but the old b57a3bc engine pin. It is for type/source layout evidence only.
+
+Latest revalidation runs:
+  - Full 16-shard recovery run #44, ID 52213365395, queued on the exact
+    f4089cfd engine pin:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213365395
+  - Focused player/combat/Clash Squad recovery run #6, ID 52213370440,
+    pending on f4089cfd:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213370440
+  - Four essential Clash Squad methods run #13, ID 52213375240, queued on
+    f4089cfd:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213375240
+  - Prior focused QAb-root discovery run #5:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213228346
+  - Green MC2IL engine CI #738:
+    https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52212918150
+  - MC2IL PR #40 remains OPEN / NOT MERGED:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+Next validation sequence:
+  1. Inspect QAb root run #5 artifacts to confirm its exact field types,
+     offsets, layout and unboxed size from actual 1.62.2 metadata.
+  2. Inspect focused run #6 on f4089cfd. Compare Player/PlayerNetwork/
+     PlayerReaper method status, unsupported CIL, stack audit and source-screen
+     counts with run #4 (1,813 Generated, 94 GeneratedWithNotImplemented,
+     195 GeneratedWithWarnings, 17 NoManagedBody; 289 problematic method
+     records across the 112-type prior scope).
+  3. If QAb is safely reconstructed, inspect exact methods which consume and
+     return it; correct any remaining AAPCS, CIL stack or call-site remapping
+     errors before integrating source into Unity.
+  4. Inspect full run #44 and CS run #13. Preserve strict no-placeholder gates.
+  5. Only after method audits pass, restore original Unity GUIDs and serialized
+     references, then run Unity 2018.4.11f1 import/compile, Launcher smoke,
+     Play Mode, server reachability and actual multiplayer device tests.
+
+The investor acceptance scope remains a fully playable Free Fire 1.62.2-
+equivalent game; only the main Store and Luck Royale are excluded. Clash Squad
+in-round weapon purchasing remains included. No Unity runtime, playable APK,
+original Garena login, live multiplayer combat synchronization, complete CS
+match or BR session has been verified yet. The 2027-01-04 delivery target is
+still not credible based on verified runtime evidence.
+
+END CHECKPOINT #68
+======================================================================

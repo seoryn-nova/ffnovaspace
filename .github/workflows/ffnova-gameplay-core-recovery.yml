@@ -1,0 +1,248 @@
+name: FFNOVA Gameplay Core Recovery (1.62.2 ARMv7)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-gameplay-core-recovery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-gameplay-core-recovery-1-62-2-armv7
+  cancel-in-progress: false
+
+jobs:
+  recover-gameplay-core:
+    name: Recover player, combat and Clash Squad core
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 inputs and audit tools
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/summarize_recovery_shard.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify exact ARMv7 inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s MC2IL_Input/libil2cpp.so
+          test -s MC2IL_Input/global-metadata.dat
+          echo "a7adebb15848da7fcbb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Checkout CI-tested MC2IL-NOVA
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: b57a3bc98e0b871ca658f87e5813c92fa2de0185
+          path: mc2il
+
+      - name: Verify engine revision and set up .NET
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C mc2il rev-parse HEAD)" = "b57a3bc98e0b871ca658f87e5813c92fa2de0185"
+          dotnet --info
+        env:
+          DOTNET_ROLL_FORWARD: Major
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build MC2IL
+        run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Discover exact target type selectors
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p gameplay-core
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --list-types --csharp-assemblies Assembly-CSharp \
+            > gameplay-core/assembly-csharp-types.txt 2> gameplay-core/type-discovery.log
+          code=$?
+          set -e
+          test "$code" = "0"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          roots = [
+              "COW.GamePlay.Player",
+              "COW.GamePlay.PlayerControl",
+              "COW.GamePlay.PlayerNetwork",
+              "COW.GamePlay.PlayerAttributes",
+              "COW.GamePlay.PlayerAOH",
+              "COW.GamePlay.PlayerReaper",
+              "COW.GamePlay.PlayerCrossOverState",
+              "COW.GamePlay.PlayerAnimEventState",
+              "COW.GamePlay.PlayerAnimComponent",
+              "COW.GamePlay.PlayerAudioComponent",
+              "COW.GamePlay.PlayerNetworkToken",
+              "COW.GamePlay.SafeZone",
+              "COW.GamePlay.LevelInGameShop",
+              "COW.GamePlay.UIHudRangeShopController",
+              "COW.GamePlay.UIHudCatagoryRangeShopController",
+              "COW.OBPlayerState_Base",
+              "COW.OBPlayerState_Alive",
+              "COW.OBPlayerState_KnockDown",
+              "COW.OBPlayerState_Dead",
+              "COW.CSSharedItemDataManager",
+              "COW.RoomCreateRuleDataManager",
+              "COW.UIModelCustomRoom",
+              "COW.UICSGameScene",
+              "COW.UIHudCSShopEntryController",
+              "COW.UIHudCSShopEntryView",
+              "COW.UIHudCSSORoundStartController",
+              "COW.UIHudCSSORoundResultController",
+              "COW.UIHudCSMatchInfoController",
+              "COW.UIHudCSFactionController",
+              "COW.UIHudCSEquipCategoryController",
+              "COW.UISPHudCSPlayerInfoController",
+              "COW.UIHudCSPlayerStateInfoView",
+              "COW.UIHudCSSOMatchInfoController",
+              "COW.GameModeSettingManager",
+          ]
+          lines = Path("gameplay-core/assembly-csharp-types.txt").read_text(
+              encoding="utf-8", errors="replace"
+          ).splitlines()
+          selectors = [
+              line.split("TYPE_SELECTOR: ", 1)[1].strip()
+              for line in lines if line.startswith("TYPE_SELECTOR: ")
+          ]
+          selected = sorted({
+              name for name in selectors
+              if any(name == root or name.startswith(root + "+") for root in roots)
+          })
+          missing = [root for root in roots if root not in selectors]
+          if missing:
+              raise SystemExit("Required exact metadata roots missing: " + json.dumps(missing))
+          if not selected:
+              raise SystemExit("No gameplay-core selectors were selected.")
+          Path("gameplay-core/gameplay-core-selectors.txt").write_text(
+              "# Exact metadata selectors: player/combat/Clash Squad core\n"
+              + "\n".join(selected) + "\n",
+              encoding="utf-8"
+          )
+          print(json.dumps({
+              "root_type_count": len(roots),
+              "selected_type_count_including_nested": len(selected),
+              "selected_types": selected,
+              "missing_roots": missing
+          }, indent=2))
+          PY
+
+      - name: Recover selected real game methods
+        timeout-minutes: 300
+        shell: bash
+        env:
+          MC2IL_FFNOVA_SEMANTIC_TRACE: "1"
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+          MC2IL_FFNOVA_NULL_PHI_TRACE: "1"
+          MC2IL_FFNOVA_CIL_TRACE: "1"
+        run: |
+          set -uo pipefail
+          mkdir -p gameplay-core/recovery-out
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode \
+            --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as csharp --output-as dll_il_recovery \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only-file gameplay-core/gameplay-core-selectors.txt \
+            --output-to gameplay-core/recovery-out \
+            > gameplay-core/recovery-out/recovery.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > gameplay-core/recovery-out/process-exit-code.txt
+          tail -n 120 gameplay-core/recovery-out/recovery.log || true
+          echo "MC2IL_GAMEPLAY_CORE_EXIT_CODE=$code"
+
+      - name: Run conservative source and method audits
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          source_dir="gameplay-core/recovery-out/CSharp/Assembly-CSharp"
+          if [ -d "$source_dir" ]; then
+            python3 Tools/RecoveryAudit/audit_recovered_csharp.py "$source_dir" \
+              --output gameplay-core/recovery-out/csharp-quality-report.json \
+              > gameplay-core/recovery-out/csharp-quality-screen.log 2>&1
+            echo "$?" > gameplay-core/recovery-out/csharp-quality-exit-code.txt
+          else
+            echo "3" > gameplay-core/recovery-out/csharp-quality-exit-code.txt
+            echo '{"quality":"NO_SOURCE","blocking_reasons":["CSharp output directory missing."]}' \
+              > gameplay-core/recovery-out/csharp-quality-report.json
+          fi
+          if [ -s gameplay-core/recovery-out/recovery-audit.json ]; then
+            python3 Tools/RecoveryAudit/summarize_recovery_shard.py \
+              --audit gameplay-core/recovery-out/recovery-audit.json \
+              --selectors gameplay-core/gameplay-core-selectors.txt \
+              --source-dir "$source_dir" \
+              --output gameplay-core/recovery-out/gameplay-core-summary.json || true
+          fi
+          cat gameplay-core/recovery-out/csharp-quality-report.json
+
+      - name: Upload gameplay-core recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-gameplay-core-1-62-2-armv7
+          path: gameplay-core/**
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce no-placeholder recovery gate
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat gameplay-core/recovery-out/process-exit-code.txt 2>/dev/null || echo 999)" = "0"
+          test -s gameplay-core/recovery-out/recovery-audit.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("gameplay-core/recovery-out")
+          quality = json.loads((root / "csharp-quality-report.json").read_text(encoding="utf-8"))
+          summary_path = root / "gameplay-core-summary.json"
+          if not summary_path.exists():
+              raise SystemExit("Selected gameplay method audit summary is missing.")
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          if quality.get("quality") in {"NO_SOURCE", "BLOCKED"}:
+              raise SystemExit("Gameplay C# source screen is blocked.")
+          if not summary.get("selected_type_method_coverage_complete", False):
+              raise SystemExit("Gameplay core metadata method coverage is incomplete.")
+          if summary.get("selected_missing_metadata_method_count", 0):
+              raise SystemExit("Gameplay core has missing metadata methods.")
+          if summary.get("selected_methods_with_codegen_or_stack_failures", 0):
+              raise SystemExit("Gameplay core contains codegen/CIL stack failures.")
+          if summary.get("recursive_type_name_warning_count", 0):
+              raise SystemExit("Gameplay core contains recursive type-name fallback warnings.")
+          print("Gameplay core passed strict method coverage and static source gates.")
+          print("Unity compile, GUID binding and live gameplay remain separate required gates.")
+          PY

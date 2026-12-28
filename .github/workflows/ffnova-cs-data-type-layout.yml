@@ -98,8 +98,8 @@ jobs:
             --force-metadata-path MC2IL_Input/global-metadata.dat \
             --force-unity-version 2018.4.11f1 \
             --output-as csharp \
-            --csharp-assemblies GCommon \
-            --recover-only "GameVarDef" \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "COW.GameVarDef" \
             --output-to cs-data-layout/gamevar/source \
             > cs-data-layout/gamevar/recovery.log 2>&1
           code=$?

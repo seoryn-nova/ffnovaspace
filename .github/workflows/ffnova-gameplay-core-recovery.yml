@@ -188,6 +188,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          mkdir -p gameplay-core/recovery-out
           source_dir="gameplay-core/recovery-out/CSharp/Assembly-CSharp"
           if [ -d "$source_dir" ]; then
             python3 Tools/RecoveryAudit/audit_recovered_csharp.py "$source_dir" \

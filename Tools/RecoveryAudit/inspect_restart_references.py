@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect PIC/GOT cells and helper bytes used by Free Fire 1.62.2 Restart."""
+"""Inspect COWGameEntry class-init PIC/GOT cells and helper bytes in Free Fire 1.62.2."""
 from __future__ import annotations
 import argparse, hashlib, json, struct
 from pathlib import Path
@@ -8,8 +8,12 @@ EHDR = struct.Struct("<16sHHIIIIIHHHHHH")
 PHDR = struct.Struct("<IIIIIIII")
 PT_LOAD = 1
 CELLS = [
-    (0x04134C60, "class-init byte flag checked and set by Restart"),
-    (0x040560E8, "PIC indirection used by initial runtime helper"),
+    (0x04134C58, "COWGameEntry::Awake class-init byte flag"),
+    (0x04055D30, "COWGameEntry::Awake class-init PIC indirection"),
+    (0x04134C60, "COWGameEntry::Restart class-init byte flag"),
+    (0x040560E8, "COWGameEntry::Restart initial runtime helper PIC indirection"),
+    (0x04134C61, "COWGameEntry::EnterFrontEndGame class-init byte flag"),
+    (0x04056094, "COWGameEntry::EnterFrontEndGame class-init PIC indirection"),
     (0x040560EC, "PIC indirection used by class-init lazy helper"),
     (0x0404C3D8, "source TypeInfo indirection before the +1608 static read"),
     (0x0405606C, "TypeInfo indirection before the +1608 read guard"),

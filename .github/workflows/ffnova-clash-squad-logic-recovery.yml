@@ -370,6 +370,74 @@ jobs:
           echo "=== key builder ==="
           cat "$out/MapConfig-key-builder.asm"
 
+      - name: Disassemble ARMv7 object-new helper and independent constructor callers
+        if: matrix.name == 'cs_room_rule_manager_full'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+          so="MC2IL_Input/libil2cpp.so"
+          out="recovery-cs/cs_room_rule_manager_full/native-object-new"
+          mkdir -p "$out"
+          echo "=== Free Fire 1.62.2 input hash ==="
+          sha256sum "$so"
+          arm-linux-gnueabihf-objdump -D --show-raw-insn \
+            --start-address=0x0079DDE0 --stop-address=0x0079DE80 "$so" \
+            > "$out/target-0079DE20.arm.asm" 2> "$out/target-arm.stderr.txt" || true
+          arm-linux-gnueabihf-objdump -D -M force-thumb --show-raw-insn \
+            --start-address=0x0079DDE0 --stop-address=0x0079DE80 "$so" \
+            > "$out/target-0079DE20.thumb.asm" 2> "$out/target-thumb.stderr.txt" || true
+          arm-linux-gnueabihf-objdump -D --show-raw-insn \
+            --start-address=0x01049244 --stop-address=0x010495DC "$so" \
+            > "$out/RoomCreateRuleDataManager-ctor.arm.asm"
+          arm-linux-gnueabihf-objdump -D --show-raw-insn \
+            --start-address=0x01E245D0 --stop-address=0x01E2484C "$so" \
+            > "$out/UIModelCustomRoom-ctor.arm.asm"
+          arm-linux-gnueabihf-objdump -D --show-raw-insn \
+            --start-address=0x00A1CC78 --stop-address=0x00A1CEBC "$so" \
+            > "$out/CSSharedItemDataManager-ctor.arm.asm"
+          arm-linux-gnueabihf-objdump -D --show-raw-insn \
+            --start-address=0x01062D40 --stop-address=0x01062E00 "$so" \
+            > "$out/TDMLikeShopConfigDataManager-ctor.arm.asm"
+          arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"
+          arm-linux-gnueabihf-readelf -SW "$so" > "$out/sections.txt"
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          data = Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          target = 0x0079DE20
+          phoff = struct.unpack_from("<I", data, 28)[0]
+          entsize = struct.unpack_from("<H", data, 42)[0]
+          count = struct.unpack_from("<H", data, 44)[0]
+          segments = []
+          for i in range(count):
+              off = phoff + i * entsize
+              typ, p_off, vaddr, _, filesz, memsz, flags, align = struct.unpack_from("<IIIIIIII", data, off)
+              if typ == 1 and vaddr <= target < vaddr + memsz:
+                  delta = target - vaddr
+                  file_backed = delta < filesz
+                  start = p_off + delta if file_backed else None
+                  raw = data[start:start + 64].hex(" ") if start is not None else None
+                  segments.append({
+                      "index": i, "vaddr": f"0x{vaddr:08X}", "offset": f"0x{p_off:X}",
+                      "filesz": filesz, "memsz": memsz, "flags": f"0x{flags:X}",
+                      "executable": bool(flags & 1), "file_backed": file_backed,
+                      "target_file_offset": f"0x{start:X}" if start is not None else None,
+                      "target_bytes_64": raw
+                  })
+          report = {"target": f"0x{target:08X}", "segments": segments}
+          out = Path("recovery-cs/cs_room_rule_manager_full/native-object-new")
+          (out / "target-segment-and-bytes.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          if len(segments) != 1 or not segments[0]["executable"] or not segments[0]["file_backed"]:
+              raise SystemExit("Target is not uniquely file-backed executable data in the exact game ELF")
+          PY
+          echo "=== target disassembly: ARM ==="
+          cat "$out/target-0079DE20.arm.asm"
+          echo "=== target disassembly: Thumb ==="
+          cat "$out/target-0079DE20.thumb.asm"
+
       - name: Checkout scoped ARMv7 field diagnostics
         uses: actions/checkout@v4
         with:

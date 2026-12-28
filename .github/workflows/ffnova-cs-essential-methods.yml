@@ -47,14 +47,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 7963dbe7a13b78797e5c686b3b2bdc4c0f221c57
+          ref: ded2ad4a369c698d5f45e72b498e4ec365df55b2
           path: mc2il
 
       - name: Verify MC2IL revision
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "7963dbe7a13b78797e5c686b3b2bdc4c0f221c57"
+          test "$(git -C mc2il rev-parse HEAD)" = "ded2ad4a369c698d5f45e72b498e4ec365df55b2"
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -70,6 +70,10 @@ jobs:
         env:
           SELECTOR: ${{ matrix.selector }}
           GROUP_NAME: ${{ matrix.name }}
+          MC2IL_FFNOVA_SEMANTIC_TRACE: "1"
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+          MC2IL_FFNOVA_NULL_PHI_TRACE: "1"
+          MC2IL_FFNOVA_CIL_TRACE: "1"
         run: |
           set -uo pipefail
           out="cs-essential/$GROUP_NAME"

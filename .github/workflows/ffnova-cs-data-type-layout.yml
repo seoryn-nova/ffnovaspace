@@ -305,6 +305,63 @@ jobs:
             > cs-data-layout/native-helpers/symbol-table.txt
           arm-linux-gnueabihf-readelf --unwind "$so" \
             > cs-data-layout/native-helpers/arm-unwind.txt
+          python3 -m pip install --quiet pyelftools
+          python3 - <<'PY'
+          from elftools.elf.elffile import ELFFile
+          from pathlib import Path
+          import re
+
+          binary = Path("MC2IL_Input/libil2cpp.so")
+          root = Path("cs-data-layout/native-helpers")
+          unwind = (root / "arm-unwind.txt").read_text(errors="replace").splitlines()
+          rows = []
+          for line in unwind:
+              match = re.match(r"\s*0x([0-9A-Fa-f]{8})\b", line)
+              if match:
+                  rows.append((int(match.group(1), 16), line))
+          addresses = sorted(set(address for address, _ in rows))
+          target = 0x007A3B9C
+          previous = max((address for address in addresses if address <= target), default=None)
+          following = min((address for address in addresses if address > target), default=None)
+          if previous is None or following is None or following <= previous:
+              raise SystemExit(
+                  f"Could not bound ARM unwind region containing 0x{target:08X}: "
+                  f"previous={previous} next={following}"
+              )
+          length = following - previous
+          with binary.open("rb") as stream:
+              elf = ELFFile(stream)
+              raw_offset = None
+              for segment in elf.iter_segments():
+                  if segment["p_type"] != "PT_LOAD":
+                      continue
+                  vaddr = int(segment["p_vaddr"])
+                  filesz = int(segment["p_filesz"])
+                  p_offset = int(segment["p_offset"])
+                  if vaddr <= previous and following <= vaddr + filesz:
+                      raw_offset = p_offset + (previous - vaddr)
+                      break
+              if raw_offset is None:
+                  raise SystemExit("Could not map the bounded unwind routine into file-backed PT_LOAD data.")
+              stream.seek(raw_offset)
+              raw = stream.read(length)
+          if len(raw) != length or len(raw) % 4:
+              raise SystemExit(f"Unexpected helper size/alignment: expected={length} read={len(raw)}")
+          decoded = bytes(byte ^ 0x1F for byte in raw)
+          (root / "char-array-allocation-helper.decoded.bin").write_bytes(decoded)
+          (root / "char-array-allocation-helper-range.txt").write_text(
+              f"target=0x{target:08X}\nfunction_start=0x{previous:08X}\n"
+              f"function_end=0x{following:08X}\ntarget_offset=0x{target-previous:X}\n"
+              f"raw_bytes={len(raw)}\nraw_prefix={raw[:24].hex()}\n"
+              f"decoded_prefix={decoded[:24].hex()}\n",
+              encoding="utf-8"
+          )
+          print((root / "char-array-allocation-helper-range.txt").read_text())
+          PY
+          arm-linux-gnueabihf-objdump -D -b binary -m arm --show-raw-insn \
+            --adjust-vma="$(awk -F= '/function_start/{print $2}' cs-data-layout/native-helpers/char-array-allocation-helper-range.txt)" \
+            cs-data-layout/native-helpers/char-array-allocation-helper.decoded.bin \
+            > cs-data-layout/native-helpers/char-array-allocation-helper.decoded.arm.asm
           python3 - <<'PY'
           from pathlib import Path
           import re

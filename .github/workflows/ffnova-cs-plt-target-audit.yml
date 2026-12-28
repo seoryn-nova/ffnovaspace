@@ -78,6 +78,12 @@ jobs:
           (out/"target-body-fingerprint.json").write_text(json.dumps(report,indent=2)+"\\n")
           print(json.dumps(report,indent=2))
           PY
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x007EF458 --stop-address=0x007EF468 "$so" \
+            > "$out/aeabi-idiv0.arm.asm"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x005802B8 --stop-address=0x005802C8 "$so" \
+            > "$out/aeabi-idiv0.plt.asm"
           arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
           arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"
           arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"

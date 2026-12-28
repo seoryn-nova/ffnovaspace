@@ -4253,3 +4253,91 @@ RELEASE VERDICT
 
 END CHECKPOINT #76
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #77 — ARMv7 CLASS::INIT GUARD FIX GREEN; FULL WORKFLOWS REVALIDATING
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+ENGINE / CI VERIFIED
+- MC2IL-NOVA PR #40 remains OPEN; not merged. It still requires separate
+  review of mergeability before any merge.
+- Commit b83e248bac49597b21f4f00e164cfb37ef1dfc1d passed CI #794:
+  run 52292998354 — SUCCESS, build + all tests succeeded.
+- Follow-up test-only correction commit:
+  1c2fe445d84348bb7e18a81922aabb890c64f6ff — CI #796 / run 52293593623
+  completed SUCCESS.
+- Latest CI #796: 483 test cases total; 482 succeeded, 0 failed, 1 skipped.
+  Build succeeded with 0 errors.
+- Exact new guard regression verifies:
+  * A fingerprint-matched Unity 2018.4 ARMv7 IL2CPP Class::Init helper
+    at native VA 0x00775150 is recognized only after SHA-256 verification.
+  * The helper's R0 Class* argument is matched to the exact guarded class.
+  * The guarded cctor_finished read at Il2CppClass + 0x70 is accepted only
+    under the verified helper fingerprint and only for the same class.
+  * The has_cctor byte at +0xBF is converted to NOP after the proven guard
+    is excised; the post-guard static_fields read remains intact.
+  * Without the verified helper fingerprint, the guard and its memory reads
+    remain unchanged.
+- Test CI #795 failed only because the first new regression incorrectly
+  asserted that the flag-load Instruction object disappeared from the CFG.
+  The implementation had already removed the helper call, finished-load,
+  and conditional branch; MC2IL intentionally NOPs dead local instructions
+  in place. The assertion was corrected, and CI #796 then passed.
+
+ENGINE SCOPE / INTEGRATION
+- Latest tested game-recovery engine pin is:
+  b83e248bac49597b21f4f00e164cfb37ef1dfc1d
+- All ten core FFNOVA recovery workflows were updated atomically in one
+  main-branch commit:
+  498bdd7380bec6cee7ad044175b711a9396405b4
+- The commit replaced stale/older engine references (including the Clash
+  Squad workflow's stale a693a100 pin and the other a3d2fba pins) with b83e248.
+- The ten workflows include Clash Squad, combat damage, fast critical logic,
+  room/map priority, COWGameEntry, UIBaseController, UILauncherController,
+  UIBaseScene, gameplay-core and 16-shard Assembly-CSharp recovery.
+
+FRESH REAL-GAME RECOVERY RUNS ON b83e248
+- Clash Squad matrix #61: ID 52294210067 — queued/in progress.
+- Fast critical logic #11: ID 52294210092 — queued/in progress.
+- Priority room/map matrix #47: ID 52294210140 — in progress.
+- UILauncherController startup #8: ID 52294210058 — in progress.
+- UIBaseScene lifecycle #15: ID 52294210196 — in progress.
+- Complete Assembly-CSharp 16-shard recovery #53: ID 52294210109 — in progress.
+- Gameplay-core #15: ID 52294210059 — queued/in progress.
+- COWGameEntry full-class #11: ID 52294210215 — queued/in progress.
+- UIBaseController startup #8: ID 52294210132 — in progress.
+- Combat damage / PlayerNetwork #12: ID 52294210127 — in progress.
+- Repository Integrity #876: ID 52294210094 — in progress.
+- At checkpoint time these jobs had reached MC2IL build/type discovery; their
+  final method quality results are not yet available.
+
+PREVIOUS CLASH SQUAD EVIDENCE (OLD ENGINE a693a100; NOT THE NEW RUN)
+- Run #60 / ID 52287557284 had three C# methods passing the static screen:
+  GetFirstMapConfig, FindBattleFlagConfigDataByID and
+  FindBattleFlagConfigDataByLinkID.
+- It had unresolved static-source gates:
+  InitDefaultCSSettingFromConfig (14 stack-category mismatches,
+  17 raw pointer patterns, 6 native static fallbacks);
+  GetCSShopWeaponList (1 stack mismatch, 2 raw pointer patterns);
+  GetTDMLikeConfigName (1 stack mismatch, 1 Unsafe.Read, 2 raw pointer patterns);
+  GetShopConfigRes (1 stack mismatch).
+- This run used the stale a693a100 engine pin and must not be treated as
+  a validation of b83e248. Fresh run #61 is testing the corrected cctor helper.
+- The newer cctor logic is specifically intended to remove verified
+  +0xBF/+0x70 class-init guards while retaining real static field reads.
+  Inspect the new artifacts before deciding which methods are now safe.
+
+RELEASE / UNITY STATUS
+- CI-green MC2IL engine is not the same as a playable game.
+- No full Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android APK
+  launch, native Garena login, complete Clash Squad match, or complete BR
+  match has been demonstrated in this checkpoint.
+- Do not mark recovered C# integrated until method-level source audits,
+  original GUID/serialized-reference checks, full Unity compilation and
+  gameplay runtime tests pass.
+- Investor acceptance scope remains unmet; 2027-01-04 remains high-risk.
+
+END CHECKPOINT #77
+======================================================================

@@ -55,6 +55,14 @@ jobs:
           arm-linux-gnueabihf-objdump -d -M force-thumb --show-raw-insn \
             --start-address=0x01389A80 --stop-address=0x01389E00 "$so" \
             > tdm-mapconfig-native/MapConfig-key-builder.thumb.asm || true
+          # 0x01389BC0 is an ARM literal-dispatch stub:
+          # LDR ip,[pc] ; ADD pc,pc,ip => body at 0x035908B4.
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x03590780 --stop-address=0x03590C80 "$so" \
+            > tdm-mapconfig-native/MapConfig-key-builder-dispatch-target.arm.asm
+          arm-linux-gnueabihf-objdump -d -M force-thumb --show-raw-insn \
+            --start-address=0x03590780 --stop-address=0x03590C80 "$so" \
+            > tdm-mapconfig-native/MapConfig-key-builder-dispatch-target.thumb.asm || true
           arm-linux-gnueabihf-readelf -lW "$so" > tdm-mapconfig-native/program-headers.txt
           arm-linux-gnueabihf-readelf -SW "$so" > tdm-mapconfig-native/sections.txt
           arm-linux-gnueabihf-readelf -sW "$so" > tdm-mapconfig-native/symbols.txt

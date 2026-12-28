@@ -47,10 +47,37 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x007EECD4 --stop-address=0x007EEDD4 "$so" \
             > "$out/target-007EECD4.arm.asm"
-          arm-linux-gnueabihf-objdump -D -b binary -m arm \
-            --adjust-vma=0x007EECD4 --show-raw-insn \
-            <(dd if="$so" bs=1 skip=$((0x40E00B4)) count=4 status=none) \
-            > "$out/got-slot-bytes.arm.asm"
+          python3 - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          data=Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          if data[:4] != b"\\x7fELF" or data[4] != 1 or data[5] != 1:
+              raise SystemExit("Expected ELF32 little-endian libil2cpp.so")
+          phoff=struct.unpack_from("<I",data,28)[0]
+          entsize=struct.unpack_from("<H",data,42)[0]
+          count=struct.unpack_from("<H",data,44)[0]
+          target=0x007EECD4
+          length=220
+          loads=[]
+          for index in range(count):
+              off=phoff+index*entsize
+              fields=struct.unpack_from("<IIIIIIII",data,off)
+              if fields[0] != 1:
+                  continue
+              _,p_offset,p_vaddr,_,p_filesz,p_memsz,p_flags,_=fields
+              if p_vaddr <= target and target+length <= p_vaddr+p_filesz:
+                  loads.append((index,p_offset,p_vaddr,p_filesz,p_memsz,p_flags))
+          if len(loads)!=1:
+              raise SystemExit(f"Expected one file-backed PT_LOAD for 0x{target:08X}, found {len(loads)}")
+          index,p_offset,p_vaddr,p_filesz,p_memsz,p_flags=loads[0]
+          raw_offset=p_offset+(target-p_vaddr)
+          body=data[raw_offset:raw_offset+length]
+          out=Path("cs-plt-target-audit")
+          (out/"target-007EECD4.bin").write_bytes(body)
+          report={"target":"0x007EECD4","length":length,"file_offset":f"0x{raw_offset:X}","segment_index":index,"segment_flags":f"0x{p_flags:X}","sha256":hashlib.sha256(body).hexdigest().upper(),"bytes_hex":body.hex().upper()}
+          (out/"target-body-fingerprint.json").write_text(json.dumps(report,indent=2)+"\\n")
+          print(json.dumps(report,indent=2))
+          PY
           arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
           arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"
           arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"

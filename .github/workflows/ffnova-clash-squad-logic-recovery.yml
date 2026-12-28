@@ -309,19 +309,20 @@ jobs:
           (out / "resolved-plt-57f0a0-target.json").write_text(json.dumps(report, indent=2) + "\\n")
           print(json.dumps(report, indent=2))
           PY
-          target="$(python3 -c 'import json; print(int(json.load(open("recovery-cs/cs_default_settings/native-list-indexer/resolved-plt-57f0a0-target.json"))["resolved_target_without_load_bias"],16))')"
+          target_hex="$(python3 -c 'import json; print(json.load(open("recovery-cs/cs_default_settings/native-list-indexer/resolved-plt-57f0a0-target.json"))["resolved_target_without_load_bias"])')"
+          target_num="$((target_hex))"
+          target_end="$(printf '0x%08X' "$((target_num + 256))")"
           state="$(python3 -c 'import json; print(json.load(open("recovery-cs/cs_default_settings/native-list-indexer/resolved-plt-57f0a0-target.json"))["instruction_state"])')"
-          if [ "$target" -ne 0 ]; then
-            end=$((target + 256))
-            printf 'Resolved native target: 0x%08X (%s)\\n' "$target" "$state"
+          if [ "$target_num" -ne 0 ]; then
+            printf 'Resolved native target: %s (%s)\\n' "$target_hex" "$state"
             if [ "$state" = "Thumb" ]; then
               arm-linux-gnueabihf-objdump -d -M force-thumb --show-raw-insn \\
-                --start-address="$target" --stop-address="$end" "$so" \\
-                > "$out/resolved-plt-57f0a0-target.thumb.asm" || true
+                --start-address="$target_hex" --stop-address="$target_end" "$so" \\
+                > "$out/resolved-plt-57f0a0-target.thumb.asm" 2> "$out/resolved-plt-57f0a0-objdump.stderr.txt" || true
             else
               arm-linux-gnueabihf-objdump -d --show-raw-insn \\
-                --start-address="$target" --stop-address="$end" "$so" \\
-                > "$out/resolved-plt-57f0a0-target.arm.asm" || true
+                --start-address="$target_hex" --stop-address="$target_end" "$so" \\
+                > "$out/resolved-plt-57f0a0-target.arm.asm" 2> "$out/resolved-plt-57f0a0-objdump.stderr.txt" || true
             fi
           fi
           arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"

@@ -4434,3 +4434,122 @@ RELEASE / GAMEPLAY VERDICT
 
 END CHECKPOINT #78
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #79 — VERIFIED ARMv7 CLASS::INIT + STATIC_FIELDS SLOW-PATH FIX
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+ENGINE — NEW CI-GREEN COMMIT
+- Repository: seoryn-nova/MC2IL-NOVA
+- PR #40 remains OPEN and unmerged.
+- Green engine commit:
+  df7313cfbb098e2ae02b5a834363616bca43cc6e
+- CI #809 / run 52301110189: SUCCESS.
+  * Build succeeded.
+  * 484 tests total; 483 succeeded, 0 failed, 1 skipped.
+- Earlier green guard prerequisites:
+  * b83e248bac49597b21f4f00e164cfb37ef1dfc1d — CI #794 and #796 success.
+  * static-fields matcher / type-owner phi work:
+    d665f04f062519a1987c651731bb18c38294f15f — CI #797 success.
+    da700e6eb005deb1f60d52e564e9109653c349bc — CI #798 success.
+
+ENGINE CHANGES PRESENT IN df7313c
+- Fingerprint-gated Free Fire 1.62.2 Unity 2018.4 ARMv7 Class::Init helper:
+  native VA 0x00775150, 1044-byte body decoded with byte-XOR 0x1F,
+  SHA-256 checked before helper recognition.
+- The helper uses R0 as Il2CppClass*; recognition requires the exact guarded
+  class pointer, and does not trust unrelated extra native register values.
+- Guard removal is specific to metadata 24.1 ARMv7 layout:
+  has_cctor bit 1 at +0xBF; cctor_finished at +0x70.
+  Unity metadata 24.5 layout remains separate (+0xBB/+0x74).
+- Once the fingerprint is verified, the guard may treat the matching
+  cctor_finished read as an internal Class::Init check.
+- Static fields reload removal is narrower still:
+  * ARMv7 pointer-width load at Il2CppClass +0x5C (ARM64 +0xB8).
+  * Slow-edge pointer must join at a merge phi with a surviving fast-edge
+    pointer that resolves to the same represented class.
+  * The guarded class and static_fields owner must match.
+  * Other object memory reads and unrelated stores remain disqualifying.
+- Added a real-flow regression with:
+  class-init flag/finished reads, fingerprinted raw helper call,
+  separate typeof(Class) load for the slow static_fields pointer,
+  fast/slow phi merge, and post-merge static field access.
+- Test calls Graph.MergeCallBlocks() to reproduce the production analysis
+  pipeline, where a non-returning helper call block is merged with its
+  single-predecessor fallthrough block. Without that step, the test
+  incorrectly separated the helper from the slow-path region.
+- The failed earlier test iterations were due to test graph shape/omitted
+  production call-block merging; the guard safety conditions were retained.
+  The final full regression and entire engine suite passed in #809.
+
+REAL FREE FIRE 1.62.2 TRACE USED TO VALIDATE THE CASE
+- Clash Squad run #61 / ID 52294210067 (on older green engine b83e248)
+  showed COW.RoomCreateRuleDataManager::GetCSShopWeaponList contains:
+  * an original guard around the Il2CppClass +0xBF/+0x70 flags;
+  * validated raw Class::Init target 0x00775150;
+  * the slow path reloads typeof(COW.RoomCreateRuleDataManager)+0x5C;
+  * a merge phi joins that slow pointer with the already loaded fast pointer;
+  * the merged pointer is then used at +0x8 for CSSHOP_ITEM_TYPETAB.
+- This native trace is the reason the regression models a distinct
+  slow-path typeof class local rather than simply reusing the fast local.
+
+GAME WORKFLOWS — ALL PINNED TO df7313c
+- All ten FFNOVA recovery workflows were atomically updated in game-repo
+  main commit:
+  6f7d00f0c788fd4d43ffd636e6e1ae299efb98d5
+- Each workflow now checks out exactly:
+  df7313cfbb098e2ae02b5a834363616bca43cc6e
+- Fresh runs on that engine commit:
+  * Clash Squad matrix #62: 52301917857 — jobs started/building.
+  * Combat damage / PlayerNetwork #13: 52301917712 — building.
+  * Fast critical logic #12: 52301917711 — jobs started/building.
+  * Priority room/map matrix #48: 52301917718 — building.
+  * UILauncherController startup #9: 52301917792 — in progress.
+  * UIBaseController startup #9: 52301917802 — in progress.
+  * UIBaseScene lifecycle #16: 52301917776 — in progress.
+  * Gameplay-core #16: 52301917843 — queued.
+  * COWGameEntry full-class #12: 52301917697 — in progress.
+  * Complete Assembly-CSharp 16-shard run #54: 52301917678 — in progress.
+  * Repository Integrity #879: 52301917771 — SUCCESS.
+- At checkpoint time the gameplay jobs had not yet uploaded method-quality
+  artifacts; their final source screen is still pending. Do not assume the
+  static blockers are cleared until the exact new artifacts are inspected.
+
+PREVIOUS GAME RESULTS — STILL ONLY BASELINE
+- On b83e248 / Clash Squad #61 / ID 52294210067:
+  CLEAR:
+    GetFirstMapConfig
+    FindBattleFlagConfigDataByID
+    FindBattleFlagConfigDataByLinkID
+  BLOCKED:
+    InitDefaultCSSettingFromConfig: 14 stack-category mismatches,
+      17 raw pointer patterns, 6 native static fallbacks.
+    GetCSShopWeaponList: 1 stack-category mismatch, 2 raw pointer patterns.
+    GetTDMLikeConfigName: 1 stack mismatch, 1 Unsafe.Read, 2 raw pointer patterns.
+    GetShopConfigRes: 1 stack mismatch.
+- These are not results on df7313c. Fresh run #62 must be checked separately.
+
+RELEASE / UNITY STATUS
+- The MC2IL engine is CI-green, but that is not a playable client.
+- No full Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android APK
+  launch, Garena login, complete online Clash Squad match, or full BR match
+  has been evidenced.
+- Do not integrate recovered source into Unity until method static screen,
+  field/layout semantics, serialized references/GUIDs, full Unity build,
+  launcher Play Mode and real online gameplay tests pass.
+- Investor playable-game acceptance remains unmet. Do not report FFNOVA as
+  playable or Clash Squad as complete yet.
+
+NEXT ACTIONS
+1. Inspect new Clash Squad run #62 artifacts first. Compare
+   GetCSShopWeaponList, InitDefaultCSSettingFromConfig and TDM shop methods.
+2. Inspect Combat/Gameplay, startup and 16-shard results on the same engine.
+3. Fix remaining specific stack-category/raw-pointer issues with actual
+   Free Fire method evidence; keep failed methods blocked.
+4. Only after source gates clear, move verified output into the Unity project
+   and test actual scenes/runtime/network flow.
+
+END CHECKPOINT #79
+======================================================================

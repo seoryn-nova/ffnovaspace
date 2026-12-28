@@ -113,6 +113,11 @@ jobs:
             type: "COW.RoomCreateRuleDataManager"
             selectors: "COW.RoomCreateRuleDataManager::GetDropListTxtById"
             audit_selector: "COW.RoomCreateRuleDataManager::GetDropListTxtById"
+          - name: room_drop_list_config_list
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetDropListConfigList"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetDropListConfigList"
+            trace_selector: "COW.RoomCreateRuleDataManager::GetDropListConfigList"
           - name: room_manager_on_init
             type: "COW.RoomCreateRuleDataManager"
             selectors: "COW.RoomCreateRuleDataManager::OnInit"
@@ -240,7 +245,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 4af98b4d8ec2749158aada0bcc685ec42d9524c6
+          ref: cb28b5909c6e4449ecc14c58cfa853e000030419
           path: mc2il
 
       - name: Verify MC2IL revision
@@ -248,7 +253,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="4af98b4d8ec2749158aada0bcc685ec42d9524c6"
+          expected="cb28b5909c6e4449ecc14c58cfa853e000030419"
           test "$actual" = "$expected"
           echo "Using CI-green FFNOVA ARMv7 semantic recovery engine $actual"
 

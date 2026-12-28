@@ -150,6 +150,18 @@ jobs:
             --start-address=0x007A5240 --stop-address=0x007A53C0 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/metadata-accessor.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x0104B140 --stop-address=0x0104B270 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/room-create-rule-get-first-map-config.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x0104C680 --stop-address=0x0104C6E8 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/room-create-rule-manager-cctor.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x007C19D4 --stop-address=0x007C1A70 \
+            MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/runtime-class-initializer.arm.asm
           arm-linux-gnueabihf-objdump -d \
             --start-address=0x00774F00 --stop-address=0x00775350 \
             MC2IL_Input/libil2cpp.so \

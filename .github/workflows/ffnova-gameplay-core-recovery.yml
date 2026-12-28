@@ -31,6 +31,7 @@ jobs:
             MC2IL_Input/libil2cpp.so
             MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_csharp.py
+            Tools/RecoveryAudit/audit_recovered_method.py
             Tools/RecoveryAudit/summarize_recovery_shard.py
           sparse-checkout-cone-mode: false
 
@@ -47,14 +48,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: a025557bdd23eca8cf73404187d41a2d6017edc0
+          ref: 490a739d09c1a515703c3830440fed8b453f33e3
           path: mc2il
 
       - name: Verify engine revision and set up .NET
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "a025557bdd23eca8cf73404187d41a2d6017edc0"
+          test "$(git -C mc2il rev-parse HEAD)" = "490a739d09c1a515703c3830440fed8b453f33e3"
           dotnet --info
         env:
           DOTNET_ROLL_FORWARD: Major
@@ -213,6 +214,52 @@ jobs:
               --output gameplay-core/recovery-out/gameplay-core-summary.json || true
           fi
           cat gameplay-core/recovery-out/csharp-quality-report.json
+
+      - name: Record PlayerAttributes speed method recovery evidence
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, sys
+          root = Path("gameplay-core/recovery-out")
+          audit_path = root / "recovery-audit.json"
+          if not audit_path.exists():
+              print("No recovery audit; PlayerAttributes method evidence unavailable.")
+              raise SystemExit(0)
+          audit = json.loads(audit_path.read_text(encoding="utf-8"))
+          matches = [
+              row for row in audit.get("Methods", [])
+              if row.get("Assembly") == "Assembly-CSharp"
+              and row.get("Type") == "COW.GamePlay.PlayerAttributes"
+              and "::GetSpeedByType(" in row.get("Method", "")
+          ]
+          if len(matches) != 1:
+              print(f"Expected exactly one PlayerAttributes::GetSpeedByType record, found {len(matches)}.")
+              raise SystemExit(0)
+          row = matches[0]
+          keys = [
+              "Assembly", "Type", "Method", "Status", "NativePointer",
+              "RawMachineCodeBytes", "IsilInstructionCount", "NotImplementedInstructionCount",
+              "UnsupportedInstructionSamples", "CilStackAuditFailed",
+              "CilInstructionCount", "AnalysisWarnings"
+          ]
+          report = {key: row.get(key) for key in keys}
+          output = root / "player-attributes-speed-audit.json"
+          output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+          print(json.dumps(report, indent=2))
+          source_dir = root / "CSharp" / "Assembly-CSharp"
+          if source_dir.exists():
+              import subprocess
+              result = subprocess.run([
+                  sys.executable,
+                  "Tools/RecoveryAudit/audit_recovered_method.py",
+                  str(source_dir),
+                  "--selector", "COW.GamePlay.PlayerAttributes::GetSpeedByType",
+                  "--output", str(root / "player-attributes-speed-csharp-audit.json")
+              ], check=False)
+              print(f"PlayerAttributes C# static audit exit={result.returncode}; report retained.")
+          PY
 
       - name: Upload gameplay-core recovery evidence
         if: always()

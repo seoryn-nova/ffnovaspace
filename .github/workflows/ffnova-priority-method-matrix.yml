@@ -116,7 +116,7 @@ jobs:
           RECOVERY_SELECTORS: ${{ matrix.selectors }}
           RECOVERY_GROUP: ${{ matrix.name }}
           MC2IL_FFNOVA_SEMANTIC_TRACE: "1"
-          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET: "COW.MapConfigData::GetModeIDFromConfigID"
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET: "COW.RoomCreateRuleDataManager::GetDropListConfigList"
           MC2IL_FFNOVA_CIL_TRACE: "1"
           MC2IL_FFNOVA_NULL_PHI_TRACE: "1"
         run: |

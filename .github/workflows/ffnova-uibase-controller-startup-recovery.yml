@@ -49,11 +49,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: fd1049f7cf9542905d345e139e8a858f38b5fd80
+          ref: 95f1a0adf873bfb60fa731aaab7a19f728c1fdc5
           path: mc2il
 
       - name: Verify MC2IL revision
-        run: test "$(git -C mc2il rev-parse HEAD)" = "fd1049f7cf9542905d345e139e8a858f38b5fd80"
+        run: test "$(git -C mc2il rev-parse HEAD)" = "95f1a0adf873bfb60fa731aaab7a19f728c1fdc5"
 
       - name: Set up Python and .NET
         uses: actions/setup-python@v5

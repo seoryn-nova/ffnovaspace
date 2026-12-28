@@ -266,6 +266,26 @@ jobs:
             cat "$file"
           done
 
+      - name: Disassemble native tail-call and array-allocation helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="MC2IL_Input/libil2cpp.so"
+          mkdir -p cs-data-layout/native-helpers
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01389BC0 --stop-address=0x01389E00 "$so" \
+            > cs-data-layout/native-helpers/GetPrimaryKey-tail-target.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x007A3B9C --stop-address=0x007A3D40 "$so" \
+            > cs-data-layout/native-helpers/CharArray-allocation-target.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x0138A16C --stop-address=0x0138A300 "$so" \
+            > cs-data-layout/native-helpers/Shop-string-split-target.arm.asm
+          for file in cs-data-layout/native-helpers/*.asm; do
+            echo "=== $file ==="
+            cat "$file"
+          done
+
       - name: Screen ILSpy source for unsafe native placeholders
         shell: bash
         run: |

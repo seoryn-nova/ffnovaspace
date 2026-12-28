@@ -3628,3 +3628,64 @@ Jan 4, 2027 investor target remains not credible on current runtime evidence.
 
 END CHECKPOINT #70
 ======================================================================
+
+======================================================================
+CHECKPOINT #71 — ARMv7 SHIFTER CI GREEN + CLASH SQUAD CIL 4/4
+Date: 2026-12-28 (UTC)
+
+Engine validation:
+  - MC2IL head 899a6235a89230209bdc9db214619924071f6779.
+  - CI #741 (ID 52214964534) COMPLETED SUCCESS: full build succeeded;
+    454 tests succeeded, 0 failed, 1 skipped.
+  - Added verified ARMv7 immediate edge cases (LSR #32, ASR #32), ROR
+    immediate/register and RRX lowering. This directly targets the
+    unsupported shifted operands seen in Player::UpdateKinematics.
+  - Engine change includes explicit carry propagation for S-form shifters;
+    no tests or gates were bypassed. CI green does not prove full-game runtime.
+
+FFNOVA current validation:
+  - CS essential methods run #14 (ID 52215415568) COMPLETED SUCCESS on
+    engine 899a6235... All 4 jobs completed successfully:
+      cs_room_defaults, cs_first_map, cs_battle_flag_lookup, cs_shop_weapon_list.
+    The lobby-store selector is excluded from investor delivery scope; the
+    other three are core CS support methods. This is CIL recovery only.
+  - Focused player/combat/CS run #7 (ID 52215409283) built the tested engine,
+    discovered exact target selectors, and is now recovering real 1.62.2
+    methods. It has not completed its method/static audit yet.
+  - Full Assembly-CSharp run #45 (ID 52215402945) completed exact type
+    discovery and is running the sharded 16-part recovery on engine
+    899a6235...; several shards are building/recovering in parallel.
+
+Links:
+  - Green MC2IL CI #741: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52214964534
+  - Focused player/combat/CS run #7:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215409283
+  - Full Assembly-CSharp run #45:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215402945
+  - CS essentials run #14:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215415568
+  - MC2IL PR #40 remains OPEN / NOT MERGED:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+Next:
+  1. Compare focused run #7 against run #6: target Player::UpdateKinematics,
+     AND/OR shifted-operand NotImplemented counts, QAb ABI warnings, CIL stack
+     audit, and static C# source screen.
+  2. Inspect shard 1 in full run #45; it contains Player and nested types.
+     Verify the AND/ORR shift samples disappeared and STRD base/writeback
+     overlap remains explicitly unsupported as architecturally unpredictable.
+  3. Continue resolving exact remaining terminal-predicated flow, CIL stack
+     category and Unsafe.Read issues; do not relax quality gates or integrate
+     generated code without method-level semantic review.
+  4. After clean core method audits, restore Unity GUIDs and serialized scene/
+     prefab dependencies and run Unity 2018.4.11f1 compile, Play Mode, APK,
+     server and real multiplayer tests.
+
+The investor requirement remains a fully playable Free Fire 1.62.2-equivalent
+client; only the main Store and Luck Royale are excluded. CS in-round buying
+is included. No Unity runtime, APK, original Garena login, real synchronized
+combat, full CS match or BR match has been verified. Jan 4, 2027 remains an
+uncredible delivery commitment until runtime evidence exists.
+
+END CHECKPOINT #71
+======================================================================

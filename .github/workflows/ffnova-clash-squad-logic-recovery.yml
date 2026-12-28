@@ -49,6 +49,14 @@ jobs:
             type: "COW.MapConfigData"
             selectors: "COW.MapConfigData::MakeConfigID"
             audit_selector: "COW.MapConfigData::MakeConfigID"
+          - name: tdm_map_config_get_map_id
+            type: "COW.MapConfigData"
+            selectors: "COW.MapConfigData::GetMapIDFromConfigID"
+            audit_selector: "COW.MapConfigData::GetMapIDFromConfigID"
+          - name: tdm_map_config_get_mode_id
+            type: "COW.MapConfigData"
+            selectors: "COW.MapConfigData::GetModeIDFromConfigID"
+            audit_selector: "COW.MapConfigData::GetModeIDFromConfigID"
           - name: tdm_shop_config_name
             type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes,COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"

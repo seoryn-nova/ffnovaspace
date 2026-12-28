@@ -102,6 +102,38 @@ jobs:
           echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
           file "$so" "$meta"
           ls -lh "$so" "$meta"
+      - name: Disassemble TDM MapConfig key builder
+        if: matrix.name == 'tdm_shop_config_name'
+        shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+          out="recovery-cs/$RECOVERY_GROUP/native"
+          mkdir -p "$out"
+          so="MC2IL_Input/libil2cpp.so"
+          echo "Input hash:"
+          sha256sum "$so"
+          # Caller: GetTDMLikeConfigName; the helper at 0x01389BC0 receives
+          # the MakeConfigID result by address and appears to build the string key.
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01064040 --stop-address=0x01064140 "$so" \
+            > "$out/GetTDMLikeConfigName-caller.asm"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01389A80 --stop-address=0x01389E00 "$so" \
+            > "$out/MapConfig-key-builder.asm"
+          arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb \
+            --adjust-vma=0x01389A80 "$so" \
+            > "$out/MapConfig-key-builder-thumb-full.asm" || true
+          arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"
+          arm-linux-gnueabihf-readelf -SW "$so" > "$out/sections.txt"
+          echo "=== caller ==="
+          cat "$out/GetTDMLikeConfigName-caller.asm"
+          echo "=== key builder ==="
+          cat "$out/MapConfig-key-builder.asm"
+
       - name: Checkout scoped ARMv7 field diagnostics
         uses: actions/checkout@v4
         with:

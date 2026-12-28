@@ -37,48 +37,109 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y binutils-arm-linux-gnueabihf
 
-      - name: Resolve branch-stub target and containing unwind function
+      - name: Decode ARM exidx PREL31 entries and resolve function boundaries
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p tdm-key-unwind
-          so=MC2IL_Input/libil2cpp.so
-          arm-linux-gnueabihf-readelf --unwind "$so" > tdm-key-unwind/arm-unwind-index.txt
           python3 - <<'PY'
-          import re
+          import json
+          import struct
           from pathlib import Path
-          lines = Path("tdm-key-unwind/arm-unwind-index.txt").read_text(errors="replace").splitlines()
+
+          p = Path("MC2IL_Input/libil2cpp.so")
+          data = p.read_bytes()
+          if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
+              raise SystemExit("Expected ELF32 little-endian ARM binary")
+
+          # ELF32 header section-table fields.
+          e_shoff = struct.unpack_from("<I", data, 32)[0]
+          e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", data, 46)
+          if e_shentsize != 40 or not e_shnum or e_shstrndx >= e_shnum:
+              raise SystemExit("Unexpected ELF32 section table")
+
+          sections = []
+          for index in range(e_shnum):
+              off = e_shoff + index * e_shentsize
+              sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size, sh_link, sh_info, sh_align, sh_entsize = struct.unpack_from("<IIIIIIIIII", data, off)
+              sections.append({
+                  "index": index, "name_offset": sh_name, "type": sh_type,
+                  "addr": sh_addr, "offset": sh_offset, "size": sh_size,
+                  "entsize": sh_entsize
+              })
+          names_sec = sections[e_shstrndx]
+          names = data[names_sec["offset"]:names_sec["offset"]+names_sec["size"]]
+          for section in sections:
+              start = section["name_offset"]
+              stop = names.find(b"\0", start)
+              section["name"] = names[start:stop].decode("ascii", "replace") if start < len(names) else ""
+
+          exidx = next((s for s in sections if s["type"] == 0x70000001 or s["name"] == ".ARM.exidx"), None)
+          if exidx is None:
+              raise SystemExit(".ARM.exidx not found")
+          if exidx["entsize"] not in (0, 8) or exidx["size"] % 8:
+              raise SystemExit(f"Unexpected .ARM.exidx entry layout: {exidx}")
+          raw = data[exidx["offset"]:exidx["offset"]+exidx["size"]]
+
+          def sign_extend_prel31(word):
+              value = word & 0x7fffffff
+              return value - (1 << 31) if value & (1 << 30) else value
+
+          starts = []
+          for i in range(exidx["size"] // 8):
+              first, second = struct.unpack_from("<II", raw, i * 8)
+              if first == 1:  # EXIDX_CANTUNWIND sentinel has no function PREL31.
+                  continue
+              location = exidx["addr"] + i * 8
+              function = (location + sign_extend_prel31(first)) & 0xffffffff
+              starts.append({"start": function, "entry": i, "word0": first, "word1": second})
+          starts.sort(key=lambda x: x["start"])
+
           targets = [0x01389BC0, 0x035908B4, 0x03607D38, 0x03607D5C, 0x03607D68]
-          entries = []
+          result = {
+              "binary_size": len(data),
+              "exidx": {k: exidx[k] for k in ("name", "addr", "offset", "size", "entsize")},
+              "entry_count": exidx["size"] // 8,
+              "valid_function_starts": len(starts),
+              "targets": []
+          }
           for target in targets:
-              candidates = []
-              for i, line in enumerate(lines):
-                  match = re.search(r'0x([0-9A-Fa-f]{8})', line)
-                  if match:
-                      address = int(match.group(1), 16)
-                      if address <= target:
-                          candidates.append((i, address, line))
-              if candidates:
-                  index, address, line = candidates[-1]
-                  entries.append(f"TARGET 0x{target:08X}\nPRECEDING 0x{address:08X} line={index+1}: {line}\n" +
-                                 "\n".join(lines[index:index+6]))
-              else:
-                  entries.append(f"TARGET 0x{target:08X}: no preceding unwind entry")
-          Path("tdm-key-unwind/relevant-unwind.txt").write_text("\n\n".join(entries), encoding="utf-8")
-          print("\n\n".join(entries))
+              before = [entry for entry in starts if entry["start"] <= target]
+              after = [entry for entry in starts if entry["start"] > target]
+              if not before:
+                  result["targets"].append({"target": f"0x{target:08X}", "error": "no preceding function start"})
+                  continue
+              previous = before[-1]
+              following = after[0] if after else None
+              item = {
+                  "target": f"0x{target:08X}",
+                  "containing_start": f"0x{previous['start']:08X}",
+                  "containing_entry_index": previous["entry"],
+                  "containing_exidx_words": [f"0x{previous['word0']:08X}", f"0x{previous['word1']:08X}"],
+                  "next_start": f"0x{following['start']:08X}" if following else None,
+                  "distance_from_start": target - previous["start"],
+                  "distance_to_next": following["start"] - target if following else None
+              }
+              result["targets"].append(item)
+          Path("tdm-key-unwind/exidx-function-boundaries.json").write_text(json.dumps(result, indent=2))
+          print(json.dumps(result, indent=2))
           PY
-          for range in \
-            "0x03590780:0x03590C80" \
-            "0x03607D00:0x03607DA0" \
-            "0x01389BB0:0x01389BD0" ; do
+          so=MC2IL_Input/libil2cpp.so
+          for range in "0x01389BB0:0x01389BD0" "0x03590780:0x03590C80" "0x03607D00:0x03607DA0" ; do
             start="${range%%:*}"
             end="${range##*:}"
             file="${start#0x}-${end#0x}"
             arm-linux-gnueabihf-objdump -d --show-raw-insn --start-address="$start" --stop-address="$end" "$so" > "tdm-key-unwind/$file.arm.asm"
           done
-          cat tdm-key-unwind/relevant-unwind.txt
-          cat tdm-key-unwind/3590780-3590C80.arm.asm
-          cat tdm-key-unwind/3607D00-3607DA0.arm.asm
+          arm-linux-gnueabihf-readelf --unwind "$so" > tdm-key-unwind/readelf-unwind-full.txt 2>&1 || true
+          echo "=== exidx-derived function boundaries ==="
+          cat tdm-key-unwind/exidx-function-boundaries.json
+          echo "=== branch stub ==="
+          cat tdm-key-unwind/01389BB0-01389BD0.arm.asm
+          echo "=== target region ==="
+          cat tdm-key-unwind/03590780-03590C80.arm.asm
+          echo "=== referenced helper region ==="
+          cat tdm-key-unwind/03607D00-03607DA0.arm.asm
 
       - name: Upload function-boundary and call-target evidence
         uses: actions/upload-artifact@v4

@@ -255,9 +255,71 @@ jobs:
           arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"
           arm-linux-gnueabihf-objdump -R "$so" > "$out/objdump-relocations.txt"
           arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
-          grep -i -C 3 '3b5df0b4' "$out/dynamic-relocations.txt" \
+          # Resolve the actual GOT word used by PLT 0x0057F0A0. The A32 sequence
+          # computes 0x040E10B4; .rel.dyn marks it R_ARM_RELATIVE. Read the raw
+          # addend from the matching PT_LOAD segment, then disassemble that target.
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+
+          binary = Path("MC2IL_Input/libil2cpp.so")
+          data = binary.read_bytes()
+          slot = 0x040E10B4
+          if data[:4] != b"\\x7fELF" or data[4] != 1 or data[5] != 1:
+              raise SystemExit("Expected ELF32 little-endian libil2cpp.so")
+          phoff = struct.unpack_from("<I", data, 28)[0]
+          phentsize = struct.unpack_from("<H", data, 42)[0]
+          phnum = struct.unpack_from("<H", data, 44)[0]
+          segments = []
+          for index in range(phnum):
+              off = phoff + index * phentsize
+              p_type, p_offset, p_vaddr, _, p_filesz, p_memsz, p_flags, p_align = struct.unpack_from("<IIIIIIII", data, off)
+              if p_type == 1:
+                  segments.append({"index": index, "offset": p_offset, "vaddr": p_vaddr, "filesz": p_filesz, "memsz": p_memsz})
+          matches = [seg for seg in segments if seg["vaddr"] <= slot and slot + 4 <= seg["vaddr"] + seg["filesz"]]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one file-backed PT_LOAD for GOT slot 0x{slot:08X}; found {len(matches)}")
+          seg = matches[0]
+          raw_offset = seg["offset"] + slot - seg["vaddr"]
+          raw_word = struct.unpack_from("<I", data, raw_offset)[0]
+          target = raw_word & ~1
+          report = {
+              "plt_entry": "0x0057F0A0",
+              "got_slot": f"0x{slot:08X}",
+              "raw_file_offset": f"0x{raw_offset:X}",
+              "raw_word": f"0x{raw_word:08X}",
+              "relocation": "R_ARM_RELATIVE",
+              "resolved_target_without_load_bias": f"0x{target:08X}",
+              "instruction_state": "Thumb" if raw_word & 1 else "ARM",
+              "load_segment": seg,
+              "in_executable_segment": any(
+                  item["vaddr"] <= target < item["vaddr"] + item["filesz"]
+                  and (struct.unpack_from("<I", data, phoff + item["index"] * phentsize + 24)[0] & 1)
+                  for item in segments
+              )
+          }
+          out = Path("recovery-cs/cs_default_settings/native-list-indexer")
+          (out / "resolved-plt-57f0a0-target.json").write_text(json.dumps(report, indent=2) + "\\n")
+          print(json.dumps(report, indent=2))
+          PY
+          target="$(python3 -c 'import json; print(int(json.load(open("recovery-cs/cs_default_settings/native-list-indexer/resolved-plt-57f0a0-target.json"))["resolved_target_without_load_bias"],16))')"
+          state="$(python3 -c 'import json; print(json.load(open("recovery-cs/cs_default_settings/native-list-indexer/resolved-plt-57f0a0-target.json"))["instruction_state"])')"
+          if [ "$target" -ne 0 ]; then
+            end=$((target + 256))
+            printf 'Resolved native target: 0x%08X (%s)\\n' "$target" "$state"
+            if [ "$state" = "Thumb" ]; then
+              arm-linux-gnueabihf-objdump -d -M force-thumb --show-raw-insn \\
+                --start-address="$target" --stop-address="$end" "$so" \\
+                > "$out/resolved-plt-57f0a0-target.thumb.asm" || true
+            else
+              arm-linux-gnueabihf-objdump -d --show-raw-insn \\
+                --start-address="$target" --stop-address="$end" "$so" \\
+                > "$out/resolved-plt-57f0a0-target.arm.asm" || true
+            fi
+          fi
+          grep -i -C 3 '040e10b4' "$out/dynamic-relocations.txt" \\
             > "$out/plt-57f0a0-got-relocation.txt" || true
-          grep -i -C 2 '3b5df0b4' "$out/objdump-relocations.txt" \
+          grep -i -C 2 '040e10b4' "$out/objdump-relocations.txt" \\
             >> "$out/plt-57f0a0-got-relocation.txt" || true
           arm-linux-gnueabihf-readelf -u "$so" > "$out/arm-unwind.txt"
           echo "=== 0x0057F0A0 target ==="

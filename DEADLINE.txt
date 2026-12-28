@@ -5956,3 +5956,141 @@ RELEASE VERDICT
 
 END CHECKPOINT #91
 ======================================================================
+
+======================================================================
+CHECKPOINT #92 — CLASH SQUAD SHOP DATA AND CIL RECOVERY VERIFIED;
+ILSPY CONFIRMS C# SEMANTIC OUTPUT STILL BLOCKED
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+ENGINE
+- Repository: seoryn-nova/MC2IL-NOVA.
+- Branch: ffnova-systems-recovery-20261227.
+- Current PR #40 head: c2fdeb97adba3e97fcd35e35d17cf1f2b4ad4f41.
+- PR remains OPEN and mergeable=false. No merge performed.
+- Latest CI run #898 / ID 52368257749: SUCCESS.
+  MC2IL.Core.Tests: 500 passed, 0 failed, 1 skipped.
+  LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+  Total: 526; 525 passed, 0 failed, 1 skipped.
+- Build succeeded. This is engine/unit-test evidence only.
+
+CLASH SQUAD SHOP DATA — SUCCESSFUL REAL-BINARY WORKFLOW
+- Workflow: FFNOVA Clash Squad Shop Data Layout Recovery.
+- Run #14 / ID 52375117903: COMPLETED SUCCESS.
+- Game commit: 53e6e0589ee5d8cf0b68b3758a9db92e05dcc934.
+- Engine pinned: c2fdeb97adba3e97fcd35e35d17cf1f2b4ad4f41.
+- Exact Free Fire 1.62.2 binary and metadata SHA verification passed.
+- Both RoomCreateCSShopData and RoomCreateCSEcoData source/data type recovery passed.
+- COW.GameVarDef recovery and source staging passed.
+- CIL audit, field evidence capture and artifact upload passed.
+- Artifact ID 18083772327, name ffnova-cs-shop-data-type-layout-1-62-2.
+
+RECOVERED DATA LAYOUT
+- COW.RoomCreateCSShopData:
+  uint Index, uint ItemId, int Price, uint TypeTab, bool IsOpen, bool Selected.
+- COW.RoomCreateCSEcoData:
+  uint Index, string Key, int Min, int Max, int Default, int Step, bool IsOpen.
+- COW.GameVarDef: 363 public static readonly fields emitted.
+- Important CS values:
+  CustomRoomCSShopMaxCost = 3000
+  CustomRoomCSShopCostInterval = 50
+  CustomRoomCSMaxRound = 15
+  CustomRoomCSInitCoin = "500;900;1100;1700;2100;2400;3000"
+- Full declaration manifest is in declared-fields.json in the run14 artifact.
+- Do not treat this manifest as validated Unity serialized layout.
+
+CIL AUDIT — SELECTED SHOP / GAMEVAR METHODS
+- 6 Assembly-CSharp shop-data records selected; all 6 have Status=Generated.
+- 2 COW.GameVarDef records selected; both have Status=Generated.
+- All 8 selected CIL bodies:
+  NotImplementedInstructionCount=0,
+  CilStackAuditFailed=false,
+  AnalysisWarnings empty.
+- Key method measurements:
+  RoomCreateCSShopData::GetPrimaryKey:
+    native 0x01048FAC, 12 bytes, ISIL 4, CIL 11.
+  RoomCreateCSShopData::ParseData:
+    native 0x01048FB8, 652 bytes, ISIL 251, CIL 118.
+  RoomCreateCSEcoData::GetPrimaryKey:
+    native 0x01048F1C, 12 bytes, ISIL 4, CIL 11.
+  RoomCreateCSEcoData::ParseData:
+    native 0x01048D28, 500 bytes, ISIL 161, CIL 107.
+  COW.GameVarDef::.cctor:
+    native 0x010EA8CC, 11,988 bytes, ISIL 3,237, CIL 2,347.
+  COW.GameVarDef::.ctor:
+    native 0x010EA8C4, 8 bytes, ISIL 3, CIL 1.
+
+INDEPENDENT ILSPY VALIDATION — SOURCE REMAINS BLOCKED
+- Workflow run #15 / ID 52375763724: COMPLETED SUCCESS.
+- Added an independent ILSpy 11.3 decompilation of the recovered DLL output.
+- Artifact ID 18085235068.
+- ILSpy independently reproduces the same invalid / unsafe C# patterns:
+  * Both GetPrimaryKey methods become "object obj = (int)this + 8; return null;"
+    and carry an "Expected Obj, but got I4" diagnostic comment.
+  * RoomCreateCSShopData::ParseData declares char[] array = null, then
+    accesses array.Length and array[0] before Split; this is not executable
+    safe source.
+  * Both ParseData methods contain unsafe pointer reads of the long index
+    argument.
+  * GameVarDef::.cctor is emitted as unsafe and uses IntPtr.Zero plus offsets
+    followed by raw pointer stores (16 pointer-dereference sites in the file).
+- The CIL audit being clean does NOT prove that the emitted CIL is semantically
+  equivalent or safe to present as C#; the independent decompiler exposed this.
+- Do NOT integrate these generated C# files into Unity.
+- The 363 GameVarDef field declarations and CS constant values are useful
+  metadata evidence, but the static constructor body is still not ready to use.
+
+NEW NATIVE ROOT-CAUSE DIAGNOSTICS
+- Game workflow commit: 9ef299e2cd5bafac6c4ef747f57c027b62e37401.
+- Workflow run #16 / ID 52376715482: IN PROGRESS at checkpoint.
+- It adds:
+  * GCommon.CSVBaseData type/source context.
+  * ARM objdump output for GetPrimaryKey and ParseData at their real method VAs.
+  * A conservative ILSpy source-quality JSON screen for unsafe code,
+    raw pointer dereferences, null arrays, stack mismatch comments and
+    native-offset/null-return patterns.
+  * CIL audit and metadata field capture remain in place.
+- Wait for run #16 artifacts and inspect the exact native instructions before
+  changing the lifter. Do not replace unknown reads with invented field names.
+
+FILES CREATED LOCALLY
+- /mnt/data/FFNOVA_CS_SHOP_RECOVERY_AUDIT_20261228.md
+  Contains the verified run14/run15 result, CIL method counts, field layout,
+  ILSpy findings and blockers.
+- /mnt/data/ffnova-cs-shop-data-layout-run14.zip
+- /mnt/data/ffnova-cs-shop-data-layout-run15.zip
+- Extracted local review folders:
+  /mnt/data/shop-data-run14
+  /mnt/data/shop-data-run15
+
+NEXT ACTIONS
+1. Inspect run #16 and download its artifact; read the exact A32 native
+   disassembly for both 12-byte GetPrimaryKey methods and both ParseData bodies.
+2. Determine why the CIL-to-C# stage emits an object-pointer arithmetic
+   placeholder, null return and null char array even though the method audit
+   reports zero NI / zero stack failures.
+3. Fix only the responsible CIL translation/type/field resolver path, add
+   exact binary-backed regression fixtures, build and test engine, then rerun
+   the same actual Free Fire selectors.
+4. Recheck the static GameVarDef initializer: public constant field initializers
+   are recovered, but the raw IntPtr zero-offset stores in .cctor are not
+   safe to integrate.
+5. Re-run the Clash Squad gameplay matrix on the latest engine only after the
+   relevant CIL/C# issues are addressed.
+6. Still required: full Unity 2018.4.11f1 import/compile, scene/prefab/GUID
+   binding validation, Android ARMv7 APK launch, login, online match lifecycle
+   for Clash Squad and Battle Royale.
+
+RELEASE VERDICT
+- Engine CI: GREEN, 526 total (525 passed, 0 failed, 1 skipped).
+- Clash Squad shop/economy data types and selected CIL bodies: RECOVERED.
+- GameVarDef constants and static initializer body: CIL recovered; generated
+  C# initializer still unsafe and not Unity-ready.
+- Independent ILSpy proves the generated shop C# is not yet safe/usable.
+- No full Unity build, APK launch, native login or completed online match has
+  been demonstrated.
+- Investor acceptance remains NOT MET. The 2027-01-04 deadline remains high
+  risk and must not be presented as guaranteed.
+
+END CHECKPOINT #92
+======================================================================

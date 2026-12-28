@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           test -s MC2IL_Input/libil2cpp.so
           test -s MC2IL_Input/global-metadata.dat
-          echo "a7adebb15848da7fcbb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       - name: Checkout CI-tested MC2IL-NOVA

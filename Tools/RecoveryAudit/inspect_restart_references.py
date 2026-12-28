@@ -22,6 +22,8 @@ CELLS = [
 ]
 HELPER = 0x00775150
 HELPER_LENGTH = 0x414  # .ARM.exidx next function start is 0x00775564
+RUNTIME_TYPE_LOOKUP_HELPER = 0x00765D00
+RUNTIME_TYPE_LOOKUP_HELPER_LENGTH = 0x150  # next .ARM.exidx function entry at 0x00765E50
 RUNTIME_CLASS_INIT_HELPER = 0x00765E50
 RUNTIME_CLASS_INIT_HELPER_LENGTH = 0x7C  # next .ARM.exidx function entry at 0x00765ECC
 
@@ -94,6 +96,15 @@ def main():
     report["helper"].update({"state": state,
                              "segment": seg["index"] if seg else None,
                              "raw_hex": helper.hex() if helper else None})
+    type_lookup_helper, lookup_state, lookup_seg = elf.read(
+        RUNTIME_TYPE_LOOKUP_HELPER, RUNTIME_TYPE_LOOKUP_HELPER_LENGTH)
+    report["runtime_type_lookup_helper"] = {
+        "address": f"0x{RUNTIME_TYPE_LOOKUP_HELPER:08X}",
+        "requested_bytes": RUNTIME_TYPE_LOOKUP_HELPER_LENGTH,
+        "state": lookup_state,
+        "segment": lookup_seg["index"] if lookup_seg else None,
+        "raw_hex": type_lookup_helper.hex() if type_lookup_helper else None
+    }
     runtime_helper, runtime_state, runtime_seg = elf.read(
         RUNTIME_CLASS_INIT_HELPER, RUNTIME_CLASS_INIT_HELPER_LENGTH)
     report["runtime_class_init_helper"] = {
@@ -109,6 +120,8 @@ def main():
         a.output.with_name("class-init-helper.bin").write_bytes(helper)
     if runtime_helper:
         a.output.with_name("runtime-class-init-helper.bin").write_bytes(runtime_helper)
+    if type_lookup_helper:
+        a.output.with_name("runtime-type-lookup-helper.bin").write_bytes(type_lookup_helper)
     print(json.dumps(report, indent=2))
 
 if __name__ == "__main__":

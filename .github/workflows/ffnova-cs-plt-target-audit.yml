@@ -116,6 +116,38 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x005802B8 --stop-address=0x005802C8 "$so" \
             > "$out/aeabi-idiv0.plt.asm"
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          data=Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          slot=0x040867CC  # PLT 0x005802E8 computes this R_ARM_RELATIVE GOT slot
+          phoff=struct.unpack_from("<I",data,28)[0]
+          entsize=struct.unpack_from("<H",data,42)[0]
+          count=struct.unpack_from("<H",data,44)[0]
+          segments=[]
+          for index in range(count):
+              off=phoff+index*entsize
+              fields=struct.unpack_from("<IIIIIIII",data,off)
+              if fields[0] != 1:
+                  continue
+              _,p_offset,p_vaddr,_,p_filesz,p_memsz,p_flags,_=fields
+              if p_vaddr <= slot and slot+4 <= p_vaddr+p_filesz:
+                  segments.append((index,p_offset,p_vaddr,p_filesz,p_memsz,p_flags))
+          if len(segments)!=1:
+              raise SystemExit(f"Expected one file-backed segment for idiv0 support GOT 0x{slot:08X}, found {len(segments)}")
+          index,p_offset,p_vaddr,p_filesz,p_memsz,p_flags=segments[0]
+          raw_offset=p_offset+slot-p_vaddr
+          word=struct.unpack_from("<I",data,raw_offset)[0]
+          target=word & ~1
+          report={"plt_entry":"0x005802E8","got_slot":f"0x{slot:08X}","raw_word":f"0x{word:08X}","resolved_target":f"0x{target:08X}","state":"Thumb" if word&1 else "ARM","segment_index":index,"segment_flags":f"0x{p_flags:X}"}
+          out=Path("cs-plt-target-audit")
+          (out/"idiv0-error-handler-got.json").write_text(json.dumps(report,indent=2)+"\\n")
+          print(json.dumps(report,indent=2))
+          body=data[raw_offset:raw_offset+4]
+          if target:
+              end=target+128
+              (out/"idiv0-error-handler-target.txt").write_text(f"Target {target:#010x}; word {word:#010x}\\n")
+          PY
           arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
           arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"
           arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"

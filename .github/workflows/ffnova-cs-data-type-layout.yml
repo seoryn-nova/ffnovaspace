@@ -42,14 +42,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: c2fdeb97adba3e97fcd35e35d17cf1f2b4ad4f41
+          ref: f3d7224945447d359d8aa170127325c813fc0129
           path: mc2il
 
       - name: Verify and build engine
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "c2fdeb97adba3e97fcd35e35d17cf1f2b4ad4f41"
+          test "$(git -C mc2il rev-parse HEAD)" = "f3d7224945447d359d8aa170127325c813fc0129"
           dotnet --info
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 

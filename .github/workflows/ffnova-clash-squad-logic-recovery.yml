@@ -37,7 +37,8 @@ jobs:
             audit_selector: "COW.RoomCreateRuleDataManager::GetFirstMapConfig"
           - name: cs_shop_weapon_list
             type: "COW.RoomCreateRuleDataManager"
-            selectors: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
+            selectors: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.RoomCreateRuleDataManager::.cctor"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
           - name: tdm_shop_config_name
             type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
@@ -93,7 +94,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: b77b96e8074a5a6b8473a1f888746b91ff55c88d
+          ref: a693a10001430b13d003e0c8860f82c62bc2474c
           path: mc2il
 
       - name: Verify MC2IL revision
@@ -101,7 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="b77b96e8074a5a6b8473a1f888746b91ff55c88d"
+          expected="a693a10001430b13d003e0c8860f82c62bc2474c"
           test "$actual" = "$expected"
           echo "Using ARMv7 stack-argument fix $actual"
 

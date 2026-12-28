@@ -119,8 +119,6 @@ jobs:
         env:
           RECOVERY_GROUP: ${{ matrix.name }}
           RECOVERY_SELECTOR: ${{ matrix.selectors }}
-          RECOVERY_AUDIT_SELECTOR: ${{ matrix.audit_selector || matrix.selectors }}
-          RECOVERY_AUDIT_SELECTOR: ${{ matrix.audit_selector || matrix.selectors }}
         run: |
           set -uo pipefail
           output_dir="recovery-cs/$RECOVERY_GROUP"
@@ -186,6 +184,7 @@ jobs:
         env:
           RECOVERY_GROUP: ${{ matrix.name }}
           RECOVERY_SELECTOR: ${{ matrix.selectors }}
+          RECOVERY_AUDIT_SELECTOR: ${{ matrix.audit_selector || matrix.selectors }}
         run: |
           output_dir="recovery-cs/$RECOVERY_GROUP"
           python3 Tools/RecoveryAudit/audit_recovered_method.py "$output_dir/decompiled" \
@@ -197,6 +196,7 @@ jobs:
         env:
           RECOVERY_GROUP: ${{ matrix.name }}
           RECOVERY_SELECTOR: ${{ matrix.selectors }}
+          RECOVERY_AUDIT_SELECTOR: ${{ matrix.audit_selector || matrix.selectors }}
         run: |
           python3 - <<'PY'
           from pathlib import Path

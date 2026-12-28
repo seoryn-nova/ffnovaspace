@@ -68,16 +68,24 @@ def main():
                "word": f"0x{value:08X}" if value is not None else None}
         if value:
             second, second_state, second_seg = elf.u32(value)
-            row["dereference"] = {
+            row["indirection_target"] = {
                 "address": f"0x{value:08X}", "state": second_state,
                 "segment": second_seg["index"] if second_seg else None,
-                "word": f"0x{second:08X}" if second is not None else None}
-            if second:
-                sf, sf_state, sf_seg = elf.u32(second + 92)
-                row["possible_class_static_fields"] = {
-                    "address": f"0x{second + 92:08X}", "state": sf_state,
-                    "segment": sf_seg["index"] if sf_seg else None,
-                    "pointer": f"0x{sf:08X}" if sf is not None else None}
+                "word": f"0x{second:08X}" if second is not None else None,
+                "interpretation": (
+                    "small scalar/token/index; do not treat as a native pointer"
+                    if second is not None and second < 0x100000
+                    else "pointer-sized value; validate with the class-init helper before dereferencing"
+                ) if second is not None else "unreadable"
+            }
+            # The generated native methods access Il2CppClass.static_fields at
+            # class + 92 only AFTER the class-init helper has resolved the token.
+            # The word read from the PIC target is a small token in this binary
+            # (for example 0x1FFC / 0x2006), not an Il2CppClass pointer.
+            row["class_static_fields"] = {
+                "rule": "resolved_Il2CppClass + 92; not computable from the pre-init token",
+                "pre_init_token": f"0x{second:08X}" if second is not None else None
+            }
         report["cells"].append(row)
     helper, state, seg = elf.read(HELPER, HELPER_LENGTH)
     report["helper"].update({"state": state,

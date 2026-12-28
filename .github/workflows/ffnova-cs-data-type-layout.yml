@@ -1,0 +1,126 @@
+name: FFNOVA Clash Squad Shop Data Layout Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-cs-data-type-layout.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-cs-data-type-layout
+  cancel-in-progress: false
+
+jobs:
+  recover-shop-data-types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 ARMv7 inputs
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+          sparse-checkout-cone-mode: false
+
+      - name: Verify pinned game inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5af d6ccca0c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | tr -d ' ' | sha256sum -c -
+          file MC2IL_Input/libil2cpp.so MC2IL_Input/global-metadata.dat
+
+      - name: Checkout CI-green MC2IL semantic engine
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 6256392cc0a3da2c14ff3d87a1ebba420fcf8daf
+          path: mc2il
+
+      - name: Verify and build engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C mc2il rev-parse HEAD)" = "6256392cc0a3da2c14ff3d87a1ebba420fcf8daf"
+          dotnet --info
+          dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover RoomCreateCSShopData and RoomCreateCSEcoData type definitions
+        shell: bash
+        env:
+          MC2IL_TRACE_ARMV7_CALL_ARGUMENTS: "1"
+        run: |
+          set -uo pipefail
+          mkdir -p cs-data-layout
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode --verbose \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as csharp \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData" \
+            --output-to cs-data-layout/source \
+            > cs-data-layout/recovery.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > cs-data-layout/recovery-exit-code.txt
+          find cs-data-layout/source -maxdepth 2 -type f -printf '%p %s bytes\n' | sort || true
+          tail -n 100 cs-data-layout/recovery.log || true
+          test -s cs-data-layout/source/Assembly-CSharp.dll
+
+      - name: Decompile only the two selected metadata type definitions
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          mkdir -p cs-data-layout/decompiled
+          for type in COW.RoomCreateCSShopData COW.RoomCreateCSEcoData; do
+            safe="${type//./_}"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "cs-data-layout/decompiled/$safe" \
+              cs-data-layout/source/Assembly-CSharp.dll
+          done
+          find cs-data-layout/decompiled -type f -name '*.cs' -size +0c -print -exec sed -n '1,260p' {} \;
+
+      - name: Capture precise type metadata and native field access evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          root=Path("cs-data-layout")
+          rows=[]
+          for source in sorted((root/"decompiled").rglob("*.cs")):
+              text=source.read_text(encoding="utf-8",errors="replace")
+              for line_no,line in enumerate(text.splitlines(),1):
+                  match=re.search(r"\\b(public|private|internal|protected)\\s+(?:static\\s+)?([^;=]+?)\\s+(\\w+)\\s*(?:;|=)",line.strip())
+                  if match:
+                      rows.append({"source":str(source),"line":line_no,
+                                   "visibility":match.group(1),"type":match.group(2).strip(),
+                                   "name":match.group(3),"text":line.strip()})
+          (root/"declared-fields.json").write_text(json.dumps(rows,indent=2),encoding="utf-8")
+          for row in rows:
+              print(f'{row["source"]}:{row["line"]}: {row["type"]} {row["name"]}')
+          PY
+
+      - name: Upload type definitions and recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cs-shop-data-type-layout-1-62-2
+          path: cs-data-layout/**
+          if-no-files-found: warn
+          retention-days: 14

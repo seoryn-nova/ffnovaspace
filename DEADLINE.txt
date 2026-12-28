@@ -3689,3 +3689,75 @@ uncredible delivery commitment until runtime evidence exists.
 
 END CHECKPOINT #71
 ======================================================================
+
+======================================================================
+CHECKPOINT #72 — PLAYER KINEMATICS SHIFT RECOVERY VERIFIED ON GAME INPUT
+Date: 2026-12-28 (UTC)
+
+Focused run #7 (ID 52215409283) on MC2IL engine 899a6235...:
+  - Completed recovery, audit and artifact upload; strict no-placeholder gate
+    still FAILED, so no code is approved for Unity integration.
+  - 113 selected types; 2,134 expected and 2,134 audited metadata methods;
+    zero missing and zero unexpected audit entries.
+  - Method statuses: Generated 1,964; GeneratedWithNotImplemented 52;
+    GeneratedWithWarnings 101; NoManagedBody 17.
+  - Problematic method records reduced 156 -> 153 versus focused run #6.
+  - Player::UpdateKinematics reduced NotImplemented instructions 3 -> 1.
+    Its two valid shifted logical operations (AND with ROR immediate/register)
+    are now lifted; the remaining STRD overlaps base/writeback with a transfer
+    destination register and is architecturally UNPREDICTABLE, kept unsupported.
+  - PlayerNetwork::UpdateKinematics is Generated with 0 NotImplemented.
+  - Player::UpdateBehavior is Generated with 0 NotImplemented.
+  - Player::TakeDamage overloads (including QAb parameter) and PlayerReaper::TakeDamage
+    are Generated with 0 NotImplemented and no warnings in the audited overloads.
+  - The only remaining QAb-related warning in focused scope is generic
+    CALL_METHODINFO_REJECTED_RECEIVER inside Player::StopPendingRevive; the
+    old shared aggregate ABI warnings remain removed.
+  - Static C# quality screen is still BLOCKED. Totals: 6,709 stack-category
+    mismatch comments, 1,649 Unsafe.Read calls, 3 null dereferences and 4,042
+    native pointer fallbacks. The source gate has not passed.
+
+Clash Squad run #14 (ID 52215415568) completed SUCCESS on engine 899a6235...:
+  - cs_room_defaults: 1/1 success
+  - cs_first_map: 1/1 success
+  - cs_battle_flag_lookup: 1/1 success
+  - cs_shop_weapon_list: 1/1 success (lobby store selector excluded from investor scope)
+  - This is CIL recovery coverage only, not a live multiplayer CS match test.
+
+Full Assembly-CSharp run #45 (ID 52215402945) remains IN PROGRESS on the same
+899a6235... engine pin. The discovery job passed and shard recovery is running.
+Shard 1 contains Player / PlayerNetwork / combat and is the priority for audit
+comparison with run #44. Run #45 has not passed whole-assembly integrity or the
+C# source screen yet.
+
+Engine proof:
+  - MC2IL CI #741 (ID 52214964534): build passed; 454 tests passed, 0 failed,
+    1 skipped. This is the verified source revision used by FFNOVA runs #7,
+    #45 and #14.
+  - Engine PR #40 remains OPEN / NOT MERGED:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+Links:
+  - CI #741: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52214964534
+  - Focused run #7: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215409283
+  - Full run #45: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215402945
+  - CS run #14: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215415568
+
+Next:
+  1. Inspect full run #45 shard 1 and compare Player::UpdateKinematics, other
+     ARM_INS_AND/ORR shifter counts, and QAb warnings with old run #44.
+  2. Continue exact CIL stack category and Unsafe.Read audits; do not weaken
+     static gates or bulk integrate generated code.
+  3. Once the source gate and method-level semantic checks pass, recover
+     Unity scripts with their original GUIDs and serialized references; then
+     perform Unity 2018.4.11f1 import/build, Launcher smoke, Play Mode, APK,
+     and actual networked device tests.
+
+Investor scope remains complete playable Free Fire 1.62.2 equivalent, excluding
+only the main Store and Luck Royale. Clash Squad in-round buying remains in
+scope. No Unity runtime, playable APK, Garena login, synchronized live combat,
+full CS match or BR match is verified. Jan 4, 2027 is still not a credible
+promise based on currently verified runtime evidence.
+
+END CHECKPOINT #72
+======================================================================

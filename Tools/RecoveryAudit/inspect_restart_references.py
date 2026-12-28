@@ -26,6 +26,8 @@ RUNTIME_TYPE_LOOKUP_HELPER = 0x00765D00
 RUNTIME_TYPE_LOOKUP_HELPER_LENGTH = 0x150  # next .ARM.exidx function entry at 0x00765E50
 RUNTIME_CLASS_INIT_HELPER = 0x00765E50
 RUNTIME_CLASS_INIT_HELPER_LENGTH = 0x7C  # next .ARM.exidx function entry at 0x00765ECC
+METADATA_RUNTIME_SUPPORT = 0x007C19D4
+METADATA_RUNTIME_SUPPORT_LENGTH = 0xA0  # includes target helper at 0x007C1A34
 
 class Elf32Arm:
     def __init__(self, path: Path):
@@ -105,6 +107,15 @@ def main():
         "segment": lookup_seg["index"] if lookup_seg else None,
         "raw_hex": type_lookup_helper.hex() if type_lookup_helper else None
     }
+    metadata_support, support_state, support_seg = elf.read(
+        METADATA_RUNTIME_SUPPORT, METADATA_RUNTIME_SUPPORT_LENGTH)
+    report["metadata_runtime_support"] = {
+        "address": f"0x{METADATA_RUNTIME_SUPPORT:08X}",
+        "requested_bytes": METADATA_RUNTIME_SUPPORT_LENGTH,
+        "state": support_state,
+        "segment": support_seg["index"] if support_seg else None,
+        "raw_hex": metadata_support.hex() if metadata_support else None
+    }
     runtime_helper, runtime_state, runtime_seg = elf.read(
         RUNTIME_CLASS_INIT_HELPER, RUNTIME_CLASS_INIT_HELPER_LENGTH)
     report["runtime_class_init_helper"] = {
@@ -120,6 +131,8 @@ def main():
         a.output.with_name("class-init-helper.bin").write_bytes(helper)
     if runtime_helper:
         a.output.with_name("runtime-class-init-helper.bin").write_bytes(runtime_helper)
+    if metadata_support:
+        a.output.with_name("metadata-runtime-support.bin").write_bytes(metadata_support)
     if type_lookup_helper:
         a.output.with_name("runtime-type-lookup-helper.bin").write_bytes(type_lookup_helper)
     print(json.dumps(report, indent=2))

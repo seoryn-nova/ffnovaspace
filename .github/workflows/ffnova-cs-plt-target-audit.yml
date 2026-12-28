@@ -84,6 +84,34 @@ jobs:
           arm-linux-gnueabihf-objdump -d -M force-thumb --show-raw-insn \
             --start-address=0x007EF458 --stop-address=0x007EF468 "$so" \
             > "$out/aeabi-idiv0.thumb.asm"
+          python3 - <<'PY'
+          import hashlib, json, struct
+          from pathlib import Path
+          data=Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          raw_offset=0x007EF458
+          raw=data[raw_offset:raw_offset+16]
+          decoded=bytes(value ^ 0x1F for value in raw)
+          out=Path("cs-plt-target-audit")
+          (out/"aeabi-idiv0.raw.bin").write_bytes(raw)
+          (out/"aeabi-idiv0.decoded.bin").write_bytes(decoded)
+          report={
+              "symbol":"__aeabi_idiv0",
+              "address":"0x007EF458",
+              "length":len(raw),
+              "raw_hex":raw.hex().upper(),
+              "xor_mask":"0x1F",
+              "decoded_hex":decoded.hex().upper(),
+              "decoded_sha256":hashlib.sha256(decoded).hexdigest().upper()
+          }
+          (out/"aeabi-idiv0-decoded.json").write_text(json.dumps(report,indent=2)+"\\n")
+          print(json.dumps(report,indent=2))
+          PY
+          arm-linux-gnueabihf-objdump -D -b binary -m arm \
+            --adjust-vma=0x007EF458 --show-raw-insn \
+            "$out/aeabi-idiv0.decoded.bin" > "$out/aeabi-idiv0.decoded.arm.asm"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x005802B8 --stop-address=0x00580340 "$so" \
+            > "$out/idiv0-support-plt.arm.asm"
           arm-linux-gnueabihf-readelf -x .text "$so" > "$out/text-section-hex.txt"
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x005802B8 --stop-address=0x005802C8 "$so" \

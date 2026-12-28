@@ -5600,3 +5600,96 @@ RELEASE VERDICT
 
 END CHECKPOINT #88
 ======================================================================
+======================================================================
+CHECKPOINT #89 — CI #863 GREEN; POST-SSA CALL RECEIVER GUARD VERIFIED IN GAME
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+ENGINE — LATEST VERIFIED
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Tested engine commit: c422e45681844f522ebc9c211cd262524afe0b74
+- CI #863 / run 52345928610: SUCCESS.
+- Build succeeded.
+- Test cases: 509 total; 508 passed, 0 failed, 1 skipped.
+- The build/tests include preserving original native call operands and stack-slot layout before
+  early MethodInfo/native-address binding; post-SSA instance receiver revalidation; restoring
+  the exact native unresolved call when the final receiver is incompatible; regression tests
+  for incompatible and compatible receiver cases.
+- Earlier CI #854 on engine 12f024... also green: 506 passed, 0 failed, 1 skipped.
+- PR #40 remains OPEN / not merged. Do not merge unless mergeability is resolved and reviewed.
+
+WHY THE POST-SSA RECEIVER GUARD WAS ADDED
+- Real Free Fire 1.62.2 COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig had an ARM
+  register reused as an integer after initial SSA type inference. An early MethodInfo lookup
+  bound a later native call to List<T>.get_Item while its receiver eventually became Int32.
+- Earlier decompiled output emitted an incompatible List<T> cast over an integer expression.
+- The final post-SSA check now logs POST_SSA_CALL_RECEIVER_REJECTED with Receiver=System.Int32,
+  Expected=System.Collections.Generic.List<T>, RestoredNativeCall=True.
+- This is safer than generating an incorrect managed instance call, but a restored native call
+  remains unresolved and therefore does NOT make the method integration-ready.
+
+CLASH SQUAD RUN #89 — LATEST ENGINE c422...
+- Game workflow run #89 / ID 52346738820.
+- The workflow uses engine commit c422e456...; each selected job verifies the pinned engine SHA.
+- Completed and SUCCESS:
+  * RoomCreateRuleDataManager::IsKeyValid
+  * RoomCreateRuleDataManager::IsRoomCreateRuleDropInited
+  * RoomCreateRuleDataManager::GetCSShopWeaponList
+  * RoomCreateRuleDataManager::GetFirstMapConfig
+- GetCSShopWeaponList artifact 18070054591: CLEAR_STATIC_SCREEN; zero stack mismatches,
+  raw pointers, Unsafe calls, native-static fallbacks, missing static placeholders or NI markers.
+  The method returns the weapon list, item list, or dictionary value based on the requested type.
+- GetFirstMapConfig and the room-rule bool helpers also completed green on the current engine pin.
+- InitDefaultCSSettingFromConfig artifact 18070923176: BLOCKED; 15 stack-category mismatch
+  comments, 7 raw pointer dereferences and 5 native static fallbacks. NotImplemented = 0.
+  Three post-SSA call receiver rejections were recorded; original raw calls are restored rather
+  than emitting incompatible List<T> receivers. This does not fix remaining stack/raw-pointer blockers.
+- LoadRoomCreateCSShop artifact 18072200889: BLOCKED; 19 stack-category mismatches,
+  5 Unsafe.Read calls, 14 raw pointer dereferences, 4 native static fallbacks; NI = 0.
+  More MethodInfo receiver mismatches remain, including Dictionary TryGetValue and
+  ConfigDataManager::LoadCSV call sites.
+- cs_default_settings and full room manager jobs failed the conservative C# quality gate;
+  they remain excluded from integration.
+- Run #89 still had queued/active helper matrix jobs at checkpoint time; the whole matrix is
+  not complete.
+
+WORKFLOWS RE-PINNED TO c422e456...
+- Ten game workflows now reference the latest CI-green engine:
+  1. ffnova-clash-squad-logic-recovery.yml
+  2. ffnova-combat-damage-recovery.yml
+  3. ffnova-fast-critical-logic-recovery.yml
+  4. ffnova-priority-method-matrix.yml
+  5. ffnova-cowgameentry-full-recovery.yml
+  6. ffnova-uibase-controller-startup-recovery.yml
+  7. ffnova-uilaunchercontroller-startup-recovery.yml
+  8. ffnova-uibase-scene-lifecycle-recovery.yml
+  9. ffnova-gameplay-core-recovery.yml
+ 10. ffnova-csharp-complete-recovery.yml
+- New runs launched:
+  Clash Squad #89 (52346738820)
+  Combat #25 (52346750030)
+  Fast critical #24 (52346759082)
+  Priority matrix #60 (52346770422)
+  COWGameEntry #24 (52346778658)
+  UIBaseController #21 (52346791013)
+  UILauncherController #21 (52346801289)
+  UIBaseScene #28 (52346810795)
+  Gameplay Core #29 (52346822144)
+  Full Assembly-CSharp #67 (52346832661)
+- Most were active, queued or pending when this checkpoint was written.
+  Check artifacts before using any result as verified.
+
+RELEASE VERDICT
+- Engine CI #863 is GREEN (508 passed, 0 failed, 1 skipped).
+- Four selected Clash Squad room-rule helpers passed source-screen review on c422e456.
+- Default CS settings and the full room-shop loader remain blocked; raw pointers,
+  static fields and stack categories remain unresolved.
+- No full Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android APK launch,
+  native Garena login, complete online Clash Squad match, or full Battle Royale match
+  has been demonstrated.
+- Investor acceptance remains NOT MET. Do not present the project as a complete playable
+  game until APK and full online-match acceptance gates pass.
+
+END CHECKPOINT #89
+======================================================================

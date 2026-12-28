@@ -1,0 +1,75 @@
+name: FFNOVA TDM MapConfig Key Builder Native Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-tdm-mapconfig-helper-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-tdm-mapconfig-native-probe
+  cancel-in-progress: false
+
+jobs:
+  disassemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 ARMv7 native binary
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+          sparse-checkout-cone-mode: false
+
+      - name: Verify binary fingerprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s MC2IL_Input/libil2cpp.so
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          file MC2IL_Input/libil2cpp.so
+          ls -lh MC2IL_Input/libil2cpp.so
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+
+      - name: Disassemble TDM config-key conversion and caller
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p tdm-mapconfig-native
+          so=MC2IL_Input/libil2cpp.so
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01064040 --stop-address=0x01064140 "$so" \
+            > tdm-mapconfig-native/GetTDMLikeConfigName-caller.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01389A80 --stop-address=0x01389E00 "$so" \
+            > tdm-mapconfig-native/MapConfig-key-builder.arm.asm
+          arm-linux-gnueabihf-objdump -d -M force-thumb --show-raw-insn \
+            --start-address=0x01389A80 --stop-address=0x01389E00 "$so" \
+            > tdm-mapconfig-native/MapConfig-key-builder.thumb.asm || true
+          arm-linux-gnueabihf-readelf -lW "$so" > tdm-mapconfig-native/program-headers.txt
+          arm-linux-gnueabihf-readelf -SW "$so" > tdm-mapconfig-native/sections.txt
+          arm-linux-gnueabihf-readelf -sW "$so" > tdm-mapconfig-native/symbols.txt
+          echo "=== caller ==="
+          cat tdm-mapconfig-native/GetTDMLikeConfigName-caller.arm.asm
+          echo "=== key builder ARM ==="
+          cat tdm-mapconfig-native/MapConfig-key-builder.arm.asm
+          echo "=== key builder Thumb ==="
+          cat tdm-mapconfig-native/MapConfig-key-builder.thumb.asm
+          grep -i -E '1389A|1389B|1389C|1389D' tdm-mapconfig-native/symbols.txt || true
+
+      - name: Upload native disassembly evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-tdm-mapconfig-native-helper-1-62-2
+          path: tdm-mapconfig-native/
+          if-no-files-found: error
+          retention-days: 14

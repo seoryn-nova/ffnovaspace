@@ -5843,3 +5843,116 @@ UNITY / INVESTOR VERDICT
 
 END CHECKPOINT #90
 ======================================================================
+
+======================================================================
+CHECKPOINT #91 — ARMv7 FIELD-ADDRESS PHI REWRITE CI-GREEN; REAL-GAME RERUNS
+Date: 2026-12-28 18:25 UTC (Africa/Algiers)
+======================================================================
+
+ENGINE — NEW GREEN HEAD
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Commit: 6256392cc0a3da2c14ff3d87a1ebba420fcf8daf
+- CI run #887 / ID 52356892626: SUCCESS.
+- Build succeeded across configured target frameworks.
+- Test results:
+    MC2IL.Core.Tests: 493 passed, 0 failed, 1 skipped.
+    LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+    Total: 519; succeeded 518; failed 0; skipped 1.
+- This includes the constrained ARMv7 DropList field-address phi rewrite and
+  its positive/negative regression fixtures. CI is engine evidence only;
+  real-game method acceptance is still pending.
+
+NEW ARMv7 DropList resolver
+- In MetadataResolver.ResolveFieldOffsets, the targeted resolver runs only for
+  the exact 32-bit method:
+    COW.RoomCreateRuleDataManager::GetDropListConfigList
+- It recognizes the address-selection shape only when:
+    * each address path is a 32-bit Add from the exact current this receiver;
+    * the add offset matches a unique instance field on the direct declaring type;
+    * field name is one of m_DropListConfigList or m_DropListConfigListCS;
+    * nested phi inputs on a path all resolve to the same base and same field;
+    * the outer phi selects between verified fields of a common field type;
+    * access width matches the field/reference size and destination type is compatible.
+- On success, the resolver replaces the raw memory read of the selected field
+  address with a typed value phi whose incoming operands are FieldReference
+  values. It does not reinterpret arbitrary 32-bit Add operations as pointers.
+- Unknown offsets, duplicate offsets, unrelated field names, mismatched types,
+  or a same-type non-this receiver are rejected and remain raw/unresolved.
+
+Actual Free Fire evidence before the new rewrite
+- Priority room/map run #64 / ID 52353669206, engine e48856... (older):
+  GetDropListConfigList was the only remaining blocked method in that 10-method
+  map matrix. Static screen recorded 4 stack-category mismatch comments and
+  one Unsafe.Read; no NotImplemented marker.
+- Original metadata confirmed:
+    0x20 -> m_DropListConfigList
+    0x24 -> m_DropListConfigListCS
+- The real native method carries both this+0x20 and this+0x24 through nested
+  address phis before loading the selected list. The new resolver was designed
+  directly from this observed real-game shape.
+- The new resolver is not yet claimed successful on the real binary; fresh
+  run #66 below must verify its output.
+
+Clash Squad previous run
+- Clash Squad run #91 / ID 52352092417 used engine 67c21ae... (older CI-green).
+- It generated a broad recovery matrix, including default settings, room manager,
+  map setup, shop list, and TDM shop methods.
+- Successful items included:
+    COW.RoomCreateRuleDataManager::GetFirstMapConfig
+    COW.RoomCreateRuleDataManager::GetCSShopWeaponList
+    room rule key/drop-initialization helpers
+    room map id helpers
+    TDM map id/mode id and TDM shop resource method
+- Blocked items included:
+    COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig
+    COW.RoomCreateRuleDataManager full room shop manager (MethodInfo receiver issues)
+    several room labels/text, member, spectator, and mode helper methods.
+- The default settings method had six List<T>.get_Item call receiver rejections
+  where the final receiver typed as System.Int32 rather than the expected List<T>.
+- The new engine adds FFNOVA_LIST_RECEIVER_DIAG to dump every rejected List<T>
+  call's operand list and defining instruction. Fresh run #95 uses this diagnostic.
+
+LATEST REAL-GAME RUNS ON ENGINE #887
+- Engine commit pinned: 6256392cc0a3da2c14ff3d87a1ebba420fcf8daf.
+- Clash Squad workflow updated in game commit:
+  7302fa57b2f32f7636d3bf833c14862856005145
+  Run #95 / ID 52357590420:
+    IN PROGRESS / QUEUED MATRIX at checkpoint; several jobs were building MC2IL.
+  Targets include cs_default_settings, cs_shop_weapon_list, cs_first_map,
+  cs_room_rule_manager_full, room_drop_list_config_list, room map methods,
+  room manager lifecycle, and TDM shop methods.
+- Priority map workflow updated in game commit:
+  b869c07acf12d6fa631cbdbcf96218252ffd42d1
+  Run #66 / ID 52357600706:
+    QUEUED at checkpoint; one room_maps job.
+- Do not claim either run passed until artifacts and method-scoped quality reports
+  are downloaded and inspected.
+
+NEXT ACTIONS
+1. Inspect run #66 room_maps artifact; verify GetDropListConfigList is now CLEAR_STATIC_SCREEN,
+   has zero stack mismatches and zero Unsafe.Read/native pointer markers.
+2. Inspect run #95 cs_default_settings log for [FFNOVA_LIST_RECEIVER_DIAG];
+   reconstruct r0 List<T> receiver dataflow from actual defining instructions and
+   native AAPCS32 call register mapping. Do not guess or substitute an unrelated
+   receiver.
+3. Inspect run #95 cs_room_rule_manager_full MethodInfo receiver diagnostics;
+   keep any unproven methods blocked.
+4. Only after fresh run #66 clears DropList, repin other map/recovery workflows to
+   engine #887 and compare method-level source screens.
+5. Restore audited source only with original Unity GUIDs and serialized references.
+6. Complete Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android ARMv7 APK
+   launch, native login, and full online Clash Squad / BR acceptance.
+
+RELEASE VERDICT
+- Engine CI: GREEN (519 total; 518 passed, 0 failed, 1 skipped).
+- DropList pointer-phi resolver: implemented and unit-tested; real-game rerun pending.
+- Clash Squad: partial recovery; default settings and several room/shop/receiver paths
+  still blocked on previous real-game artifact.
+- No full Unity import/compile, Play Mode, APK launch, native Garena login,
+  completed online Clash Squad or Battle Royale match has been demonstrated.
+- Investor requirement remains NOT MET at this checkpoint.
+- 2027-01-04 remains a high-risk target and must not be represented as guaranteed.
+
+END CHECKPOINT #91
+======================================================================

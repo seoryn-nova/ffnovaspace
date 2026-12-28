@@ -4680,3 +4680,74 @@ NEXT ACTIONS
 
 END CHECKPOINT #80
 ======================================================================
+
+======================================================================
+CHECKPOINT #81 — LATEST ENGINE CI GREEN; CLASH SQUAD RE-PINNED
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+LATEST ENGINE CI
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Latest tested head: 4bf42dacc2424ada77d4170ac0bc57a78021709e
+- CI run #827 / ID 52315367614: SUCCESS.
+- Build succeeded.
+- MC2IL.Core.Tests: 465 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Total: 491 tests; 490 succeeded, 0 failed, 1 skipped.
+- This is engine/unit-test evidence, not game-play evidence.
+
+LATEST REAL-GAME CLASH SQUAD RUN — OLD ENGINE PIN
+- Run #68 / ID 52313607939 on game commit d9b6857208ec7953b1ae30ad6748c7c4d5a7850b.
+- Important: this run checked out old engine commit 95f1a0adf873bfb60fa731aaab7a19f728c1fdc5, NOT latest green 4bf42dacc2424ada77d4170ac0bc57a78021709e.
+- Clear static screens:
+  * COW.RoomCreateRuleDataManager::GetFirstMapConfig
+  * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID
+  * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID
+- Blocked:
+  * COW.RoomCreateRuleDataManager::GetCSShopWeaponList:
+    1 stack-category mismatch; 1 raw-pointer dereference.
+    Generated code contains a byte read from Il2CppClass + 0xBF after typeof(RoomCreateRuleDataManager); likely native class-init state, but it must be handled only with proven fingerprint/dataflow.
+  * COW.TDMLikeShopConfigDataManager::GetShopConfigRes:
+    1 stack-category mismatch; wrong receiver emitted as a uint cast to TDMLikeShopConfigDataManager.
+    Run was pinned before the latest versioned-R0 receiver correction, so this result does not validate or refute that correction.
+  * COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName was excluded by the selector in this artifact; recover caller and callee together for a meaningful receiver test.
+  * COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig:
+    14 stack-category mismatches, 17 raw-pointer dereferences, 6 native static fallbacks.
+- The recovery process itself completed and produced DLL/C# artifacts; method-quality gates correctly blocked unsafe output.
+
+ARTIFACT REVIEW
+- Downloaded and inspected:
+  * cs_shop_weapon_list artifact 18056648313.
+  * tdm_shop_config_resource artifact 18058790413.
+  * cs_first_map artifact 18056658442.
+  * cs_battle_flag_id artifact 18059205804.
+- Confirmed GetFirstMapConfig is a clean C# static-screen result on the old engine pin: zero stack mismatches, zero raw pointers, zero NI.
+- Confirmed FindBattleFlagConfigDataByID is clean on the old engine pin: zero stack mismatches, zero raw pointers, zero NI.
+- Clean static screen is not proof of correct runtime behavior or Unity integration.
+
+WORKFLOW CHANGE
+- Updated .github/workflows/ffnova-clash-squad-logic-recovery.yml in game repository main.
+- Commit: 31eb376bb3f72a9d562d5f4c0342d441ccff793c.
+- The workflow now pins engine checkout and expected SHA to:
+  4bf42dacc2424ada77d4170ac0bc57a78021709e
+- This is the latest CI-green engine head.
+- A fresh Clash Squad run on this exact pin is still required; no matching new run was visible at checkpoint time. Do not treat the old run #68 as validation of the new pin.
+
+NEXT ACTIONS
+1. Obtain a fresh Clash Squad workflow run on engine 4bf42dacc2424ada77d4170ac0bc57a78021709e.
+2. Inspect GetShopConfigRes together with GetTDMLikeConfigName; verify the receiver becomes the correct instance and both argument values retain their original meaning.
+3. Inspect GetCSShopWeaponList native IL2CPP class-init flag at class + 0xBF and prove whether it can be safely eliminated or mapped to managed class initialization.
+4. Re-run InitDefaultCSSettingFromConfig against the latest engine; keep it blocked until all stack and raw-pointer issues are resolved.
+5. Continue with startup, gameplay-core, combat, and Assembly-CSharp sharded recovery only on CI-green engine pins.
+6. No Unity full import/build, Play Mode, APK launch, Garena login, online Clash Squad match, or full BR match has yet been demonstrated.
+
+RELEASE VERDICT
+- Engine CI: GREEN (491 total; 490 passed, 0 failed, 1 skipped).
+- Clash Squad logic: PARTIALLY recovered; three selected methods cleared the static screen on an older engine pin.
+- Shop/default-settings and TDM receiver methods: still blocked pending fresh latest-engine game evidence.
+- Unity integration and playable APK: NOT VERIFIED.
+- Investor acceptance for a complete playable game: NOT MET.
+
+END CHECKPOINT #81
+======================================================================

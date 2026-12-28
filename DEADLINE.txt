@@ -3761,3 +3761,78 @@ promise based on currently verified runtime evidence.
 
 END CHECKPOINT #72
 ======================================================================
+
+======================================================================
+CHECKPOINT #73 — TYPED ABI ENTRY LANES + LDRH WRITEBACK ENGINE VALIDATED
+Date: 2026-12-28 (UTC)
+
+MC2IL engine validation:
+  - Current engine head at this checkpoint: e1cb21a17a6ef75a3fe96daef61250bd19bf2d0d.
+  - CI #756 (ID 52216788019) completed SUCCESS: build succeeded; 459 total
+    tests, 458 passed, 0 failed, 1 skipped.
+  - This CI includes the incoming typed-parameter word extraction/dataflow
+    work, AAPCS32 aggregate tests, prior VABS/LDRD/STRD/ADC/SBC/RSC coverage,
+    and a new LDRH indexed pre-writeback test based on Free Fire 1.62.2 bytes
+    at native VA 0x872A7C (LDRH r2, [r5, r1]!).
+  - The LDRH writeback implementation was refined to use Capstone's native
+    memory LeftShit/LSL field rather than infer the shift from a scale value.
+  - CI #754, #755 and #756 all passed build and test. Latest engine CI link:
+    https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52216788019
+  - PR #40 was updated to current head and limitations; it remains OPEN and
+    NOT MERGED: https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+Important ABI correction:
+  - Run #44 shard 7 and focused run #5 showed that incoming typed value
+    parameters were being reconstructed in the wrong direction: generated
+    methods had a typed CIL formal argument, while the lifted machine body
+    expected raw ARMv7 rN/stack_N locals. This could produce zero/default lanes.
+  - Added UnpackParameterWord as an ISIL operation, including destination/source
+    dataflow registration, local type seeding, and CIL lowering using the typed
+    formal argument address plus byte offset and ldind.i4.
+  - Incoming Int64/UInt64/Double values now seed their two 32-bit ARMv7 lanes;
+    eligible sequential primitive-field aggregates seed each of their 32-bit
+    lanes. Outgoing composite arguments still use the raw-word pack operation.
+  - The older 16-byte TimeSpan fixture exposed the hidden MethodInfo* slot;
+    regression expectations now account for that slot instead of assuming only
+    one managed argument is returned by the resolver.
+  - HFA floating-point aggregate entry seeding is still a known follow-up; do
+    not claim all AAPCS32 aggregates are solved.
+
+Latest FFNOVA workflows pinned to engine e1cb21a... and in progress:
+  - Gameplay core/player/combat/CS focused run #8 ID 52217263459:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52217263459
+  - Full sharded Assembly-CSharp recovery #46 ID 52217258055:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52217258055
+  - Clash Squad essential methods run #15 ID 52217269077:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52217269077
+  - Repository integrity run #794 ID 52217269086 passed SUCCESS.
+  - At checkpoint time gameplay #8 was still building MC2IL; full #46 was
+    still in discovery/build; all four CS selectors were still building.
+    No completed game-recovery/source-quality result is yet available for
+    these latest e1cb runs. Run #44 did not execute because its workflow gate
+    was skipped after the main update; #46 is the active full recovery.
+
+Validation status and integration rules:
+  - Do not merge generated C# into Unity until the focused and full recovery
+    artifacts pass method-level semantic/source-quality gates and exact
+    original GUID/reference binding validation.
+  - Unity 2018.4.11f1 import/compile, Launcher scene smoke, Play Mode, APK
+    startup, Garena login, public server reachability, live movement/combat
+    replication, complete CS lifecycle and BR runtime remain NOT VERIFIED.
+  - Investor acceptance is still a fully playable Free Fire 1.62.2-equivalent
+    game with only main Store and Luck Royale excluded. CS in-round purchasing
+    remains in scope. Jan 4, 2027 is not a credible delivery promise until
+    actual Unity/device runtime evidence exists.
+
+Next:
+  1. Inspect artifacts of focused run #8 and full run #46 on the exact e1cb
+     engine; compare incoming QAb/Int64/Player parameter lanes and method
+     quality metrics with the older run #45/#44 results.
+  2. Fix only proven remaining ARMv7/ABI semantic defects, rebuild and repeat
+     full game-based recovery; keep strict integrity/source gates.
+  3. Once source integrity and semantics pass, restore scripts with original
+     GUIDs and serialized scene/prefab references, then execute Unity runtime,
+     APK and networked device acceptance tests.
+
+END CHECKPOINT #73
+======================================================================

@@ -47,14 +47,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 3f16e7fb3da49adc79bbef975f29047d26b22428
+          ref: 7963dbe7a13b78797e5c686b3b2bdc4c0f221c57
           path: mc2il
 
       - name: Verify MC2IL revision
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "3f16e7fb3da49adc79bbef975f29047d26b22428"
+          test "$(git -C mc2il rev-parse HEAD)" = "7963dbe7a13b78797e5c686b3b2bdc4c0f221c57"
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4

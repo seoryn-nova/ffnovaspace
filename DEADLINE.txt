@@ -3232,3 +3232,65 @@ Current state:
 
 END CHECKPOINT #65
 ======================================================================
+
+======================================================================
+CHECKPOINT #66 — FOCUSED GAMEPLAY RECOVERY PIPELINE
+Date: 2026-12-28 (UTC)
+
+Repository changes:
+  - Complete Assembly-CSharp workflow was pinned to CI-tested MC2IL-NOVA
+    head b57a3bc98e0b871ca658f87e5813c92fa2de0185 (four old pin references
+    replaced). FFNOVA commit: 013b28ac95d16497808c11e6a0d6ccba1e92dc2e.
+  - Added .github/workflows/ffnova-gameplay-core-recovery.yml. It discovers
+    exact Assembly-CSharp metadata selectors and recovers the player, network,
+    attributes, combat/state, safe-zone, in-round shop, and Clash Squad UI/type
+    dependency slice. It includes method coverage, CIL/source audit, and
+    strict no-placeholder gates. It does not integrate unreviewed source.
+  - Corrected the pinned libil2cpp SHA-256 in that workflow to the verified
+    repository input hash. Added an audit-directory guard for failure paths.
+    The first attempt (run #1) failed immediately on a malformed checksum line;
+    do not count it as a game recovery attempt. Corrected run #2 and guarded
+    run #3 were started/queued for validation.
+  - Updated the four-method Clash Squad workflow to use the same tested MC2IL
+    head b57a3bc... instead of the older 24cc780... pin.
+  - MC2IL PR #40 is still OPEN / NOT MERGED. Its head b57a3bc... passed the
+    completed MC2IL CI build/test run, but that is not full-game proof.
+
+Current CI runs at checkpoint time:
+  - Complete Assembly-CSharp recovery: run #43, ID 52208047192, IN PROGRESS:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52208047192
+  - Focused gameplay/player/combat/Clash Squad recovery: run #2 ID
+    52208306805 IN PROGRESS; run #3 ID 52208375197 QUEUED after the audit
+    failure-path robustness edit.
+  - Four essential Clash Squad methods on the new engine: run #12 ID
+    52208342225 IN PROGRESS.
+  - Repository integrity workflows should be checked for each latest commit.
+
+Run #42 evidence remains the previous baseline:
+  - Full 16-shard recovery failed its conservative source/semantic gates.
+  - Shard 08 had 715 selected types and 4,420 eligible CIL bodies; status
+    counts were 3,747 Generated, 332 GeneratedWithNotImplemented,
+    341 GeneratedWithWarnings and 47 NoManagedBody.
+  - Its C# source screen counted 11,290 evaluation-stack category mismatch
+    comments, 3,302 Unsafe.Read operations and 20 null-pointer dereference
+    patterns (plus 8,630 IntPtr fallbacks). These are shard-08-only metrics.
+  - Do not relax the gate or integrate this generated source until the actual
+    causes are repaired and methods pass semantic review.
+
+Next required action:
+  - Inspect run #43 and focused run #2/#3 artifacts from the new b57a3bc engine.
+    Compare failures for real player/combat/CS methods against run #42, fix
+    proven ARMv7/CIL defects in MC2IL, rebuild, and repeat against exact inputs.
+  - Then restore original Unity GUIDs and serialized references, run Unity
+    2018.4.11f1 import/compile and Play Mode, and validate the client/server
+    session and real multiplayer loop on devices.
+  - Complete investor scope remains a fully playable Free Fire 1.62.2-equivalent
+    game; only the main Store and Luck Royale are excluded. Clash Squad's
+    in-round weapon purchasing remains included.
+
+Release readiness is still NOT VERIFIED. The new workflows are running; no
+full playable APK, Unity runtime test, Garena login, multiplayer combat loop,
+complete Clash Squad match or Battle Royale session has yet been proven.
+
+END CHECKPOINT #66
+======================================================================

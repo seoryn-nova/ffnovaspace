@@ -139,7 +139,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: dd80ad87b7d8568c68e5d1781f970915eda77010
+          ref: 897bbdcd9d7576bd7b473b6cb5a9d71454a33fbd
           path: mc2il
 
       - name: Verify MC2IL revision
@@ -147,7 +147,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="dd80ad87b7d8568c68e5d1781f970915eda77010"
+          expected="897bbdcd9d7576bd7b473b6cb5a9d71454a33fbd"
           test "$actual" = "$expected"
           echo "Using CI-green FFNOVA ARMv7 semantic recovery engine $actual"
 

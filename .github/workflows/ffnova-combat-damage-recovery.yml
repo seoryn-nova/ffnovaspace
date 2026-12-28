@@ -61,7 +61,7 @@ jobs:
           set -uo pipefail
           mkdir -p recovery-combat
           set +e
-          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "COW.GamePlay.woZmHkA::AfNenhd,COW.GamePlay.PlayerNetwork::UpdateBehavior,COW.GamePlay.PlayerNetwork::UpdateKinematics,COW.GamePlay.PlayerReaper::TakeDamage"             --output-to recovery-combat >recovery-combat/run.log 2>&1
+          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "COW.GamePlay.woZmHkA::AfNenhd,COW.GamePlay.PlayerNetwork::UpdateBehavior,COW.GamePlay.PlayerNetwork::UpdateKinematics,COW.GamePlay.PlayerReaper::TakeDamage,COW.GamePlay.PlayerAttributes::GetSpeedByType"             --output-to recovery-combat >recovery-combat/run.log 2>&1
           code=$?
           set -e
           echo "$code" > recovery-combat/exit-code.txt
@@ -84,6 +84,7 @@ jobs:
             "COW.GamePlay.PlayerNetwork::UpdateBehavior"
             "COW.GamePlay.PlayerNetwork::UpdateKinematics"
             "COW.GamePlay.PlayerReaper::TakeDamage"
+            "COW.GamePlay.PlayerAttributes::GetSpeedByType"
           )
           audit_status=0
           for selector in "${selectors[@]}"; do

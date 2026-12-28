@@ -31,6 +31,7 @@ jobs:
           - name: cs_default_settings
             type: "COW.UIModelCustomRoom"
             selectors: "COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig"
+            trace_selector: "COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig"
           - name: cs_first_map
             type: "COW.RoomCreateRuleDataManager"
             selectors: "COW.RoomCreateRuleDataManager::GetFirstMapConfig,COW.RoomCreateRuleDataManager::.cctor"
@@ -39,10 +40,12 @@ jobs:
             type: "COW.RoomCreateRuleDataManager"
             selectors: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.RoomCreateRuleDataManager::.cctor"
             audit_selector: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
+            trace_selector: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
           - name: tdm_shop_config_name
             type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes,COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
             audit_selector: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
+            trace_selector: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
           - name: tdm_shop_config_resource
             type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes"
@@ -121,6 +124,8 @@ jobs:
         env:
           RECOVERY_GROUP: ${{ matrix.name }}
           RECOVERY_SELECTOR: ${{ matrix.selectors }}
+          MC2IL_FFNOVA_SEMANTIC_TRACE: ${{ matrix.trace_selector && '1' || '0' }}
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET: ${{ matrix.trace_selector || '' }}
         run: |
           set -uo pipefail
           output_dir="recovery-cs/$RECOVERY_GROUP"

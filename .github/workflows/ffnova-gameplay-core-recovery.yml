@@ -48,14 +48,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 9b874546be30ddf1ebc7b4d9959bfb519e726f3c
+          ref: 722816fb683568e194c4097d6dd30b5b3d6ebf84
           path: mc2il
 
       - name: Verify engine revision and set up .NET
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "9b874546be30ddf1ebc7b4d9959bfb519e726f3c"
+          test "$(git -C mc2il rev-parse HEAD)" = "722816fb683568e194c4097d6dd30b5b3d6ebf84"
           dotnet --info
         env:
           DOTNET_ROLL_FORWARD: Major

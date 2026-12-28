@@ -3463,3 +3463,99 @@ still not credible based on verified runtime evidence.
 
 END CHECKPOINT #68
 ======================================================================
+
+======================================================================
+CHECKPOINT #69 — QAb IDENTITY ABI TARGET + CS ESSENTIALS ON GREEN ENGINE
+Date: 2026-12-28 (UTC)
+
+Confirmed real-binary type layout evidence (focused run #5, old engine pin):
+  - The selected metadata type COW.GamePlay.{QAb\u0082~u is emitted as a
+    24-byte SequentialLayout value type in the 1.62.2 scoped C# output.
+  - Instance fields are primitive: UInt32, UInt32, Byte, Byte, UInt64, with
+    reserved/padding bytes between the final UInt64 and the preceding fields.
+    The known source uses data at offsets 0, 4, 8, 9, 10, 14 and 16; size 24.
+  - The type has six 32-bit AAPCS words. It is eligible for the new conservative
+    PackRawAggregate path (sequential layout; supported primitive fields; no
+    reference fields or overlaps; known size multiple of 4).
+  - The output's QAb type file itself had 0 CIL stack-category mismatch comments,
+    0 Unsafe.Read calls and 0 null-pointer dereferences; it did contain 2 native
+    pointer fallback operations. This is only type-file static audit evidence.
+  - Focused run #5 ID 52213228346 used old engine b57a3bc..., so it does NOT
+    validate the new aggregate implementation. It completed source and method
+    audits, but failed the strict no-placeholder integration gate.
+
+High-fanout impact from previous focused run #4 (old engine baseline):
+  - 119 recovered method records across 16 owner types carried the unsupported
+    QAb aggregate ABI warning: 103 GeneratedWithWarnings and 16
+    GeneratedWithNotImplemented. Owner distribution: Player 63,
+    PlayerNetwork 26, UIHudCSMatchInfoController 6,
+    UIHudCSSOMatchInfoController 6, UIHudCSSORoundStartController 3,
+    PlayerReaper 2, UIHudCSEquipCategoryController 2,
+    UIHudCSFactionController 2, UIHudCSSORoundResultController 2,
+    and one each in Player nested types BpUikY..., E[OnOQS, Ulw}XkU,
+    PlayerAttributes, PlayerAudioComponent, UIHudCatagoryRangeShopController
+    and UIHudRangeShopController.
+  - The current focused selector set includes all these owner roots/nested
+    types, so run #6 directly tests whether PackRawAggregate fixes this shared
+    ABI blocker across player, network, combat and Clash Squad UI.
+  - Prior run #4 (112 selected types): 1,813 Generated, 94
+    GeneratedWithNotImplemented, 195 GeneratedWithWarnings, 17 NoManagedBody;
+    2,119/2,119 methods audited. Static source screen: 5,566 stack-category
+    mismatch patterns, 1,649 Unsafe.Read calls, 3 null dereferences and 4,036
+    IntPtr fallbacks. Run #5 added QAb root and rose to 113 types / 2,134
+    audited methods, statuses 1,813 Generated, 106 GeneratedWithNotImplemented,
+    198 GeneratedWithWarnings, 17 NoManagedBody; 304 problematic method rows.
+    These are old-engine baselines, not current f4089cfd results.
+
+Current run results:
+  - MC2IL engine CI #738 (ID 52212918150), exact head
+    f4089cfd566fa16d17ed1bea6b2b454e2b1d8469: BUILD PASSED, 449 tests
+    succeeded, 0 failed, 1 skipped.
+  - FFNOVA essential CS methods run #13 (ID 52213375240) COMPLETED SUCCESS;
+    all four jobs 1/1: cs_first_map, cs_room_defaults, cs_battle_flag_lookup,
+    and cs_shop_weapon_list. The last is the excluded lobby Store selector;
+    the other three are relevant support methods. These are CIL recovery jobs,
+    not runtime match tests.
+  - Focused player/combat/CS recovery run #6 (ID 52213370440) is currently
+    building on exact engine head f4089cfd... and includes QAb plus all 16
+    affected owner roots. No recovery/source quality result yet.
+  - Full Assembly-CSharp run #44 (ID 52213365395) is running the 16-shard
+    workflow on the same f4089cfd engine pin. Type discovery succeeded; shards
+    are building/recovering, no aggregate completion or quality decision yet.
+  - Repository Integrity run #784 completed SUCCESS on the header-corrected
+    handover commit e0f96eab9c0f05de767fa1e7efdc93cb2dc61af0.
+  - Latest handover artifact workflow #14 (ID 52213615966) completed SUCCESS;
+    local /mnt/data/DEADLINE.txt refreshed and verified from its artifact.
+
+Links:
+  - Green engine CI #738: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52212918150
+  - Essential CS run #13: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213375240
+  - Focused new-engine run #6: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213370440
+  - Full Assembly-CSharp run #44: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213365395
+  - Old-engine QAb layout/source evidence run #5:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52213228346
+  - MC2IL PR #40 remains OPEN / NOT MERGED:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+Next actions:
+  1. Wait for focused run #6 to finish, then compare QAb warning count and the
+     16 owner-type statuses against the 119-warning old baseline. Inspect CIL
+     stack failures and quality screen counters; do not integrate if blocked.
+  2. Inspect the QAb call-return path too: 24-byte struct returns use the
+     AAPCS hidden result buffer in r0, while parameters occupy subsequent
+     aligned core/stack slots. Verify constructor/factory methods and call-site
+     remapping against real native signatures before claiming full support.
+  3. Inspect all shards of run #44 and the new CS CIL artifacts; retain strict
+     quality gates.
+  4. Only after verified methods pass source/CIL audits, restore Unity GUIDs
+     and serialized references and run Unity 2018.4.11f1 import/compile,
+     Launcher smoke, Play Mode, APK and real multiplayer device tests.
+
+Investor acceptance remains a complete playable 1.62.2-equivalent game; only
+main Store and Luck Royale are excluded. Clash Squad in-round buying remains
+included. No Unity runtime, playable APK, Garena authentication, synchronized
+multiplayer combat, complete CS match or BR session is verified. The Jan 4,
+2027 target remains not credible until these runtime gates are proven.
+
+END CHECKPOINT #69
+======================================================================

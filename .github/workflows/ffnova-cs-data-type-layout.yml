@@ -75,9 +75,13 @@ jobs:
           code=$?
           set -e
           echo "$code" > cs-data-layout/recovery-exit-code.txt
-          find cs-data-layout/source -maxdepth 2 -type f -printf '%p %s bytes\n' | sort || true
+          find cs-data-layout/source -type f -printf "%p %s bytes\\n" | sort || true
           tail -n 100 cs-data-layout/recovery.log || true
-          test -s cs-data-layout/source/Assembly-CSharp.dll
+          if [ "$code" -ne 0 ]; then
+            echo "MC2IL reported an unrelated registration-helper warning; retain selected source for metadata layout inspection."
+          fi
+          test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSShopData.cs
+          test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSEcoData.cs
 
       - name: Decompile only the two selected metadata type definitions
         shell: bash

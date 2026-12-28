@@ -82,6 +82,25 @@ jobs:
             --start-address=0x00A11110 --stop-address=0x00A12384 \
             MC2IL_Input/libil2cpp.so \
             > restart-semantic-probe/cow-game-entry-awake.arm.asm
+          python3 - <<'PY'
+          from pathlib import Path
+          raw = Path("restart-semantic-probe/class-init-helper.bin").read_bytes()
+          decoded = bytes(value ^ 0x1F for value in raw)
+          output = Path("restart-semantic-probe/class-init-helper.decoded.bin")
+          output.write_bytes(decoded)
+          print(f"Decoded class-init helper with byte XOR 0x1F: {len(decoded)} bytes")
+          print("Decoded ARM prologue:", decoded[:32].hex())
+          PY
+          arm-linux-gnueabihf-objdump -D -b binary -m arm \
+            --adjust-vma=0x00775150 --show-raw-insn \
+            restart-semantic-probe/class-init-helper.decoded.bin \
+            > restart-semantic-probe/class-init-helper.decoded.arm.asm
+          arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb \
+            --adjust-vma=0x00775150 --show-raw-insn \
+            restart-semantic-probe/class-init-helper.decoded.bin \
+            > restart-semantic-probe/class-init-helper.decoded.thumb.asm
+          arm-linux-gnueabihf-readelf -rW MC2IL_Input/libil2cpp.so \
+            > restart-semantic-probe/elf-relocations.txt
           arm-linux-gnueabihf-objdump -d \
             --start-address=0x00A183A4 --stop-address=0x00A184B0 \
             MC2IL_Input/libil2cpp.so \

@@ -6282,3 +6282,102 @@ RELEASE / UNITY STATUS
 
 END CHECKPOINT #94
 ======================================================================
+
+
+LATEST CHECKPOINT #95 — 2026-12-28 / AFRICA-ALGIERS
+
+ENGINE WORK COMPLETED
+- MethodInfo resolver fix: reject a stale/unrelated MethodInfo candidate when
+  its return type conflicts with the actual native call result.
+- Post-SSA validation now rechecks call result types after SSA/copy coalescing
+  and restores the exact native call when a mismatch is proven. Regression
+  tests cover restoration and compatible calls.
+- Fixed a malformed interpolated string in the post-SSA audit warning.
+- Engine CI run #908 / ID 52395598893 on commit
+  3beba45b6b63220405142119e566aaee0cdb9c2a:
+  COMPLETED SUCCESS. Build succeeded; test summary Passed; failed=0,
+  skipped=1. URL:
+  https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52395598893
+
+ARMV7 OBJECT-NEW DETECTION
+- Free Fire 1.62.2 uses a stripped ARMv7 object-allocation helper at native
+  target 0x0079DE20 in the RoomCreateRuleDataManager constructor sequences.
+  Run #107 incorrectly considered an unrelated stale Dictionary.TryGetValue
+  MethodInfo at this address because the helper was not identified as
+  il2cpp_codegen_object_new.
+- Added a conservative profile detector using four independent Free Fire
+  constructor anchors, exact method pointers and unwind-bounded body sizes.
+  A target must have repeated direct-call evidence across at least two
+  independent anchor methods, at least four total call sites, no tied
+  competitor, and a decodable target body before being assigned to
+  il2cpp_codegen_object_new. It is not hardcoded to accept 0x0079DE20 alone.
+- Added unit tests for independent-anchor requirements, ambiguous candidates,
+  zero targets and minimum corroborating call counts.
+- Removed a duplicate earlier heuristic implementation; retained the stronger
+  multi-anchor detector.
+- Current engine branch: ffnova-systems-recovery-20261227.
+  Current head at checkpoint: 8dd9f27027b9a046684e003401692c9a588085bd.
+- Engine CI run #915 / ID 52396322422 on that head was IN PROGRESS at this
+  checkpoint. A companion CI run #914 / ID 52396313938 was also active on
+  the immediately preceding compatible commit.
+  Run #913 had exposed a netstandard2.0 dictionary API issue and a missing
+  System import; both source fixes are now included in the current head.
+  Do not treat the object-new detector as validated until CI #915 passes.
+
+REAL-GAME CLASH SQUAD RUN #107 (OLDER ENGINE PIN)
+- Workflow run #107 / ID 52394050384 used engine commit
+  69047f39b9dfa8f3e4af5795d6663991ca7ba60c, not the new object-new detector.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52394050384
+- At the latest check: 30 selector jobs total; 29 complete (13 successful,
+  16 failed); one still active.
+- Methods with CLEAR_STATIC_SCREEN included:
+  cs_shop_weapon_list, cs_first_map, room_map_ids_by_mode,
+  room_rule_is_key_valid, room_rules_inited, room_rule_drop_inited,
+  room_map_config_ids, room_rules_clear, room_manager_on_init,
+  room_manager_on_cleanup, room_rule_drop_clear,
+  tdm_map_config_make_id, tdm_map_config_get_map_id.
+- Methods still BLOCKED included:
+  room_spectators, room_ep_text, room_min_member_count, room_hp_text,
+  room_game_mode_ids, room_mode_ids, room_members,
+  cs_room_rule_manager_full, cs_default_settings, room_speed_text,
+  room_jump_height_text, room_init_coin_text, room_drop_list_config_list,
+  room_round_num_text, room_drop_list_text and room_manager_cctor.
+- LoadRoomCreateCSShop in the full manager artifact remained BLOCKED:
+  18 stack-category mismatches, 3 unsafe reads, 1 null pointer dereference,
+  17 raw pointer dereferences and 4 native static fallbacks.
+  The prior false receiver at 0x01D054C8 was fixed, but the 0x0079DE20 helper
+  still had an incorrect Dictionary.TryGetValue candidate. This is the
+  specific regression the new object-new profile is intended to address.
+- None of the run #107 blocked output is cleared for Unity integration.
+
+SHOP DATA LAYOUT RUN #26
+- Run #26 / ID 52394063103 completed its diagnostic workflow successfully.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52394063103
+- Its independent ILSpy source-quality result remains BLOCKED:
+  * GameVarDef::.cctor retains raw pointer stores and unsafe code.
+  * RoomCreateCSEcoData.GetPrimaryKey and RoomCreateCSShopData.GetPrimaryKey
+    still tail-branch to unresolved target 0x01389BC0 and emit null-return
+    placeholders.
+  * RoomCreateCSShopData.ParseData still has unresolved calls, pointer-based
+    long-index reads and a null char-array placeholder.
+  * CSVBaseData.As<T> still contains raw pointer operations.
+- No generated source from run #26 is cleared for Unity integration.
+
+RELEASE / UNITY STATUS
+- Current near-term release target remains high risk and is not guaranteed.
+- No successful Unity 2018.4.11f1 project compile, scene/prefab/GUID binding
+  validation, Android ARMv7 APK launch, login/authentication, or real
+  two-client online Clash Squad match has been demonstrated.
+- Continue in this order:
+  1. Require CI #915 to pass on the exact current engine branch head.
+  2. Pin both FFNOVA Clash Squad logic and shop data workflows to that exact
+     CI-green commit and verify the recorded SHA in both jobs.
+  3. Re-run the same real Free Fire 1.62.2 selectors, especially
+     LoadRoomCreateCSShop, InitDefaultCSSettingFromConfig and the room-manager
+     constructors; compare against #107 and inspect the object-new profile log.
+  4. Keep the conservative static C# quality gate; do not copy blocked source
+     into Unity. Only proceed with verified methods/data, then validate Unity,
+     Android launch, login and two-client online room lifecycle.
+
+END CHECKPOINT #95
+======================================================================

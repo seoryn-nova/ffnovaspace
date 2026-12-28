@@ -191,10 +191,14 @@ jobs:
           mkdir -p gameplay-core/recovery-out
           source_dir="gameplay-core/recovery-out/CSharp/Assembly-CSharp"
           if [ -d "$source_dir" ]; then
-            python3 Tools/RecoveryAudit/audit_recovered_csharp.py "$source_dir" \
+            if python3 Tools/RecoveryAudit/audit_recovered_csharp.py "$source_dir" \
               --output gameplay-core/recovery-out/csharp-quality-report.json \
-              > gameplay-core/recovery-out/csharp-quality-screen.log 2>&1
-            echo "$?" > gameplay-core/recovery-out/csharp-quality-exit-code.txt
+              > gameplay-core/recovery-out/csharp-quality-screen.log 2>&1; then
+              audit_exit=0
+            else
+              audit_exit=$?
+            fi
+            echo "$audit_exit" > gameplay-core/recovery-out/csharp-quality-exit-code.txt
           else
             echo "3" > gameplay-core/recovery-out/csharp-quality-exit-code.txt
             echo '{"quality":"NO_SOURCE","blocking_reasons":["CSharp output directory missing."]}' \

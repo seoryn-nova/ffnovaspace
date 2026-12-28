@@ -95,7 +95,7 @@ jobs:
               starts.append({"start": function, "entry": i, "word0": first, "word1": second})
           starts.sort(key=lambda x: x["start"])
 
-          targets = [0x01389BC0, 0x035908B4, 0x03607D38, 0x03607D5C, 0x03607D68, 0x00795294, 0x007952A0, 0x00797C78]
+          targets = [0x01026914, 0x01389BC0, 0x035908B4, 0x03607D38, 0x03607D5C, 0x03607D68, 0x00795294, 0x007952A0, 0x00797C78]
           result = {
               "binary_size": len(data),
               "exidx": {k: exidx[k] for k in ("name", "addr", "offset", "size", "entsize")},
@@ -125,7 +125,7 @@ jobs:
           print(json.dumps(result, indent=2))
           PY
           so=MC2IL_Input/libil2cpp.so
-          for range in "0x01389BB0:0x01389BD0" "0x03590780:0x03590C80" "0x03607D00:0x03607DA0" "0x00795100:0x00795400" "0x00797C00:0x00797D00" ; do
+          for range in "0x010268E0:0x01026A40" "0x01389BB0:0x01389BD0" "0x03590780:0x03590C80" "0x03607D00:0x03607DA0" "0x00795100:0x00795400" "0x00797C00:0x00797D00" ; do
             start="${range%%:*}"
             end="${range##*:}"
             file="${start#0x}-${end#0x}"
@@ -207,6 +207,8 @@ jobs:
                     arm-linux-gnueabihf-readelf --unwind "$so" > tdm-key-unwind/readelf-unwind-full.txt 2>&1 || true
           echo "=== exidx-derived function boundaries ==="
           cat tdm-key-unwind/exidx-function-boundaries.json
+          echo "=== MakeConfigID native body ==="
+          cat tdm-key-unwind/010268E0-01026A40.arm.asm
           echo "=== branch stub ==="
           cat tdm-key-unwind/01389BB0-01389BD0.arm.asm
           echo "=== target region ==="

@@ -67,11 +67,14 @@ jobs:
 
       - name: Disassemble unresolved ARMv7 helpers and metadata slots
         shell: bash
+        env:
+          RECOVERY_GROUP: ${{ matrix.name }}
         run: |
           set -euo pipefail
-          mkdir -p recovery-out/armv7-native-diagnostics
+          diagnostic_dir="recovery-out/$RECOVERY_GROUP/armv7-native-diagnostics"
+          mkdir -p "$diagnostic_dir"
           apk="free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk"
-          so="recovery-out/armv7-native-diagnostics/libil2cpp.so"
+          so="$diagnostic_dir/libil2cpp.so"
           unzip -p "$apk" lib/armeabi-v7a/libil2cpp.so > "$so"
           if ! command -v llvm-objdump >/dev/null 2>&1; then
             sudo apt-get update -qq
@@ -93,8 +96,8 @@ jobs:
             echo
             echo "=== GENERIC TARGET 0x0328A454 ==="
             llvm-objdump -d --triple=armv7-linux-gnueabihf --start-address=0x0328A434 --stop-address=0x0328A4F4 "$so"
-          } > recovery-out/armv7-native-diagnostics/native-helper-disassembly.txt 2>&1
-          cat recovery-out/armv7-native-diagnostics/native-helper-disassembly.txt
+          } > "$diagnostic_dir/native-helper-disassembly.txt" 2>&1
+          cat "$diagnostic_dir/native-helper-disassembly.txt"
 
       - name: Recover selected methods
         timeout-minutes: 60

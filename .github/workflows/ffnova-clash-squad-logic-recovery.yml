@@ -124,9 +124,6 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x01389A80 --stop-address=0x01389E00 "$so" \
             > "$out/MapConfig-key-builder.asm"
-          arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb \
-            --adjust-vma=0x01389A80 "$so" \
-            > "$out/MapConfig-key-builder-thumb-full.asm" || true
           arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"
           arm-linux-gnueabihf-readelf -SW "$so" > "$out/sections.txt"
           echo "=== caller ==="

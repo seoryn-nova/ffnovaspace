@@ -100,8 +100,8 @@ jobs:
             --force-unity-version 2018.4.11f1 \
             --output-as csharp \
             --output-as dll_il_recovery \
-            --csharp-assemblies GCommon \
-            --recover-only "GameVarDef" \
+            --csharp-assemblies Assembly-CSharp \
+            --recover-only "COW.GameVarDef" \
             --output-to cs-data-layout/gamevar/source \
             > cs-data-layout/gamevar/recovery.log 2>&1
           code=$?
@@ -118,7 +118,20 @@ jobs:
           mkdir -p cs-data-layout/decompiled
           cp cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSShopData.cs cs-data-layout/decompiled/
           cp cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSEcoData.cs cs-data-layout/decompiled/
-          find cs-data-layout/gamevar/source -type f -iname "*GameVarDef*.cs" -exec cp {} cs-data-layout/decompiled/ \\;
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+
+          source_root = Path("cs-data-layout/gamevar/source")
+          destination = Path("cs-data-layout/decompiled")
+          matches = sorted(source_root.rglob("*GameVarDef*.cs"))
+          if not matches:
+              raise SystemExit("No recovered GameVarDef C# source found.")
+          for source in matches:
+              target = destination / source.name
+              shutil.copy2(source, target)
+              print(f"Staged {source} -> {target} ({target.stat().st_size} bytes)")
+          PY
           for file in cs-data-layout/decompiled/*.cs; do
             test -s "$file"
             echo "=== $file ==="
@@ -135,26 +148,26 @@ jobs:
           from pathlib import Path
 
           roots = {
-              "Assembly-CSharp": Path("cs-data-layout/source"),
-              "GCommon": Path("cs-data-layout/gamevar/source"),
+              "shop_data": Path("cs-data-layout/source"),
+              "gamevar": Path("cs-data-layout/gamevar/source"),
           }
           selectors = {
               "COW.RoomCreateCSShopData": {"GetPrimaryKey", "ParseData"},
               "COW.RoomCreateCSEcoData": {"GetPrimaryKey", "ParseData"},
           }
           report = {"assemblies": {}, "methods": []}
-          for assembly, root in roots.items():
+          for category, root in roots.items():
               audit = root / "recovery-audit.json"
               if not audit.is_file():
                   raise SystemExit(f"Missing real-game CIL audit: {audit}")
               data = json.loads(audit.read_text(encoding="utf-8"))
               methods = data.get("Methods", [])
               selected_types = set(selectors)
-              if assembly == "GCommon":
+              if category == "gamevar":
                   selected = [m for m in methods if "GameVarDef" in m.get("Type", "")]
               else:
                   selected = [m for m in methods if m.get("Type") in selected_types]
-              report["assemblies"][assembly] = {
+              report["assemblies"][category] = {
                   "audit_file": str(audit),
                   "selected_method_records": len(selected),
                   "total_methods_in_audit": len(methods),
@@ -163,7 +176,7 @@ jobs:
               for method in selected:
                   name = method.get("Method", "")
                   short = name.split("::", 1)[-1].split("(", 1)[0]
-                  if assembly == "Assembly-CSharp" and short not in selectors.get(method.get("Type"), set()):
+                  if category == "shop_data" and short not in selectors.get(method.get("Type"), set()):
                       continue
                   report["methods"].append({
                       "assembly": assembly,

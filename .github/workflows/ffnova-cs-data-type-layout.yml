@@ -106,7 +106,7 @@ jobs:
           for source in sorted((root/"decompiled").rglob("*.cs")):
               text=source.read_text(encoding="utf-8",errors="replace")
               for line_no,line in enumerate(text.splitlines(),1):
-                  match=re.search(r"\\b(public|private|internal|protected)\\s+(?:static\\s+)?([^;=]+?)\\s+(\\w+)\\s*(?:;|=)",line.strip())
+                  match=re.search(r"\b(public|private|internal|protected)\s+(?:static\s+)?([^;=]+?)\s+(\w+)\s*(?:;|=)",line.strip())
                   if match:
                       rows.append({"source":str(source),"line":line_no,
                                    "visibility":match.group(1),"type":match.group(2).strip(),

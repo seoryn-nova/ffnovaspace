@@ -4341,3 +4341,96 @@ RELEASE / UNITY STATUS
 
 END CHECKPOINT #77
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #78 — ARMv7 STATIC_FIELDS SLOW-PATH PROOF UNDER TEST
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+ENGINE — VERIFIED BASELINE
+- PR #40 remains OPEN / unmerged.
+- The guarded Unity 2018.4 ARMv7 Class::Init fix is green on commit
+  b83e248bac49597b21f4f00e164cfb37ef1dfc1d:
+  * CI #794 / 52292998354: build + tests SUCCESS.
+  * CI #796 / 52293593623: build + tests SUCCESS.
+  * Both runs report 483 total, 482 succeeded, 0 failed, 1 skipped.
+- Additional ARMv7 static_fields reload matcher commits:
+  * d665f04f062519a1987c651731bb18c38294f15f — CI #797: SUCCESS,
+    build succeeded, 482 succeeded / 0 failed / 1 skipped.
+  * da700e6eb005deb1f60d52e564e9109653c349bc — CI #798: SUCCESS,
+    build succeeded, 482 succeeded / 0 failed / 1 skipped.
+  * 3dc3398723e6fe364845b86bd7a6fc96a1391574 — CI #799: FAILED only
+    the new graph regression: conditional branch remained after the
+    proposed equivalent static_fields reload proof.
+  * 88d175d17ee92277fca3607eca7f31a85bebe9f8 — CI #800 build succeeded;
+    test suite still reported the same guard-removal regression.
+  * 1927d651ae0a73c6249e3429805823920e00e37c — current branch head at
+    checkpoint; adds a direct assertion of IsEquivalentStaticFieldReload
+    and contextual CFG diagnostics before guard excision. CI #801 has
+    completed build and is running tests; result not yet available.
+- The static_fields matcher is intentionally restricted to pointer-width
+  loads at ARMv7 +0x5C or ARM64 +0xB8, requires a surviving-edge phi input
+  from the same represented class, and in the ARMv7 Class::Init path also
+  requires the class owner to match the verified guarded class.
+- Do not pin game workflows to 3dc/88d/1927 until CI #801 (or a later
+  corrective commit) is green.
+
+REAL FREE FIRE 1.62.2 CLASH SQUAD RUN — ENGINE b83e248
+- Run #61 / ID 52294210067 completed with these static source results:
+  CLEAR_STATIC_SCREEN:
+    * COW.RoomCreateRuleDataManager::GetFirstMapConfig
+    * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID
+    * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID
+  BLOCKED:
+    * COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig:
+      14 stack-category mismatch comments, 17 raw-pointer patterns,
+      6 native static fallbacks.
+    * COW.RoomCreateRuleDataManager::GetCSShopWeaponList:
+      1 stack mismatch, 2 raw-pointer patterns.
+    * COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName:
+      1 stack mismatch, 1 Unsafe.Read, 2 raw-pointer patterns.
+    * COW.TDMLikeShopConfigDataManager::GetShopConfigRes:
+      1 stack mismatch.
+- GetCSShopWeaponList actual audit trace:
+  * raw class-init helper target 0x00775150 was found and validated.
+  * the method has a verified has_cctor/cctor_finished guard at +0xBF/+0x70.
+  * the slow edge reloads Il2CppClass::static_fields at +0x5C and merges
+    that pointer with an equivalent pointer from the fast edge.
+  * initial implementation removed the class-init call only after validating
+    the helper fingerprint but did not yet prove/remove the redundant slow
+    +0x5C read; C# remained BLOCKED. This exact case is the subject of
+    the failing/new regression above.
+- The static screen is not Unity integration or runtime proof. None of
+  these recovered files has been merged into the Unity project.
+
+MAIN GAME RECOVERY WORKFLOWS
+- All ten FFNOVA recovery workflows were atomically pinned in main commit
+  498bdd7380bec6cee7ad044175b711a9396405b4 to green engine b83e248.
+- The Clash Squad #61 and related gameplay/launcher/full recovery runs were
+  triggered on that same engine commit. They are the baseline to compare
+  against after the static_fields proof becomes CI-green.
+- No run on the newer engine commits d665/da700/3dc/88d/1927 has yet
+  replaced those baseline game results.
+
+NEXT RELEASE-CRITICAL ACTIONS
+1. Read CI #801's direct static_fields proof result. If it fails, fix the
+   exact failing predicate rather than removing the safety gate.
+2. After a green engine commit, update all ten game workflow engine pins
+   atomically to that exact commit.
+3. Rerun Clash Squad and compare GetCSShopWeaponList, InitDefaultCSSetting,
+   TDM shop methods, and the already-clear Battle Flag/first-map selectors.
+4. Keep source integration blocked until static checks are clear, native
+   field/layout semantics are checked, and Unity 2018.4.11f1 import/build/
+   launcher Play Mode validation succeeds.
+
+RELEASE / GAMEPLAY VERDICT
+- CI engine health is improving, but release scope remains unfulfilled.
+- No full Unity import/compile, Launcher Play Mode, Android APK launch,
+  Garena login, complete online Clash Squad match, or complete BR match
+  has been evidenced in this checkpoint.
+- Investor playable-game acceptance is still unmet. Do not report the
+  project as playable or the Clash Squad system as complete.
+
+END CHECKPOINT #78
+======================================================================

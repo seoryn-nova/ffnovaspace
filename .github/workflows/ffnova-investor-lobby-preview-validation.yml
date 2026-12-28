@@ -1,0 +1,103 @@
+name: FFNOVA Investor Lobby Preview Validation
+
+on:
+  push:
+    branches: [investor-lobby-preview-20261229]
+    paths:
+      - "InvestorLobbyPreview/**"
+      - ".github/workflows/ffnova-investor-lobby-preview-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compile-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout investor preview branch
+        uses: actions/checkout@v4
+
+      - name: Download Unity 2018.4 reference assemblies from the real-game recovery artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ffnova-cowgameentry-full-class-1-62-2
+          repository: seoryn-nova/ffnovaspace
+          run-id: 52246589728
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: unity-refs
+
+      - name: Validate project version and required reference modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -qx 'm_EditorVersion: 2018.4.11f1' InvestorLobbyPreview/ProjectSettings/ProjectVersion.txt
+          test -s unity-refs/UnityEngine.CoreModule.dll
+          test -s unity-refs/UnityEngine.IMGUIModule.dll
+          test -s unity-refs/UnityEngine.SharedInternalsModule.dll
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("InvestorLobbyPreview/Assets/Scripts/FFNOVAInvestorLobbyPreview.cs").read_text()
+          forbidden = ["COWGameEntry", "UILauncherController", "NetworkInitializer", "GarenaMSDKMgr"]
+          found = [name for name in forbidden if name in source]
+          if found:
+              raise SystemExit("Preview runtime must remain isolated from incomplete startup dependencies: " + ", ".join(found))
+          required = ["RuntimeInitializeOnLoadMethod", "BuildEnvironment", "BuildCharacter", "MATCHMAKING  OFF", "NO GARENA LOGIN"]
+          missing = [value for value in required if value not in source]
+          if missing:
+              raise SystemExit("Missing preview behavior/disclosure: " + ", ".join(missing))
+          print("Scope and bootstrap checks passed.")
+          PY
+
+      - name: Compile lobby runtime against Unity 2018.4 assemblies
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet new classlib --framework netstandard2.0 --output runtime-compile --no-restore
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.sax.saxutils as xml
+          refs = [
+              "UnityEngine.dll",
+              "UnityEngine.CoreModule.dll",
+              "UnityEngine.IMGUIModule.dll",
+              "UnityEngine.SharedInternalsModule.dll"
+          ]
+          rows = []
+          for name in refs:
+              path = Path("unity-refs") / name
+              if not path.is_file():
+                  raise SystemExit("Missing Unity reference: " + str(path))
+              rows.append(
+                  '<Reference Include="' + xml.escape(name[:-4]) + '"><HintPath>'
+                  + xml.escape(str(path.resolve())) + '</HintPath><Private>false</Private></Reference>'
+              )
+          project = Path("runtime-compile/runtime-compile.csproj")
+          project.write_text(
+              '<Project Sdk="Microsoft.NET.Sdk">\n'
+              '  <PropertyGroup><TargetFramework>netstandard2.0</TargetFramework>'
+              '<LangVersion>7.3</LangVersion><Nullable>disable</Nullable>'
+              '<GenerateAssemblyInfo>false</GenerateAssemblyInfo></PropertyGroup>\n'
+              '  <ItemGroup>\n' + '\n'.join('    ' + row for row in rows) + '\n'
+              '    <Compile Include="../InvestorLobbyPreview/Assets/Scripts/FFNOVAInvestorLobbyPreview.cs" />\n'
+              '  </ItemGroup>\n</Project>\n',
+              encoding="utf-8"
+          )
+          PY
+          dotnet build runtime-compile/runtime-compile.csproj --configuration Release --nologo
+
+      - name: Package the self-contained Unity project
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -qr FFNOVA-InvestorLobbyPreview-Unity2018.zip InvestorLobbyPreview
+          unzip -t FFNOVA-InvestorLobbyPreview-Unity2018.zip
+      - name: Upload validated preview project
+        uses: actions/upload-artifact@v4
+        with:
+          name: FFNOVA-InvestorLobbyPreview-Unity2018
+          path: FFNOVA-InvestorLobbyPreview-Unity2018.zip
+          if-no-files-found: error
+          retention-days: 14

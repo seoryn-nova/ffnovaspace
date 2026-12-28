@@ -3294,3 +3294,86 @@ complete Clash Squad match or Battle Royale session has yet been proven.
 
 END CHECKPOINT #66
 ======================================================================
+
+======================================================================
+CHECKPOINT #67 — ARMv7 REAL-BINARY LIFTING + RAW AAPCS32 AGGREGATES
+Date: 2026-12-28 (UTC)
+
+Game recovery evidence:
+  - Focused gameplay-core run #4 (ID 52209002653) completed with its strict
+    source-quality gate BLOCKED. It selected 112 types and audited all 2,119
+    expected metadata methods (0 missing, 0 unexpected). Method statuses:
+    1,813 Generated; 94 GeneratedWithNotImplemented; 195 GeneratedWithWarnings;
+    17 NoManagedBody. There are 289 codegen/CIL-stack failure or warning
+    statuses; full C# source is not safe to integrate.
+  - Run #4 source screen counters: 5,566 stack-category mismatch patterns,
+    1,649 Unsafe.Read calls, 3 null dereference patterns, 4,036 IntPtr
+    fallbacks. These are scoped to the 112 selected types, not assembly-wide.
+  - The highest-impact common warning is an unsupported 24-byte sequential
+    primitive-field struct COW.GamePlay.{QAb...}, passed through Player,
+    PlayerNetwork and PlayerReaper calls. Its metadata fields are primitive
+    (UInt32, UInt32, Byte, Byte, UInt64) with offsets including padding; the
+    old resolver left it unresolved and then emitted default call arguments.
+  - Four essential CS method CIL runs in FFNOVA run #12 (ID 52208342225) all
+    completed 1/1. This covers room defaults, first map, battle flag lookup and
+    the legacy lobby shop selector; it does NOT prove an actual CS match.
+  - Full 16-shard Assembly-CSharp run #43 (ID 52208047192) remains running;
+    discovery and engine build succeeded, but multiple shard jobs failed their
+    conservative recovery/source-integrity gates. Run is still NOT PASSED.
+
+MC2IL engine changes on branch ffnova-systems-recovery-20261227:
+  - VABS.F32 now lowers through IEEE-754 bit reinterpretation and sign-bit
+    masking. Real Free Fire 1.62.2 SafeZone bytes at 0xB6E7EC and 0xB6E824 were
+    used in tests. Engine CI run #709 (ID 52208874540) passed 437 tests, with
+    1 skipped and 0 failed. This success applies to that earlier engine head.
+  - LDRD/STRD validation now accepts neutral Capstone scale metadata when no
+    index register exists; tests use three actual Player instruction encodings.
+    The earlier test run #717 failed before this fix; run #719 still failed one
+    Thumb SBC case (the two-operand Thumb form was not yet handled). The latest
+    branch adds the implicit-Rd Thumb ADC/SBC path; this is not validated yet.
+  - ADC/SBC/RSC carry-lifting code and real instruction-byte tests were added.
+    Earlier test failures included incorrect expected flag bits in tests; those
+    expectations were corrected from Capstone's actual decoded instruction.
+  - Added PackRawAggregate and an initial AAPCS32 path for sequential value
+    types whose instance fields are supported primitives. It reconstructs
+    incoming and outgoing aggregate values from ordered 32-bit core-register/
+    stack words using a typed local and raw word stores, preserving field
+    offsets and readonly-field behavior. Explicit/auto layouts, reference fields,
+    overlapping fields, unknown sizes and unsupported nested members are
+    rejected rather than guessed.
+  - Raw aggregate support is an unvalidated implementation at this checkpoint.
+    The first CI jobs revealed and fixed a callback-argument compile error.
+    Subsequent current CI runs #725-#727 are in progress/queued for the latest
+    edits. Do not regard this code as accepted until the latest complete engine
+    CI build and tests pass and real 1.62.2 recovery metrics improve.
+
+Relevant links:
+  - Full recovery #43: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52208047192
+  - Focused gameplay recovery #4: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52209002653
+  - CS essentials #12: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52208342225
+  - VABS successful engine CI #709: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52208874540
+  - MC2IL PR #40 remains OPEN / NOT MERGED:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+Next validation sequence:
+  1. Finish latest engine CI #725-#727, fix compiler/test failures without
+     weakening assertions, and obtain one fully green latest-head run.
+  2. Pin FFNOVA focused gameplay-core and full recovery workflows to that exact
+     validated engine SHA; rerun on the same binary and metadata hashes.
+  3. Compare Player/PlayerNetwork/PlayerReaper aggregate warnings, CIL audit
+     failures and source-quality counters to run #4 before integrating anything.
+  4. Preserve original Unity GUIDs, restore missing scripts/dependencies, then
+     run Unity 2018.4.11f1 import/compile, Launcher smoke and Play Mode.
+  5. Verify public server reachability, actual supported login, live movement,
+     combat/damage, match state and full CS/BR round lifecycle; build and test
+     Android APKs on devices.
+
+Investor acceptance remains a fully playable Free Fire 1.62.2-equivalent game;
+only the main Store and Luck Royale are excluded. Clash Squad in-round weapon
+purchasing remains included. Unity import/runtime, a playable APK, original
+Garena authentication, true multiplayer combat synchronization, complete CS
+and BR are NOT VERIFIED. Delivery by 2027-01-04 is still not a credible
+commitment on the evidence currently available.
+
+END CHECKPOINT #67
+======================================================================

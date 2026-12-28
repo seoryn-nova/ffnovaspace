@@ -70,7 +70,7 @@ jobs:
             --output-as csharp \
             --output-as dll_il_recovery \
             --csharp-assemblies Assembly-CSharp \
-            --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData" \
+            --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData,GCommon.CSVBaseData" \
             --output-to cs-data-layout/source \
             > cs-data-layout/recovery.log 2>&1
           code=$?
@@ -154,6 +154,7 @@ jobs:
           selectors = {
               "COW.RoomCreateCSShopData": {"GetPrimaryKey", "ParseData"},
               "COW.RoomCreateCSEcoData": {"GetPrimaryKey", "ParseData"},
+              "GCommon.CSVBaseData": {"GetPrimaryKey"},
           }
           report = {"assemblies": {}, "methods": []}
           for category, root in roots.items():
@@ -203,7 +204,7 @@ jobs:
           set -euo pipefail
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
           mkdir -p cs-data-layout/ilspy/shop-data cs-data-layout/ilspy/gamevar
-          for type in COW.RoomCreateCSShopData COW.RoomCreateCSEcoData; do
+          for type in COW.RoomCreateCSShopData COW.RoomCreateCSEcoData GCommon.CSVBaseData; do
             safe="${type//./_}"
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
               --type "$type" --languageversion CSharp7_3 \
@@ -217,6 +218,73 @@ jobs:
           find cs-data-layout/ilspy -type f -name '*.cs' -size +0c -print | sort
           grep -R -n -E 'GetPrimaryKey|ParseData|CustomRoomCSShop(MaxCost|CostInterval)' \
             cs-data-layout/ilspy || true
+
+      - name: Disassemble exact native shop-data method bodies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+          mkdir -p cs-data-layout/native
+          so="MC2IL_Input/libil2cpp.so"
+          sha256sum "$so"
+          # Method entry ranges are taken from the run #14 recovery-audit.json.
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01048FAC --stop-address=0x01048FB8 "$so" \
+            > cs-data-layout/native/RoomCreateCSShopData.GetPrimaryKey.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01048FB8 --stop-address=0x01049244 "$so" \
+            > cs-data-layout/native/RoomCreateCSShopData.ParseData.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01048F1C --stop-address=0x01048F28 "$so" \
+            > cs-data-layout/native/RoomCreateCSEcoData.GetPrimaryKey.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01048D28 --stop-address=0x01048F1C "$so" \
+            > cs-data-layout/native/RoomCreateCSEcoData.ParseData.arm.asm
+          for file in cs-data-layout/native/*.asm; do
+            echo "=== $file ==="
+            cat "$file"
+          done
+
+      - name: Screen ILSpy source for unsafe native placeholders
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+
+          root = Path("cs-data-layout/ilspy")
+          rules = {
+              "unsafe_code": re.compile(r"\bunsafe\b"),
+              "raw_pointer_dereference": re.compile(r"\*\s*\([^\n;]*\*\s*\)"),
+              "null_array_local": re.compile(r"\b\w+\[\]\s+\w+\s*=\s*null\b"),
+              "expected_stack_type_comment": re.compile(r"Expected\s+(?:Obj|I4|I8|Ref|VT),\s*but\s*got", re.I),
+              "null_return_after_native_offset": re.compile(r"object\s+\w+\s*=\s*\(int\)this\s*\+\s*\d+;[\s\S]{0,180}?return\s+null\s*;"),
+          }
+          report = {"quality": "CLEAR_STATIC_SCREEN", "files": {}, "findings": []}
+          for source in sorted(root.rglob("*.cs")):
+              text = source.read_text(encoding="utf-8", errors="replace")
+              file_findings = {}
+              for name, pattern in rules.items():
+                  matches = list(pattern.finditer(text))
+                  if matches:
+                      file_findings[name] = [
+                          text[max(0, match.start()-100):min(len(text),match.end()+100)].replace("\n"," ")
+                          for match in matches[:20]
+                      ]
+              report["files"][str(source)] = file_findings
+              for category, samples in file_findings.items():
+                  report["findings"].append({
+                      "file": str(source), "category": category,
+                      "count": len(samples), "samples": samples
+                  })
+          if report["findings"]:
+              report["quality"] = "BLOCKED"
+          output = Path("cs-data-layout/ilspy-source-quality.json")
+          output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+          print(json.dumps(report, indent=2))
+          PY
 
       - name: Capture precise type metadata and native field access evidence
         shell: bash

@@ -95,7 +95,7 @@ jobs:
               starts.append({"start": function, "entry": i, "word0": first, "word1": second})
           starts.sort(key=lambda x: x["start"])
 
-          targets = [0x01389BC0, 0x035908B4, 0x03607D38, 0x03607D5C, 0x03607D68]
+          targets = [0x01389BC0, 0x035908B4, 0x03607D38, 0x03607D5C, 0x03607D68, 0x00795294, 0x007952A0, 0x00797C78]
           result = {
               "binary_size": len(data),
               "exidx": {k: exidx[k] for k in ("name", "addr", "offset", "size", "entsize")},
@@ -125,7 +125,7 @@ jobs:
           print(json.dumps(result, indent=2))
           PY
           so=MC2IL_Input/libil2cpp.so
-          for range in "0x01389BB0:0x01389BD0" "0x03590780:0x03590C80" "0x03607D00:0x03607DA0" ; do
+          for range in "0x01389BB0:0x01389BD0" "0x03590780:0x03590C80" "0x03607D00:0x03607DA0" "0x00795100:0x00795400" "0x00797C00:0x00797D00" ; do
             start="${range%%:*}"
             end="${range##*:}"
             file="${start#0x}-${end#0x}"
@@ -140,6 +140,14 @@ jobs:
           cat tdm-key-unwind/03590780-03590C80.arm.asm
           echo "=== referenced helper region ==="
           cat tdm-key-unwind/03607D00-03607DA0.arm.asm
+          echo "=== uint-to-string and native string helper bodies ==="
+          cat tdm-key-unwind/00795100-00795400.arm.asm
+          echo "=== runtime metadata support nearby ==="
+          cat tdm-key-unwind/00797C00-00797D00.arm.asm
+          echo "=== TDM key composition GOT cell ==="
+          arm-linux-gnueabihf-objdump -s --start-address=0x0413D920 --stop-address=0x0413D940 "$so" \
+            > tdm-key-unwind/tdm-key-compose-got-cell.txt
+          cat tdm-key-unwind/tdm-key-compose-got-cell.txt
 
       - name: Upload function-boundary and call-target evidence
         uses: actions/upload-artifact@v4

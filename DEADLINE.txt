@@ -6196,3 +6196,89 @@ RELEASE / INTEGRATION STATUS
 
 END CHECKPOINT #93
 ======================================================================
+
+
+LATEST CHECKPOINT #94 — 2026-12-28 / AFRICA-ALGIERS
+
+ENGINE FIX: METHODINFO / CALL-RESULT VALIDATION
+- New engine commit f50d132f79b3015b0ee1440b1472a557178a14a5:
+  reject MethodInfo candidates whose return type conflicts with the native
+  call result destination.
+- Test commit 69047f39b9dfa8f3e4af5795d6663991ca7ba60c adds two direct tests:
+  boolean return-type compatibility and rejection of void candidates for
+  value-returning calls.
+- Engine CI run #904 / ID 52393804191:
+  COMPLETED SUCCESS, including solution build and tests.
+  URL: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52393804191
+- This rule addresses the trace evidence in LoadRoomCreateCSShop:
+  * At native call 0x01D054C8, the real call is the
+    SingletonModule<ConfigDataManager>::get_instance getter returning a
+    ConfigDataManager; the old resolver also considered an unrelated void
+    LoadCSV MethodInfo carried in a later register.
+  * At native target 0x0079DE20, a class/object-allocation helper was being
+    considered alongside an unrelated Dictionary.TryGetValue MethodInfo.
+  * The return-type filter rejects candidate methods whose return value does
+    not agree with the actual call destination; it does not weaken the
+    receiver validation or source-quality gate.
+- A follow-up diagnostic-only engine commit
+  3fbaa8850717bf690c346ab31243cd49d0533dd0 logs rejected return-type candidates
+  for the shop-load method. CI run #905 / ID 52393964515 was still in progress
+  at this checkpoint. It is not the revision used by the current game reruns.
+
+REAL-GAME RETESTS PINNED TO TESTED ENGINE COMMIT
+- Updated both FFNOVA workflow engine refs and expected SHA pins to
+  69047f39b9dfa8f3e4af5795d6663991ca7ba60c:
+  .github/workflows/ffnova-clash-squad-logic-recovery.yml
+  .github/workflows/ffnova-cs-data-type-layout.yml
+- Logic recovery run #107 / ID 52394050384:
+  QUEUED with 6 method jobs active and 24 queued when checked.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52394050384
+- Shop data layout run #26 / ID 52394063103:
+  IN PROGRESS when checked.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52394063103
+- These runs are explicitly experimental until all artifacts pass the
+  conservative C# audit and engine CI remains green.
+
+PREVIOUS ENGINE REVISION REAL-GAME BASELINE
+- Logic recovery run #106 / ID 52392638993 used engine commit
+  a6593bdeb09280be141209653a06ffe3bdd3866d and remained incomplete/
+  queued at workflow level.
+- At the latest check, 20 of 30 selector jobs were complete:
+  7 successful, 13 failed, 5 in progress, 5 queued.
+- Accepted methods (CLEAR_STATIC_SCREEN):
+  room_map_ids_by_mode, room_rule_is_key_valid, room_rules_inited,
+  room_rule_drop_inited, cs_shop_weapon_list, room_map_config_ids,
+  cs_first_map.
+  This is source-quality acceptance for these recovered methods, not a Unity
+  runtime or online match test.
+- Failed methods included room_mode_ids, room_min_member_count,
+  room_spectators, cs_default_settings, room_ep_text, room_game_mode_ids,
+  room_hp_text, room_members, cs_room_rule_manager_full, room_speed_text,
+  room_round_num_text, room_init_coin_text and room_jump_height_text.
+- Do not reuse run #106 rejected C# output in Unity.
+
+SHOP DATA LAYOUT BASELINE
+- Shop layout run #25 / ID 52392650440 completed its diagnostic workflow
+  successfully, but ilspy-source-quality.json remained BLOCKED.
+- The report still flags GetPrimaryKey native tail 0x01389BC0 as unresolved,
+  unsafe pointer reads in ParseData and unresolved/null char-array handling,
+  and raw pointer stores in GameVarDef::.cctor.
+- No generated shop source is cleared for Unity integration from run #25.
+
+RELEASE / UNITY STATUS
+- Release target remains 2027-01-04, high risk and not guaranteed.
+- No Unity 2018.4.11f1 build, prefab/scene GUID binding, Android APK launch,
+  login/authentication, or real two-client online Clash Squad match has been
+  demonstrated.
+- Current next steps:
+  1. Finish game run #107 and shop run #26 against engine 69047.
+  2. Compare the same selector outputs to run #106; inspect return-type
+     rejection traces and new unresolved targets, especially
+     LoadRoomCreateCSShop and InitDefaultCSSettingFromConfig.
+  3. If the clean audit improves, rerun affected selectors on the diagnostic
+     commit 3fbaa only after its CI succeeds.
+  4. Only then continue integrating accepted output into Unity and run the
+     actual Android/client/server lifecycle.
+
+END CHECKPOINT #94
+======================================================================

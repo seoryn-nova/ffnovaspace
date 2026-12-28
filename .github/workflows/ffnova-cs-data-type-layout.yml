@@ -316,6 +316,21 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x027832C4 --stop-address=0x027833C8 "$so" \
             > cs-data-layout/native-helpers/resolved/GetPrimaryKey-string-copy.arm.asm
+          # Metadata records System.UInt32::ToString() at 0x00752B68.
+          # Compare its native entry with the opaque dispatch wrapper reached
+          # by both RoomCreateCSShopData/CSEcoData GetPrimaryKey bodies.
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x00752B68 --stop-address=0x00752BC0 "$so" \
+            > cs-data-layout/native-helpers/resolved/UInt32-ToString-native.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01389BC0 --stop-address=0x01389BCC "$so" \
+            > cs-data-layout/native-helpers/resolved/GetPrimaryKey-dispatch-stub.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x035808B4 --stop-address=0x03580940 "$so" \
+            > cs-data-layout/native-helpers/resolved/UInt32-ToString-wrapper.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x00752B70 --stop-address=0x00752BC0 "$so" \
+            > cs-data-layout/native-helpers/resolved/UInt32-ToString-provider.arm.asm
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x03607A4C --stop-address=0x03607A7C "$so" \
             > cs-data-layout/native-helpers/resolved/Metadata-class-init-small-helper.arm.asm

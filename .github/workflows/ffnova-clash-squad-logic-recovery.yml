@@ -49,6 +49,14 @@ jobs:
           - name: tdm_shop_config_resource
             type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes"
+          - name: cs_economy_list
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetCSEcoList"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetCSEcoList"
+          - name: cs_shop_type_tab_list
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetCSShopTypeTabList"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetCSShopTypeTabList"
           - name: cs_battle_flag_id
             type: "COW.CSSharedItemDataManager"
             selectors: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"

@@ -244,6 +244,16 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x035005A0 --stop-address=0x03500650 "$so" \
             > "$out/csv-base-list-indexer.arm.asm"
+          # 0x0057F0A0 is a PLT trampoline, not the implementation body.
+          # Its A32 instructions form GOT slot address 0x3B5DF0B4; capture the
+          # dynamic relocation to identify the actual imported/runtime target.
+          arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"
+          arm-linux-gnueabihf-objdump -R "$so" > "$out/objdump-relocations.txt"
+          arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
+          grep -i -C 3 '3b5df0b4' "$out/dynamic-relocations.txt" \
+            > "$out/plt-57f0a0-got-relocation.txt" || true
+          grep -i -C 2 '3b5df0b4' "$out/objdump-relocations.txt" \
+            >> "$out/plt-57f0a0-got-relocation.txt" || true
           arm-linux-gnueabihf-readelf -u "$so" > "$out/arm-unwind.txt"
           echo "=== 0x0057F0A0 target ==="
           cat "$out/target-0057F0A0.arm.asm"

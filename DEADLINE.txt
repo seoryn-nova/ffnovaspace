@@ -3559,3 +3559,72 @@ multiplayer combat, complete CS match or BR session is verified. The Jan 4,
 
 END CHECKPOINT #69
 ======================================================================
+
+======================================================================
+CHECKPOINT #70 — GREEN SHIFTED-OPERAND ARMv7 ENGINE + NEW GAME RERUNS
+Date: 2026-12-28 (UTC)
+
+MC2IL engine:
+  - Candidate head 899a6235a89230209bdc9db214619924071f6779 on
+    ffnova-systems-recovery-20261227.
+  - CI #741, ID 52214964534: BUILD SUCCESS, TESTS SUCCESS.
+    Full solution: 454 tests succeeded, 0 failed, 1 skipped.
+  - This head includes the new ARMv7 shifter lifter on top of the already
+    green AAPCS raw aggregate support: LSR #32, ASR #32, ROR immediate,
+    ROR register, RRX, and carry propagation for S-form instructions.
+  - New tests use actual Free Fire 1.62.2 ARMv7 instruction encodings for
+    five operand-shift cases. CI #741 is the green validation of these exact
+    source/test revisions, not a gameplay runtime test.
+  - PR #40 remains OPEN / NOT MERGED:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+FFNOVA workflow repins:
+  - .github/workflows/ffnova-csharp-complete-recovery.yml: four engine pins
+    updated to 899a6235... Commit ef2730f7472c0c14cddd7944a8629089f30f8572.
+  - .github/workflows/ffnova-gameplay-core-recovery.yml: two pins updated
+    to 899a6235... Commit 0f46e0f80cb09593d787b32e6c735f1ef20d3785.
+  - .github/workflows/ffnova-cs-essential-methods.yml: two pins updated
+    to 899a6235... Commit 342e93581b209662bf4fa9daa2cdc075bae6cadd.
+
+New game-based reruns:
+  - Full Assembly-CSharp run #45, ID 52215402945, queued/pending:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215402945
+  - Focused player/combat/Clash Squad run #7, ID 52215409283, queued:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215409283
+  - Four CS essential method run #14, ID 52215415568, queued:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52215415568
+  - Prior focus run #6 on the green-but-pre-shifter head f4089:
+    Generated 1,961; GeneratedWithNotImplemented 55;
+    GeneratedWithWarnings 101; NoManagedBody 17 (2,134 audited).
+    QAb aggregate warnings fell from about 119 methods to one generic
+    MethodInfo/receiver-resolution warning; source CIL stack/Unsafe.Read gate
+    remains blocked. This is not evidence for the shifter changes.
+  - Prior full run #44 on f4089 showed Player::UpdateKinematics still had
+    three NotImplemented instructions: one STRD writeback-overlap form
+    (architecturally UNPREDICTABLE when base aliases destination) and two
+    ROR-shifted ANDs. The new shifter tests are aimed at those two valid
+    logical operations; the overlapping STRD form intentionally remains
+    unsupported rather than guessed.
+  - Prior CS essentials run #13 on f4089 succeeded all four selected CIL jobs;
+    this is still CIL recovery, not a live CS match test.
+
+Next actions:
+  1. Inspect runs #7, #45 and #14 on 899a6235. Compare Player::UpdateKinematics
+     and the ARM_INS_AND/ORR unsupported counters in shard 1 with run #44.
+  2. Verify no regressions in LDRD, ABI packing, stack audits, and source gate.
+     Do not relax static quality checks or bulk integrate generated source.
+  3. Continue closing terminal-predicated-block, CIL-stack-category and
+     Unsafe.Read findings by exact method/semantics; the overall C# source
+     screen remains BLOCKED until those findings are resolved.
+  4. When selected core methods pass audits, restore original Unity GUIDs and
+     serialized references, and perform actual Unity 2018.4.11f1 import/build,
+     Launcher smoke, Play Mode, APK and live client/server device tests.
+
+The investor scope is a fully playable Free Fire 1.62.2-equivalent game;
+only main Store and Luck Royale are excluded. Clash Squad in-round weapon
+purchasing is included. No Unity runtime, playable APK, original Garena login,
+live synchronized combat, complete CS match or BR session is verified. The
+Jan 4, 2027 investor target remains not credible on current runtime evidence.
+
+END CHECKPOINT #70
+======================================================================

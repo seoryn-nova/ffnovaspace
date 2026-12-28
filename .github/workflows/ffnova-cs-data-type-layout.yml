@@ -69,7 +69,7 @@ jobs:
             --force-unity-version 2018.4.11f1 \
             --output-as csharp \
             --csharp-assemblies Assembly-CSharp \
-            --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData" \
+            --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData,GCommon.GameVarDef" \
             --output-to cs-data-layout/source \
             > cs-data-layout/recovery.log 2>&1
           code=$?
@@ -82,6 +82,7 @@ jobs:
           fi
           test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSShopData.cs
           test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSEcoData.cs
+          test -s cs-data-layout/source/CSharp/Assembly-CSharp/GCommon/GameVarDef.cs
 
       - name: Stage MC2IL-emitted metadata type source
         shell: bash

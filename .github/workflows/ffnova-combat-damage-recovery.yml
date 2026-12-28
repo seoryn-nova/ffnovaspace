@@ -61,7 +61,8 @@ jobs:
           set -uo pipefail
           mkdir -p recovery-combat
           set +e
-          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp             --csharp-assemblies Assembly-CSharp             --recover-only "COW.GamePlay.woZmHkA::AfNenhd,COW.GamePlay.PlayerNetwork::UpdateBehavior,COW.GamePlay.PlayerNetwork::UpdateKinematics,COW.GamePlay.PlayerReaper::TakeDamage,COW.GamePlay.PlayerAttributes::GetSpeedByType"             --output-to recovery-combat >recovery-combat/run.log 2>&1
+          dotnet run --no-build --configuration Release             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 --             --low-memory-mode             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk             --output-as csharp \
+            --output-as dll_il_recovery             --csharp-assemblies Assembly-CSharp             --recover-only "COW.GamePlay.woZmHkA::AfNenhd,COW.GamePlay.PlayerNetwork::UpdateBehavior,COW.GamePlay.PlayerNetwork::UpdateKinematics,COW.GamePlay.PlayerReaper::TakeDamage,COW.GamePlay.PlayerAttributes::GetSpeedByType"             --output-to recovery-combat >recovery-combat/run.log 2>&1
           code=$?
           set -e
           echo "$code" > recovery-combat/exit-code.txt
@@ -70,6 +71,41 @@ jobs:
           count="$(wc -l < recovery-combat/csharp-files.txt | tr -d ' ')"
           echo "ExitCode=$code CSharpFiles=$count"
           if [ "$count" -eq 0 ]; then exit 1; fi
+
+      - name: Extract exact PlayerAttributes speed machine audit
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("recovery-combat")
+          audit_path = root / "recovery-audit.json"
+          if not audit_path.exists():
+              print("The MC2IL DLL recovery audit is missing.")
+              raise SystemExit(1)
+          audit = json.loads(audit_path.read_text(encoding="utf-8"))
+          rows = [
+              row for row in audit.get("Methods", [])
+              if row.get("Assembly") == "Assembly-CSharp"
+              and row.get("Type") == "COW.GamePlay.PlayerAttributes"
+              and "::GetSpeedByType(" in row.get("Method", "")
+          ]
+          if len(rows) != 1:
+              raise SystemExit(f"Expected one GetSpeedByType method audit record; found {len(rows)}.")
+          row = rows[0]
+          keys = [
+              "Type", "Method", "Status", "NativePointer", "RawMachineCodeBytes",
+              "IsilInstructionCount", "NotImplementedInstructionCount",
+              "UnsupportedInstructionSamples", "CilStackAuditFailed",
+              "CilInstructionCount", "AnalysisWarnings"
+          ]
+          report = {key: row.get(key) for key in keys}
+          (root / "player-attributes-speed-machine-audit.json").write_text(
+              json.dumps(report, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(report, indent=2))
+          PY
 
       - name: Audit each recovered combat method
         if: always()
@@ -130,6 +166,7 @@ jobs:
             "csharp_file_count":len(files),
             "source_bytes":sum(p.stat().st_size for p in files),
             "method_quality":json.loads((root/"method-quality-summary.json").read_text()).get("quality") if (root/"method-quality-summary.json").exists() else "NO_REPORT",
+            "get_speed_by_type_not_implemented_count":json.loads((root/"player-attributes-speed-machine-audit.json").read_text()).get("NotImplementedInstructionCount") if (root/"player-attributes-speed-machine-audit.json").exists() else None,
             "csharp_files":[str(p.relative_to(root)) for p in files],
           }
           (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")

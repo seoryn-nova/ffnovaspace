@@ -4751,3 +4751,130 @@ RELEASE VERDICT
 
 END CHECKPOINT #81
 ======================================================================
+
+======================================================================
+CHECKPOINT #82 — SSA ZERO-NULL THROW RECOVERY GREEN; ALL GAME RUNS RE-PINNED
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+LATEST ENGINE
+- Repo: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Latest tested commit: 36618c4e57ac0bc3adeaf3cf4b73f605f7267431
+- CI run #829 / ID 52321982460: SUCCESS.
+- Build succeeded.
+- MC2IL.Core.Tests: 468 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Total 494 tests; 493 passed, 0 failed, 1 skipped.
+- Run #828 / ID 52321951045 was the intermediate source commit before the test-file commit.
+- PR #40 remains OPEN and UNMERGED.
+
+ENGINE FIX — PROVEN NULL-THROW HELPER AFTER SSA COPIES
+- File: MC2IL.Core/Analysis/MetadataResolver.cs
+- Native Free Fire 1.62.2 method COW.RoomCreateRuleDataManager::GetCSShopWeaponList:
+  * checks Dictionary receiver for null;
+  * null path materializes r0=0 with mov r0,#0;
+  * calls native helper at 0x0078F71C;
+  * old SSA ISIL represented that zero as local v166 (Move v166,0), so the
+    existing exact null-helper recognition rejected it because it required
+    an Immediate zero directly.
+  * that rejection left extra inferred r1/r2/r3/stack arguments alive, including
+    a phi that carried Il2CppClass+0xBF, producing one raw-pointer C# pattern
+    and one stack-category mismatch.
+- Added TryResolveImmediateOperand: follows only a bounded (16-step), acyclic
+  chain of SSA Move definitions to an Immediate. It does NOT fold arithmetic,
+  arbitrary phis, or unknown values.
+- TryResolveProvenNullReceiverThrow now accepts a zero argument proven through
+  those Move copies, but still requires:
+    * ARMv7;
+    * one predecessor to the helper block;
+    * predecessor conditional branch has a path proving a managed reference
+      equals zero;
+    * checked value has a valid managed-reference type, not pointer/runtime
+      metadata/byref analysis types;
+    * System.NullReferenceException exists in metadata.
+  On proof, the helper becomes OpCode.Throw(NullReferenceException), the block
+  is marked as a throw terminator, and unreachable fallthrough is removed.
+- No native helper address was hard-coded. The proof is call-site/CFG-based.
+- Added tests in MC2IL.Core.Tests/Analysis/NullThrowHelperRecoveryTests.cs:
+  * direct and chained SSA Move copies of zero resolve;
+  * nonzero constants resolve as nonzero and cannot pass the null gate;
+  * arithmetic and unknown definitions are rejected.
+- Tests are green on engine commit 36618c4e.
+
+REAL GAME EVIDENCE BEFORE THIS FIX — RUN #69
+- Game run #69 / ID 52319384651 ran on older green engine 4bf42dacc...
+- CLEAR_STATIC_SCREEN:
+  * RoomCreateRuleDataManager::GetFirstMapConfig
+  * CSSharedItemDataManager::FindBattleFlagConfigDataByID
+  * CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID
+  * TDMLikeShopConfigDataManager::GetShopConfigRes
+- BLOCKED:
+  * GetCSShopWeaponList: 1 stack-category mismatch, 1 raw-pointer
+    (class-init byte flag survived solely because unresolved 0x78F71C call
+    carried extra raw registers);
+  * InitDefaultCSSettingFromConfig: 14 stack-category mismatches, 17 raw
+    pointers, 6 native static fallbacks;
+  * GetTDMLikeConfigName: 1 stack-category mismatch, 1 Unsafe.Read, 2 raw
+    pointers.
+- All selected jobs completed the recovery process; failures were the
+  conservative C# source-quality gate, not build/import failure.
+- Run #69 artifacts were inspected from the real game binary. Native disassembly
+  at 0x0104A2BC corroborates the r0=0 null-helper call at 0x0078F71C.
+- The same null-helper pattern occurs repeatedly inside
+  UIModelCustomRoom::InitDefaultCSSettingFromConfig and twice in
+  TDMLikeShopConfigDataManager::GetTDMLikeConfigName. The fix may reduce
+  multiple blockers; only fresh game output can establish that.
+
+ALL TEN GAME WORKFLOWS PINNED TO ENGINE 36618c4e
+- All ten FFNOVA recovery workflows now checkout and verify exactly:
+  36618c4e57ac0bc3adeaf3cf4b73f605f7267431
+- Game repository commits:
+  * Clash Squad: efaa6fe2c2f11442e004a8221a3cad5fa9e34b0a
+  * Combat damage: f4c6959718f14476fb6bdc202a42dc2df62c6b21
+  * Fast critical: 297b94e38b93659a435bdab77cb59e9c81b364a3
+  * Priority matrix: 0284a5e12b538efb04a9eed51a0dafc9535811f0
+  * COWGameEntry: f082ab7d80227633f069c9e0546bfd7b1d097d41
+  * UIBaseController: eaed836386fcdc357947d5e7f92a3e276ae777ac
+  * UILauncherController: da42567934964ebb0f590ffbdbe10c36675efc9a
+  * UIBaseScene: f0ff67255e215892dc74f6addb46b624b146398f
+  * Gameplay core: 3412cff5e6557c6e8929723d1753144a0f4b8d2a
+  * Complete Assembly-CSharp: 354083394219dd19a8490b94f6c21adb5696933d
+
+FRESH REAL-GAME RUNS ON ENGINE 36618c4e
+- Clash Squad matrix #70: 52322762093 — 7 selectors; first 3 build jobs
+  were in progress at last check, 4 queued.
+- Combat damage / PlayerNetwork #17: 52322773922 — pending.
+- Fast critical logic #16: 52322785976 — pending.
+- Priority room/map #52: 52322796967 — building.
+- COWGameEntry full class #16: 52322807911 — building.
+- UIBaseController startup #13: 52322820176 — building.
+- UILauncherController startup #13: 52322830759 — building.
+- UIBaseScene lifecycle #20: 52322841664 — building.
+- Gameplay core #20: 52322854571 — building.
+- Complete Assembly-CSharp 16-shard run #58: 52322864960 — starting.
+- Repository-integrity runs were also triggered; sequential workflow pushes
+  cancel intermediate integrity-only checks, while recovery workflows continue.
+
+NEXT ACTIONS
+1. Inspect Clash Squad #70 artifacts first:
+   GetCSShopWeaponList, InitDefaultCSSettingFromConfig,
+   GetTDMLikeConfigName, plus map/battle flag/resource methods.
+2. Verify the null helper becomes a managed NullReferenceException throw and
+   that the unused Il2CppClass+0xBF byte / extra ABI arguments disappear.
+3. Compare run #70 C# quality counts to run #69; do not waive static gates.
+4. Inspect all other fresh run artifacts from engine 36618c4e.
+5. If source gates clear, begin Unity 2018.4.11f1 import, fix compile errors,
+   verify serialized references/GUIDs, then test Play Mode.
+6. Keep Unity, APK, login and online-match gates NOT VERIFIED until demonstrated.
+
+RELEASE VERDICT
+- Engine/unit CI: GREEN (494 total, 493 passed, 0 failed, 1 skipped).
+- Game recovery: latest real-binary run #70 is pending; prior run #69 cleared
+  several methods but left shop/default-settings/TDM blockers.
+- No full Unity import/build, APK launch, Garena login, online Clash Squad
+  match or Battle Royale match has been demonstrated.
+- Investor full-playable-game acceptance remains NOT MET.
+
+END CHECKPOINT #82
+======================================================================

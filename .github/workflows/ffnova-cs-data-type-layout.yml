@@ -305,6 +305,18 @@ jobs:
             --start-address=0x027831B0 --stop-address=0x027832C4 "$so" \
             > cs-data-layout/native-helpers/resolved/GetPrimaryKey-box-or-key-helper.arm.asm
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x02781F88 --stop-address=0x0278209C "$so" \
+            > cs-data-layout/native-helpers/resolved/GetPrimaryKey-string-conversion-a.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x0278209C --stop-address=0x02782130 "$so" \
+            > cs-data-layout/native-helpers/resolved/GetPrimaryKey-string-conversion-b.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x027827A4 --stop-address=0x027828B4 "$so" \
+            > cs-data-layout/native-helpers/resolved/GetPrimaryKey-string-finalize.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x027832C4 --stop-address=0x027833C8 "$so" \
+            > cs-data-layout/native-helpers/resolved/GetPrimaryKey-string-copy.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x03607A4C --stop-address=0x03607A7C "$so" \
             > cs-data-layout/native-helpers/resolved/Metadata-class-init-small-helper.arm.asm
           arm-linux-gnueabihf-objdump -d --show-raw-insn \

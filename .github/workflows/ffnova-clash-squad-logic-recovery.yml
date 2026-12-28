@@ -213,6 +213,47 @@ jobs:
           echo "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69  $meta" | sha256sum -c -
           file "$so" "$meta"
           ls -lh "$so" "$meta"
+      - name: Disassemble unresolved List indexer target and CS callers
+        if: matrix.name == 'cs_default_settings'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+          out="recovery-cs/cs_default_settings/native-list-indexer"
+          mkdir -p "$out"
+          so="MC2IL_Input/libil2cpp.so"
+          echo "=== exact Free Fire 1.62.2 binary hash ==="
+          sha256sum "$so"
+          # The rejected shared target is 0x0057F0A0. Disassemble the target
+          # itself, the three caller sites, and the alternate generic-list helper
+          # used to fetch CSV records. This establishes whether the runtime
+          # MethodInfo is stale or whether receiver dataflow was mis-typed.
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x0057F040 --stop-address=0x0057F1C0 "$so" \
+            > "$out/target-0057F0A0.arm.asm"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01E24B30 --stop-address=0x01E24BE0 "$so" \
+            > "$out/caller-shop-list-indexer-1.arm.asm"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01E24D00 --stop-address=0x01E24DD0 "$so" \
+            > "$out/caller-shop-list-indexer-2.arm.asm"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01E24ED0 --stop-address=0x01E24F60 "$so" \
+            > "$out/caller-eco-list-indexer.arm.asm"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x035005A0 --stop-address=0x03500650 "$so" \
+            > "$out/csv-base-list-indexer.arm.asm"
+          arm-linux-gnueabihf-readelf -u "$so" > "$out/arm-unwind.txt"
+          echo "=== 0x0057F0A0 target ==="
+          cat "$out/target-0057F0A0.arm.asm"
+          echo "=== CS shop caller 1 ==="
+          cat "$out/caller-shop-list-indexer-1.arm.asm"
+          echo "=== CS shop caller 2 ==="
+          cat "$out/caller-shop-list-indexer-2.arm.asm"
+          echo "=== CS eco caller ==="
+          cat "$out/caller-eco-list-indexer.arm.asm"
+
       - name: Disassemble TDM MapConfig key builder
         if: matrix.name == 'tdm_shop_config_name'
         shell: bash

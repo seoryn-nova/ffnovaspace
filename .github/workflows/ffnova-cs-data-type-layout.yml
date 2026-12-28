@@ -68,6 +68,7 @@ jobs:
             --force-metadata-path MC2IL_Input/global-metadata.dat \
             --force-unity-version 2018.4.11f1 \
             --output-as csharp \
+            --output-as dll_il_recovery \
             --csharp-assemblies Assembly-CSharp \
             --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData" \
             --output-to cs-data-layout/source \
@@ -98,7 +99,8 @@ jobs:
             --force-metadata-path MC2IL_Input/global-metadata.dat \
             --force-unity-version 2018.4.11f1 \
             --output-as csharp \
-            --csharp-assemblies Assembly-CSharp \
+            --output-as dll_il_recovery \
+            --csharp-assemblies GCommon \
             --recover-only "COW.GameVarDef" \
             --output-to cs-data-layout/gamevar/source \
             > cs-data-layout/gamevar/recovery.log 2>&1
@@ -122,6 +124,65 @@ jobs:
             echo "=== $file ==="
             sed -n '1,260p' "$file"
           done
+
+
+      - name: Audit CIL bodies and unsupported instructions for shop data types
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          roots = {
+              "Assembly-CSharp": Path("cs-data-layout/source"),
+              "GCommon": Path("cs-data-layout/gamevar/source"),
+          }
+          selectors = {
+              "COW.RoomCreateCSShopData": {"GetPrimaryKey", "ParseData"},
+              "COW.RoomCreateCSEcoData": {"GetPrimaryKey", "ParseData"},
+          }
+          report = {"assemblies": {}, "methods": []}
+          for assembly, root in roots.items():
+              audit = root / "recovery-audit.json"
+              if not audit.is_file():
+                  raise SystemExit(f"Missing real-game CIL audit: {audit}")
+              data = json.loads(audit.read_text(encoding="utf-8"))
+              methods = data.get("Methods", [])
+              selected_types = set(selectors)
+              if assembly == "GCommon":
+                  selected = [m for m in methods if "GameVarDef" in m.get("Type", "")]
+              else:
+                  selected = [m for m in methods if m.get("Type") in selected_types]
+              report["assemblies"][assembly] = {
+                  "audit_file": str(audit),
+                  "selected_method_records": len(selected),
+                  "total_methods_in_audit": len(methods),
+                  "status_counts": data.get("StatusCounts", {}),
+              }
+              for method in selected:
+                  name = method.get("Method", "")
+                  short = name.split("::", 1)[-1].split("(", 1)[0]
+                  if assembly == "Assembly-CSharp" and short not in selectors.get(method.get("Type"), set()):
+                      continue
+                  report["methods"].append({
+                      "assembly": assembly,
+                      "type": method.get("Type"),
+                      "method": name,
+                      "status": method.get("Status"),
+                      "native_pointer": method.get("NativePointer"),
+                      "native_bytes": method.get("RawMachineCodeBytes"),
+                      "isil_instructions": method.get("IsilInstructionCount"),
+                      "cil_instructions": method.get("CilInstructionCount"),
+                      "not_implemented": method.get("NotImplementedInstructionCount"),
+                      "cil_stack_audit_failed": method.get("CilStackAuditFailed"),
+                      "analysis_warnings": method.get("AnalysisWarnings", []),
+                      "unsupported_samples": method.get("UnsupportedInstructionSamples", []),
+                  })
+          out = Path("cs-data-layout/method-recovery-audit.json")
+          out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+          print(json.dumps(report, indent=2))
+          PY
 
       - name: Capture precise type metadata and native field access evidence
         shell: bash

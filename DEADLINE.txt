@@ -6094,3 +6094,105 @@ RELEASE VERDICT
 
 END CHECKPOINT #92
 ======================================================================
+
+
+LATEST CHECKPOINT #93 — 2026-12-28 / AFRICA-ALGIERS
+
+ENGINE REVISION AND CI
+- MC2IL-NOVA recovery branch: ffnova-systems-recovery-20261227.
+- Exact engine commit used for this checkpoint:
+  a6593bdeb09280be141209653a06ffe3bdd3866d
+- Engine CI run #902 / ID 52392091429:
+  COMPLETED SUCCESS.
+  Full solution build succeeded; test step succeeded; runner log reports
+  "Test run summary: Passed!".
+  URL: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52392091429
+- This commit adds narrowly scoped MethodInfo/receiver tracing for the real
+  COW.RoomCreateRuleDataManager::LoadRoomCreateCSShop call targets. The trace
+  change is diagnostic; it is not itself a semantic recovery fix.
+- Do not merge PR #40 solely from the CI result: actual game recovery, source
+  quality and Unity integration still require separate validation.
+
+ACTUAL FREE FIRE 1.62.2 CLASH SQUAD RECOVERY
+- Logic workflow run #105 / ID 52380127466:
+  COMPLETED FAILURE.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52380127466
+- Important method-level result:
+  COW.RoomCreateRuleDataManager::GetCSShopWeaponList passed the conservative
+  static source screen (CLEAR_STATIC_SCREEN): zero stack-category mismatches,
+  unsafe reads/writes, raw pointer dereferences, native-static fallbacks,
+  missing-static placeholders, or unresolved call warnings in its report.
+  This is recovered-method evidence only; it is not an in-game behavior test.
+- COW.RoomCreateRuleDataManager::LoadRoomCreateCSShop was generated but
+  correctly rejected as BLOCKED:
+  19 stack-category mismatches, 5 unsafe reads, 14 raw-pointer dereferences,
+  4 native-static fallbacks, and unresolved native calls.
+  The recovered warnings identify incompatible receiver candidates:
+    * ConfigDataManager::LoadCSV at native target 0x01D054C8, where the
+      candidate receiver is Il2CppMethodInfo instead of ConfigDataManager.
+    * Dictionary<uint, List<RoomCreateCSShopData>>::TryGetValue at target
+      0x0079DE20, where the candidate receiver is Il2CppClass<List<...>>
+      rather than the Dictionary instance.
+  Unresolved call targets also include 0x034FF2BC and 0x0078F71C.
+- COW.RoomCreateRuleDataManager::GetMinMembersCount was blocked by a
+  post-SSA receiver mismatch for Dictionary<string, MapConfigInfo>::get_Item:
+  the candidate receiver was System.String instead of the Dictionary instance,
+  plus unresolved native target 0x0311AF10.
+- COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig was also blocked:
+  10 stack-category mismatches, 7 raw-pointer dereferences, 5 native-static
+  fallbacks, and unresolved calls including 0x0079068C, 0x0078F670,
+  0x0079DE20 and 0x007A3B9C.
+- These failures are not missing-method-body failures: the recovery process
+  often exited 0 and emitted CIL, but static semantic gates rejected the
+  resulting C# because receivers/arguments remain unproven or placeholders.
+
+CLASH SQUAD SHOP DATA LAYOUT
+- Shop data layout workflow run #24 / ID 52380586543:
+  COMPLETED SUCCESS as a recovery/diagnostic workflow.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52380586543
+- The independent ILSpy source-quality screen for the emitted shop/GameVarDef
+  source was BLOCKED with 16 findings. In particular:
+    * GetPrimaryKey decompiles to an object-pointer arithmetic placeholder
+      and null return; the native tail target at 0x01389BC0 is an indirect
+      obfuscated dispatcher and must be resolved before translating.
+    * ParseData retains unsafe pointer reads of the 64-bit index argument;
+      RoomCreateCSShopData output also contains a null char-array placeholder.
+    * GameVarDef::.cctor includes unsafe raw pointer stores.
+- Therefore these emitted C# files must NOT be copied into Unity yet.
+  The declared data fields/constants are analysis evidence only, not validated
+  serialized Unity integration.
+
+LATEST RE-RUNS USING THE TRACE-ENABLED ENGINE
+- Clash Squad logic workflow run #106 / ID 52392638993:
+  QUEUED / starting at checkpoint; engine pin is
+  a6593bdeb09280be141209653a06ffe3bdd3866d.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52392638993
+- Clash Squad shop data layout workflow run #25 / ID 52392650440:
+  IN PROGRESS at checkpoint, also using the trace-enabled engine commit.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52392650440
+- Repository integrity run #1094 / ID 52392650452:
+  IN PROGRESS at checkpoint.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52392650452
+- Inspect the new per-job run.log and recovery artifacts for
+  FFNOVA_METHODINFO_TRACE / METHODINFO_CALL records and exact AAPCS32 operand
+  slots before changing the lifter. Do not infer a receiver from a raw register
+  position or hardcode a type based only on a single call address.
+
+RELEASE / INTEGRATION STATUS
+- Release target remains 2027-01-04 and is high risk, not guaranteed.
+- Investor acceptance is NOT MET.
+- No full Unity 2018.4.11f1 compile, scene/prefab/GUID binding validation,
+  Android ARMv7 APK launch, authentication/login, or two-client online
+  Clash Squad match has been demonstrated.
+- No generated C# from the blocked recovery artifacts is cleared for Unity.
+- Continue in this order:
+  1. Inspect run #106 MethodInfo/AAPCS32 traces and run #25 native layout
+     evidence.
+  2. Correct only the proven receiver/argument reconstruction issue(s).
+  3. Build/test the new engine revision, then rerun the exact same real-game
+     selectors and require clean CIL plus conservative C# static quality.
+  4. Integrate only verified methods/data into Unity, then run Unity compile,
+     Android APK/device, login and real online Clash Squad lifecycle tests.
+
+END CHECKPOINT #93
+======================================================================

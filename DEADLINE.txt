@@ -4145,3 +4145,111 @@ RELEASE STATUS
 
 END CHECKPOINT #75
 ======================================================================
+
+======================================================================
+CHECKPOINT #76 — LDRD ALIAS + BX FIX GREEN; NEW GAME RECOVERY BASELINE
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+ENGINE — LATEST TESTED COMMIT
+- Repository: seoryn-nova/MC2IL-NOVA
+- PR #40 remains OPEN; GitHub reports mergeable=false. Do not merge.
+- Latest green commit: a3d2fba5544ebe0ddfc07dc0890e659ee6c7f2cd
+- CI run #775 / 52245833572 completed SUCCESS:
+    Build succeeded.
+    Test cases: 475 passed, 0 failed, 1 skipped.
+- The green engine head includes:
+    1. STRD/STRH post-index register-offset store support.
+    2. Unconditional BX register tail-branch termination, preventing
+       literal-pool data after BX r2/r3/ip from being decoded as instructions.
+    3. Bounded A32 LDRD post-index support when base Rn aliases first
+       destination Rt (but not second destination Rt2); post-index Rm
+       must differ from both load destination registers.
+- Exact LDRD fixtures added for Free Fire Player::UpdateBuffBehaivor:
+  LDRD r0,r1,[r0],-r8 and LDRD r0,r1,[r0],-ip. Tests verify source-offset
+  snapshots, old base address for both loads, +0/+4 addresses, transfer
+  order and subsequent writeback.
+- Architecturally unpredictable A32 STRD r1,r2 forms remain explicitly
+  unsupported; tests assert safe rejection rather than invented semantics.
+- New LDRD tests include an unconditional NOP after EQ-predicated
+  instructions to provide a valid in-method fallthrough.
+
+REAL GAME RECOVERY — VERIFIED PRIOR RESULT
+- COW.GamePlay.PlayerAttributes::GetSpeedByType against actual Free Fire
+  1.62.2 binary, engine baseline 239d6d27:
+    native bytes 2,452; ISIL 505; CIL 609;
+    NotImplemented instructions 0; CIL stack audit failures 0.
+- Generated C# remains BLOCKED (raw pointers, Unsafe.Read/native static
+  fallbacks, and 6 stack-category mismatch comments); do not integrate it.
+- Native disassembly showed false terminal-predicated NI records after
+  unconditional BX tail branches followed by literal-pool data.
+  The BX fix is in green commit 68447e54 and later green a3d2fba.
+
+COMPLETE ASSEMBLY-C SHARP SHARD BASELINE (OLD RUN #50)
+- Workflow run ID 52242037184; produced on older engine 239d6d27,
+  before BX fix. 15 of 16 artifact ZIPs were available and inspected.
+- 10,817 unique selected types; 61,426 selected metadata method definitions
+  audited across those 15 shards (one shard artifact unavailable at inspection).
+- Status distribution:
+    Generated clean: 54,592
+    Generated with analysis warnings: 4,202
+    Generated with NotImplemented: 1,416
+    No managed body: 1,212
+    Uninstantiated generic definitions: 4
+- Distinct selected methods with NI: 1,416; total NI instruction instances: 3,061.
+- Methods flagged by shard summaries with code-generation or stack issues: 5,618.
+- CIL stack-audit failures recorded in method rows: 0.
+- C# static-screen counts summed across 15 reports:
+    stack category mismatch comments: 115,289
+    Unsafe.Read calls: 36,056
+    null-pointer dereference patterns: 152
+    native-pointer fallbacks: 91,107
+- All 15 shard C# source screens were BLOCKED. These are baseline numbers
+  from older engine and are expected to change after BX/LDRD fixes.
+- Detailed local audit files:
+    /mnt/data/FFNOVA_RECOVERY_AUDIT_20261228.md
+    /mnt/data/FFNOVA_SHARD_SUMMARY_20261228.csv
+    /mnt/data/ffnova_shards_run50_aggregate.json
+
+CURRENT FRESH RECOVERY RUNS PINNED TO GREEN ENGINE a3d2fba...
+- Clash Squad matrix #55: 52246560714 (running/queued at last check).
+- Combat damage / PlayerAttributes #11: 52246568583 (pending).
+- Fast critical logic #10: 52246575994 (pending).
+- Room/map priority matrix #46: 52246583990 (in progress).
+- COWGameEntry full-class #10: 52246589728 (in progress).
+- UIBaseController startup #7: 52246597484 (queued).
+- UILauncherController startup #7: 52246604793 (queued).
+- UIBaseScene lifecycle #14: 52246612241 (queued).
+- Gameplay core #14: 52246620001 (queued).
+- Complete Assembly-CSharp 16-shard run #52: 52246626685 (pending).
+- New runs quantify BX/LDRD impact against the real pinned Free Fire 1.62.2
+  binary. Their results must be checked before integration decisions.
+
+COWGameEntry / STATIC INIT INVESTIGATION
+- cs_first_map was found to contain a raw class-init flag at 0x0413711A.
+  The method calls 0x00765E50 before setting it.
+- inspect_restart_references.py now records this cell and extracts the
+  0x00765E50 helper bytes (unwind entry length 0x7C) in addition to the
+  earlier 0x00775150 helper. The probe attempts XOR-0x1F decoding and
+  ARM/Thumb disassembly for both.
+- COWGameEntry semantic probe run #31: 52246755269 (in progress).
+- Clash Squad workflow now also recovers
+  COW.RoomCreateRuleDataManager::.cctor alongside GetFirstMapConfig, while
+  retaining the GetFirstMapConfig method-level source gate separately.
+  Workflow update commit: e127d97da505aeb6575fd54b97432afaae1064f.
+- Do not replace raw class-init guards with no-ops. Resolve the helper and
+  class state semantically first.
+
+RELEASE VERDICT
+- Latest MC2IL engine improvements are CI-green.
+- Focused GetSpeedByType now has zero NI and zero CIL stack failures, but
+  its C# remains blocked.
+- Prior 15-shard full recovery still has significant NI and C# static-safety
+  blockers; fresh full run #52 is required to quantify the newer engine.
+- No full Unity 2018.4.11f1 import/compile, Launcher Play Mode, APK launch,
+  native login, completed Clash Squad or full Battle Royale match has
+  been demonstrated.
+- Investor requirement remains unmet; 2027-01-04 remains a high-risk target.
+
+END CHECKPOINT #76
+======================================================================

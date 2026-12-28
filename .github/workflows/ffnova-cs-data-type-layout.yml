@@ -69,7 +69,7 @@ jobs:
             --force-unity-version 2018.4.11f1 \
             --output-as csharp \
             --csharp-assemblies Assembly-CSharp \
-            --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData,GameVarDef" \
+            --recover-only "COW.RoomCreateCSShopData,COW.RoomCreateCSEcoData"
             --output-to cs-data-layout/source \
             > cs-data-layout/recovery.log 2>&1
           code=$?
@@ -82,9 +82,32 @@ jobs:
           fi
           test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSShopData.cs
           test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSEcoData.cs
-          find cs-data-layout/source/CSharp/Assembly-CSharp -type f -iname '*GameVarDef*.cs' -print -exec cp {} cs-data-layout/decompiled/ \; | tee cs-data-layout/gamevardef-source-files.txt
-          grep -R -n -E 'CustomRoomCSShopCostInterval|static GameVarDef|GameVarDef\(\)' cs-data-layout/decompiled cs-data-layout/source/CSharp/Assembly-CSharp || true
-          test -s cs-data-layout/gamevardef-source-files.txt
+
+      - name: Recover GameVarDef from the GCommon assembly
+        shell: bash
+        env:
+          MC2IL_TRACE_ARMV7_CALL_ARGUMENTS: "1"
+        run: |
+          set -uo pipefail
+          mkdir -p cs-data-layout/gamevar
+          set +e
+          dotnet run --no-build --configuration Release \
+            --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+            --low-memory-mode --verbose \
+            --force-binary-path MC2IL_Input/libil2cpp.so \
+            --force-metadata-path MC2IL_Input/global-metadata.dat \
+            --force-unity-version 2018.4.11f1 \
+            --output-as csharp \
+            --csharp-assemblies GCommon \
+            --recover-only "GameVarDef" \
+            --output-to cs-data-layout/gamevar/source \
+            > cs-data-layout/gamevar/recovery.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > cs-data-layout/gamevar/recovery-exit-code.txt
+          find cs-data-layout/gamevar/source -type f -iname '*GameVarDef*.cs' -print || true
+          tail -n 60 cs-data-layout/gamevar/recovery.log || true
+          test -n "$(find cs-data-layout/gamevar/source -type f -iname '*GameVarDef*.cs' -print -quit)"
 
       - name: Stage MC2IL-emitted metadata type source
         shell: bash
@@ -93,6 +116,7 @@ jobs:
           mkdir -p cs-data-layout/decompiled
           cp cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSShopData.cs cs-data-layout/decompiled/
           cp cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSEcoData.cs cs-data-layout/decompiled/
+          find cs-data-layout/gamevar/source -type f -iname "*GameVarDef*.cs" -exec cp {} cs-data-layout/decompiled/ \\;
           for file in cs-data-layout/decompiled/*.cs; do
             test -s "$file"
             echo "=== $file ==="

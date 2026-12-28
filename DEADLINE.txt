@@ -5693,3 +5693,153 @@ RELEASE VERDICT
 
 END CHECKPOINT #89
 ======================================================================
+
+======================================================================
+CHECKPOINT #90 — CI #870 GREEN; ROOM MAPS 9/10 CLEAR; DROP-LIST FIELD TRACE ADDED
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+LATEST ENGINE BASELINE
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Engine commit used by latest diagnostics: cb28b5909c6e4449ecc14c58cfa853e000030419
+- CI #870 / run 52351738652: SUCCESS.
+- Build succeeded.
+- MC2IL.Core.Tests: 487 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Combined: 513 total, 512 succeeded, 0 failed, 1 skipped.
+- Commit cb28 adds native field-provenance tracing for
+  COW.RoomCreateRuleDataManager::GetDropListConfigList.
+- PR #40 remains OPEN / mergeable=false. Do not merge.
+
+REAL-GAME PROGRESS — PRIORITY MATRIX #62
+- Game run #62 / ID 52352100931.
+- Engine pin: 4af98b4d8ec2749158aada0bcc685ec42d9524c6 (descendant of
+  verified green becfb468..., with test namespace correction).
+- Room/maps artifact 18072788948 inspected.
+- 10 exact method selectors audited; 9 are CLEAR_STATIC_SCREEN.
+- The only blocked selector is:
+  COW.RoomCreateRuleDataManager::GetDropListConfigList.
+- Clean methods include:
+  * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID
+  * COW.GameConfig::ReadUrlFromLocalConfig
+  * COW.MapConfigData::GetMapIDFromConfigID
+  * COW.MapConfigData::GetModeIDFromConfigID
+  * COW.MapConfigData::MakeConfigID
+  * other room/map and battle-flag lookup helpers in the same report.
+- GetModeIDFromConfigID has zero C# stack-category comments after the
+  post-SSA UInt32 inference change. The source now keeps the computed
+  value as UInt32 instead of treating it as Object.
+- GetDropListConfigList remains BLOCKED:
+    4 stack-category mismatch comments
+    1 Unsafe.Read call
+    0 NotImplemented markers
+    0 raw pointer dereferences detected by the static regex
+    0 null-pointer dereferences
+  The generated body constructs native addresses this+32 and this+36 and
+  feeds one to Unsafe.Read<List<DropListConfigInfo>>. These are not yet
+  proven to be the exact List field references; do not replace them by
+  guessed field names or integrate the unsafe method.
+- This is one helper method; this result is not an end-to-end room flow.
+
+LATEST CLASH SQUAD WEAPON METHOD
+- Run #91 / ID 52352092417 used engine 4af98b4d...
+- Artifact 18073083374 inspected:
+  COW.RoomCreateRuleDataManager::GetCSShopWeaponList
+  quality = CLEAR_STATIC_SCREEN.
+  Counts: 0 stack mismatches, 0 Unsafe.Read/Write, 0 raw pointer dereferences,
+  0 native static fallbacks, 0 missing placeholders, 0 NI.
+- Method returns the requested weapon list, item list or dictionary list.
+- Full RoomCreateRuleDataManager recovery remains BLOCKED:
+    19 stack-category mismatches
+    5 Unsafe.Read calls
+    14 raw-pointer dereferences
+    4 native static fallbacks
+    0 NI markers
+  Warnings include unresolved MethodInfo receivers for ConfigDataManager.LoadCSV
+  and Dictionary.TryGetValue. The full loader is not integration-ready.
+
+ENGINE FIXES SINCE CHECKPOINT #89
+- CI #864 (3520705b...) success.
+- CI #865 (3d9ffd74...) success: 511 total, 510 passed, 0 failed, 1 skipped.
+  It verifies TypeAnalysisContext operands are emitted as raw ldtoken only when
+  the expected parameter is System.RuntimeTypeHandle, while ordinary System.Type
+  consumers continue using ldtoken + GetTypeFromHandle.
+- CI #866 (54825c23...) success.
+  It moves proof-based ARMv7 UnusedReceiverRecovery before post-SSA receiver
+  revalidation, so a proven-unused incoming R0 may be replaced by the true
+  managed this before the conservative validator restores raw calls.
+- CI #867 (becfb468...) success: 511 total, 510 passed, 0 failed, 1 skipped.
+  It adds conservative post-SSA UInt32 inference for untyped arithmetic
+  destinations only when the destination has a unique definition and all
+  nonconstant operands are already proven integral.
+- CI #869 (4af98b4...) success: same 511 total, 510 passed, 0 failed, 1 skipped.
+- CI #870 (cb28b590...) success: 513 total, 512 passed, 0 failed, 1 skipped.
+- These are engine tests, not Unity or gameplay acceptance tests.
+
+TDMLIKE SHOP ROOT-CAUSE CHANGE
+- In real Free Fire 1.62.2, GetShopConfigRes calls GetTDMLikeConfigName
+  with map/mode IDs in R1/R2 while incoming R0 is not read by the callee
+  before it is overwritten.
+- Existing proof-based UnusedReceiverRecovery already validates this by
+  walking ARMv7 control flow and refusing paths with R0 reads, calls or
+  unsupported control flow.
+- The defect was ordering: recovery happened after post-SSA receiver
+  revalidation, which restored the native unresolved call first.
+- MethodAnalysisContext.Analyze now runs this proof before the validator.
+- The old run #89 still showed POST_SSA_CALL_RECEIVER_REJECTED and returned
+  default ResourceID; that run predates the order fix and must not be used
+  as evidence of success.
+- Fresh Clash Squad runs #91/#92 are intended to verify this on the green
+  engine. Do not accept TDM until GetShopConfigRes emits a real managed
+  instance call and no POST_SSA_CALL_RECEIVER_REJECTED warning remains.
+
+FRESH GAME WORKFLOWS
+- Clash Squad run #92 / ID 52352792284:
+  game commit f6c994e4eac9810ef98e40650604f938f98879ed.
+  Uses engine cb28b590... (CI #870 green).
+  Added a dedicated matrix row:
+    COW.RoomCreateRuleDataManager::GetDropListConfigList
+  with trace_selector for the native field provenance diagnostics.
+  Run was in progress at checkpoint; 35 matrix jobs, first six being executed.
+- Priority methods run #63 / ID 52352455726:
+  game commit 78075031832bb02bfa6cdbe4e6976e929bee45ff.
+  Engine pin cb28b590... (CI #870 green).
+  The targeted room/maps job was still running; artifacts not yet available.
+- Repository integrity run #1038 / ID 52352792340:
+  queued/in progress at checkpoint.
+- Clash Squad run #91 / ID 52352092417 and run #90 / 52351952540
+  were older runs on engine 4af98... / becfb... and were superseded
+  by run #92; do not mix their results with #92.
+
+NEXT ACTIONS
+1. Inspect run #92 GetDropListConfigList logs for [FFNOVA_FIELD_TRACE] MEM,
+   BASE, OWNER and RESOLVED/NO FIELD PATH records; match native offsets 0x20
+   and 0x24 to the class field metadata before changing the method.
+2. Inspect GetShopConfigRes and GetTDMLikeConfigName in run #92:
+   confirm correct this receiver, correct map/mode arguments, raw RuntimeTypeHandle
+   token, zero stack comments, and absence of rejected receiver warnings.
+3. Inspect GetModeIDFromConfigID and the room-map priority artifact in run #63;
+   confirm no Obj/I4 mismatch and compare the native inverse arithmetic.
+4. Fix remaining MethodInfo receiver mismatches in LoadRoomCreateCSShop only
+   when generic arguments, return/parameter types and native AAPCS32 slots
+   are proven; keep unresolved calls blocked.
+5. Re-run full Unity 2018.4.11f1 import/compile only from the user's complete
+   local project with original GUIDs/.meta and serialized reference mapping.
+6. Build/run ARMv7 APK and verify native login, full Clash Squad round loop,
+   buy phase, movement/combat replication, reconnect and match completion.
+
+UNITY / INVESTOR VERDICT
+- Nine room/map helper methods passed static source screen in run #62.
+- GetCSShopWeaponList passed in run #91.
+- Full room shop loader, default room settings, GetDropListConfigList and
+  TDM key call flow remain not yet verified on run #92.
+- The public repository still lacks the full local Unity source tree and
+  ProjectSettings/Packages; source import to Assets has not been done.
+- No full Unity import/compile, Play Mode, APK launch, native Garena login,
+  complete online Clash Squad match, or complete BR match has been proven.
+- Investor acceptance for a complete playable game remains NOT MET.
+  2027-01-04 is still a high-risk target.
+
+END CHECKPOINT #90
+======================================================================

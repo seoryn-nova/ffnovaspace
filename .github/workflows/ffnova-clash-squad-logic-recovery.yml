@@ -235,6 +235,11 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x01E24B30 --stop-address=0x01E24BE0 "$so" \
             > "$out/caller-shop-list-indexer-1.arm.asm"
+          # Full native body for UIModelCustomRoom::InitDefaultCSSettingFromConfig
+          # from the exact 1.62.2 recovery audit: 0x01E24964 + 2480 bytes.
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x01E24964 --stop-address=0x01E25304 "$so" \
+            > "$out/InitDefaultCSSettingFromConfig.full.arm.asm"
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x01E24D00 --stop-address=0x01E24DD0 "$so" \
             > "$out/caller-shop-list-indexer-2.arm.asm"

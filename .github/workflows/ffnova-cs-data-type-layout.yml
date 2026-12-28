@@ -301,6 +301,15 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x035807BC --stop-address=0x035809BC "$so" \
             > cs-data-layout/native-helpers/resolved/StringSplit-resolved-tail.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x027831B0 --stop-address=0x027832C4 "$so" \
+            > cs-data-layout/native-helpers/resolved/GetPrimaryKey-box-or-key-helper.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x03607A4C --stop-address=0x03607A7C "$so" \
+            > cs-data-layout/native-helpers/resolved/Metadata-class-init-small-helper.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x03607A7C --stop-address=0x03607AA0 "$so" \
+            > cs-data-layout/native-helpers/resolved/Metadata-class-init-helper.arm.asm
           arm-linux-gnueabihf-readelf -sW "$so" \
             > cs-data-layout/native-helpers/symbol-table.txt
           arm-linux-gnueabihf-readelf --unwind "$so" \

@@ -5222,3 +5222,149 @@ RELEASE VERDICT
 
 END CHECKPOINT #85
 ======================================================================
+======================================================================
+CHECKPOINT #86 — INTEGER REGISTER TYPE REFINEMENT GREEN; RE-RECOVERY WAVE
+Date: 2026-12-28 16:33 UTC (Africa/Algiers)
+======================================================================
+
+LATEST CI-GREEN ENGINE
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Tested commit: 9aa9129121a8ec6842042bdf37a976a93fb8a5f4
+- CI run #848 / ID 52336853335 completed SUCCESS.
+- MC2IL.Core.Tests: 477 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Combined total: 503 tests; 502 succeeded, 0 failed, 1 skipped.
+- CI #847 / 02700169... also completed SUCCESS; CI #848 adds five focused
+  tests for integer-result type refinement.
+- A separate newer diagnostic-only engine run #849 / 52337109963, head
+  dd80ad87b7d8568c68e5d1781f970915eda77010, passed build and was running
+  tests at checkpoint time. Do not use #849 as green until it completes.
+- PR #40 remains OPEN / NOT MERGED. Preserve the branch and do not merge.
+
+NEW ENGINE FIX — ARM REGISTER REUSE / STALE REFERENCE TYPE
+- Root cause observed in actual run #77 C# output for
+  COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig:
+    * an ARM r0 SSA local had prior type List<COW.RoomCreateCSEcoData>;
+    * the native code overwrote that register with Default - Min;
+    * LocalVariables.PropagateIntegerArithmetic only assigned types to locals
+      whose Type was null, so the stale List type survived;
+    * generated C# then incorrectly treated the integer subtraction result
+      as a List receiver for get_Item.
+- Engine change at 02700169...:
+    * PropagateIntegerArithmetic can refine only an ordinary managed
+      reference destination to the proven integer result;
+    * it requires known integer input types and a proven integer result;
+    * it does not override value types, ByRef/Pointer/Pinned types, IL2CPP
+      RuntimeClass / StaticFieldStorage handles, MethodInfo or FieldInfo handles;
+    * unknown inputs leave the prior type untouched.
+- Tests added in MC2IL.Core.Tests/Analysis/IntegerArithmeticTypeRefinementTests.cs:
+    1. stale System.Object result becomes Int32 for two proven Int32 operands;
+    2. list-receiver register reuse result becomes Int32;
+    3. RuntimeClass handle remains unchanged;
+    4. any unknown arithmetic operand blocks refinement;
+    5. already-known UInt32 numeric type remains unchanged.
+- The code and tests are included in CI #848 green head 9aa9129121a8ec6842042bdf37a976a93fb8a5f4.
+
+METHODINFO / GENERIC RESOLUTION FIX — VERIFIED BY CI #846, INCLUDED IN #848
+- On the actual Free Fire TDM call, the caller contains:
+    r2 MethodInfo = ConfigDataManager::GetData<COW.MapConfigData>
+    r3 MethodInfo = current caller GetTDMLikeConfigName
+- Previous reverse scan picked the caller MethodInfo, leading to an unresolved
+  generic return type and object/raw-read output.
+- New selector validates a non-caller candidate against the exact hidden
+  MethodInfo operand index computed by AAPCS32 from that candidate's signature,
+  then checks that the value in that ABI slot resolves to the same handle.
+- Regression tests cover exact slot acceptance, reject caller MethodInfo,
+  reject a candidate outside its expected slot, and reject a mismatched handle.
+- CI #846: 497 passed, 0 failed, 1 skipped. The final test suite of #848
+  also includes these resolver tests.
+
+LATEST GAME RECOVERY WAVE — ENGINE PIN 9aa9129121...
+All ten core workflow files now use engine 9aa9129121a8ec6842042bdf37a976a93fb8a5f4:
+- Clash Squad workflow game commit 711ab6de0d6fdfb84dad14e6098c491c1641d61a
+  Run #81 ID 52337548393 — in progress.
+- Combat damage workflow commit af7dcaf0c99555b4c2f0b2d56585cf29876167d1
+  Run #22 ID 52337558643 — pending.
+- Fast critical workflow commit ade7a8d4647ea09e7e8ca328e25ffc0b50d11185
+  Run #21 ID 52337569805 — pending.
+- Room/map priority workflow commit c0c34258412a777ad1d35722271207e4acca999f
+  Run #57 ID 52337581524 — in progress.
+- COWGameEntry full-class commit aef185a21538b4a2ede60dee0aba8f86248f6ca7
+  Run #21 ID 52337592991 — in progress.
+- UIBaseController startup commit 054442d5b175eb6178e914e331d8ddedc1746737
+  Run #18 ID 52337604206 — in progress.
+- UILauncherController startup commit 79b2aabc2a1aedf65d0de9bff765f070fc99e761
+  Run #18 ID 52337613621 — in progress.
+- UIBaseScene lifecycle commit 9f3d0452fe022992b6d1df2ebb0efd5c8f3c6a06
+  Run #25 ID 52337625054 — in progress.
+- Gameplay-core commit c4363bf3a192661785797afaf3bba58251bc0d89
+  Run #25 ID 52337637465 — in progress.
+- Complete Assembly-CSharp 16-shard commit afe668dfad89f9bca1e0accc8329fa323c0cb86c
+  Run #63 ID 52337648678 — queued.
+
+CLASH SQUAD RUN #81 SCOPE
+- Workflow is expanded to nine selectors:
+    cs_default_settings:
+      COW.UIModelCustomRoom::InitDefaultCSSettingFromConfig
+    cs_first_map:
+      RoomCreateRuleDataManager::GetFirstMapConfig + .cctor
+    cs_shop_weapon_list:
+      RoomCreateRuleDataManager::GetCSShopWeaponList + .cctor
+    tdm_shop_config_name:
+      TDMLikeShopConfigDataManager::GetShopConfigRes + GetTDMLikeConfigName
+    tdm_shop_config_resource:
+      TDMLikeShopConfigDataManager::GetShopConfigRes
+    cs_economy_list:
+      RoomCreateRuleDataManager::GetCSEcoList
+    cs_shop_type_tab_list:
+      RoomCreateRuleDataManager::GetCSShopTypeTabList
+    cs_battle_flag_id:
+      CSSharedItemDataManager::FindBattleFlagConfigDataByID
+    cs_battle_flag_link:
+      CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID
+- Added an ARM disassembly step for TDM key-builder method at native
+  address 0x01389BC0. It disassembles GetTDMLikeConfigName caller and
+  candidate key-builder code to determine why MapConfigData::MakeConfigID
+  is not propagated as the string key into ConfigDataManager::GetData.
+- Run #81 initial jobs:
+    GetFirstMapConfig: building MC2IL.
+    GetCSShopWeaponList: building MC2IL.
+    InitDefaultCSSettingFromConfig: job starting.
+    Remaining six selectors queued.
+- No method result from #81 was verified at checkpoint time.
+
+PREVIOUS RUN #77 VERIFIED RESULTS (ENGINE #846)
+- Clean static screens:
+    GetFirstMapConfig
+    GetCSShopWeaponList
+    FindBattleFlagConfigDataByID
+    FindBattleFlagConfigDataByLinkID
+    GetShopConfigRes
+- GetTDMLikeConfigName improved after MethodInfo fix:
+    zero Unsafe.Read, zero raw pointer dereferences,
+    zero native static fallbacks, zero NI;
+    one stack-category mismatch remains.
+  C# now resolves GetData<MapConfigData> and MapConfigData variable strongly
+  typed, but the key argument passed to GetData was null in recovered source.
+  Original helper at native 0x01389BC0 receives address of computed MapConfigID
+  and appears to build/transform its string key; run #81 now disassembles it.
+- InitDefaultCSSettingFromConfig remained blocked:
+    18 stack-category mismatch comments, 7 raw pointer patterns,
+    5 native static fallbacks, zero NI in run #77.
+  Its wrong arithmetic List receiver is now addressed by the new Int32
+  stale-register refinement, but this has not yet been confirmed on fresh
+  real-game output.
+
+RELEASE GATES STILL NOT MET
+- No full Unity 2018.4.11f1 import/compile confirmed.
+- No Launcher Play Mode / serialized reference audit confirmed.
+- No Android ARMv7 APK boot demonstrated.
+- No native Garena login confirmed.
+- No completed online Clash Squad match, reconnect, or result lifecycle proven.
+- No full Battle Royale match proven.
+- Investor acceptance for complete playable game remains NOT MET.
+- January 4, 2027 remains high risk; never claim readiness before real APK and full-match evidence.
+
+END CHECKPOINT #86
+======================================================================

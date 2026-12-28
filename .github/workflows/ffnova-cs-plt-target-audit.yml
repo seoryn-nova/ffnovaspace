@@ -1,0 +1,75 @@
+name: FFNOVA ARMv7 CS PLT Target Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-cs-plt-target-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-cs-plt-target-audit
+  cancel-in-progress: false
+
+jobs:
+  disassemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout pinned Free Fire 1.62.2 binary
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+          sparse-checkout-cone-mode: false
+
+      - name: Verify exact binary and install ARM tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+
+      - name: Disassemble PLT GOT target and symbol aliases
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="MC2IL_Input/libil2cpp.so"
+          out="cs-plt-target-audit"
+          mkdir -p "$out"
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x007EECD4 --stop-address=0x007EEDD4 "$so" \
+            > "$out/target-007EECD4.arm.asm"
+          arm-linux-gnueabihf-objdump -D -b binary -m arm \
+            --adjust-vma=0x007EECD4 --show-raw-insn \
+            <(dd if="$so" bs=1 skip=$((0x40E00B4)) count=4 status=none) \
+            > "$out/got-slot-bytes.arm.asm"
+          arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
+          arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"
+          arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"
+          grep -i -B3 -A4 -E '007eecd4|__inaxn3|__fjfgn_nina' "$out/dynamic-symbols.txt" \
+            > "$out/target-symbol-aliases.txt" || true
+          grep -i -B3 -A3 '040e10b4' "$out/dynamic-relocations.txt" \
+            > "$out/target-got-relocation.txt" || true
+          echo "=== resolved target ==="
+          cat "$out/target-007EECD4.arm.asm"
+          echo "=== aliases ==="
+          cat "$out/target-symbol-aliases.txt"
+          echo "=== GOT relocation ==="
+          cat "$out/target-got-relocation.txt"
+
+      - name: Upload target disassembly
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-cs-plt-target-007EECD4
+          path: cs-plt-target-audit/**
+          if-no-files-found: error
+          retention-days: 14

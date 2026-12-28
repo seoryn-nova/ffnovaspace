@@ -286,6 +286,63 @@ jobs:
             cat "$file"
           done
 
+      - name: Resolve branch-table tail-call targets and metadata helper symbols
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="MC2IL_Input/libil2cpp.so"
+          mkdir -p cs-data-layout/native-helpers/resolved
+          # A32 LDR ip,[pc]; ADD pc,pc,ip dispatch stubs:
+          # 0x01389BC0: literal 0x021F6CE8, ADD PC operand=0x01389BCC => 0x035808B4.
+          # 0x0138A16C: literal 0x021F6644, ADD PC operand=0x0138A178 => 0x035807BC.
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x035808B4 --stop-address=0x03580AB4 "$so" \
+            > cs-data-layout/native-helpers/resolved/GetPrimaryKey-resolved-tail.arm.asm
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x035807BC --stop-address=0x035809BC "$so" \
+            > cs-data-layout/native-helpers/resolved/StringSplit-resolved-tail.arm.asm
+          arm-linux-gnueabihf-readelf -sW "$so" \
+            > cs-data-layout/native-helpers/symbol-table.txt
+          arm-linux-gnueabihf-readelf --unwind "$so" \
+            > cs-data-layout/native-helpers/arm-unwind.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("cs-data-layout/native-helpers")
+          targets = [0x007A3B9C, 0x01389BC0, 0x035808B4, 0x0138A16C, 0x035807BC]
+          symbols = (root / "symbol-table.txt").read_text(errors="replace").splitlines()
+          unwind = (root / "arm-unwind.txt").read_text(errors="replace").splitlines()
+          for target in targets:
+              print(f"\n=== target 0x{target:08X} ===")
+              nearest = []
+              for line in symbols:
+                  match = re.search(r"\s([0-9A-Fa-f]{8})\s+\d+\s+FUNC\s", line)
+                  if match:
+                      address = int(match.group(1), 16)
+                      if address <= target:
+                          nearest.append((target-address, line))
+              for _, line in sorted(nearest)[:1]:
+                  print("nearest symbol:", line)
+              # Show unwind entries in a small neighbourhood of the target.
+              selected = [i for i, line in enumerate(unwind)
+                          if re.search(r"0x0*%x\b" % target, line, re.I)]
+              if selected:
+                  for i in selected[:2]:
+                      print("\n".join(unwind[max(0, i-2):min(len(unwind), i+8)]))
+              else:
+                  print("No exact unwind row; neighbouring .ARM.exidx rows:")
+                  rows = []
+                  for i, line in enumerate(unwind):
+                      match = re.search(r"0x([0-9A-Fa-f]{8})", line)
+                      if match:
+                          address = int(match.group(1), 16)
+                          if abs(address-target) < 0x300:
+                              rows.append((abs(address-target), i))
+                  for _, i in sorted(rows)[:8]:
+                      print("\n".join(unwind[max(0, i-1):min(len(unwind), i+3)]))
+          PY
+          find cs-data-layout/native-helpers/resolved -type f -print -exec sed -n '1,180p' {} \;
+
       - name: Screen ILSpy source for unsafe native placeholders
         shell: bash
         run: |

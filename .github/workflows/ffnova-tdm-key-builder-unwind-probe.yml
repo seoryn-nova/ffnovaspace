@@ -1,0 +1,89 @@
+name: FFNOVA TDM Key Builder Call-Target Unwind Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-tdm-key-builder-unwind-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-tdm-key-builder-unwind-probe
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 ARMv7 binary
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+          sparse-checkout-cone-mode: false
+
+      - name: Verify binary and install disassembler
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+
+      - name: Resolve branch-stub target and containing unwind function
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p tdm-key-unwind
+          so=MC2IL_Input/libil2cpp.so
+          arm-linux-gnueabihf-readelf --unwind "$so" > tdm-key-unwind/arm-unwind-index.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          lines = Path("tdm-key-unwind/arm-unwind-index.txt").read_text(errors="replace").splitlines()
+          targets = [0x01389BC0, 0x035908B4, 0x03607D38, 0x03607D5C, 0x03607D68]
+          entries = []
+          for target in targets:
+              candidates = []
+              for i, line in enumerate(lines):
+                  match = re.search(r'0x([0-9A-Fa-f]{8})', line)
+                  if match:
+                      address = int(match.group(1), 16)
+                      if address <= target:
+                          candidates.append((i, address, line))
+              if candidates:
+                  index, address, line = candidates[-1]
+                  entries.append(f"TARGET 0x{target:08X}\nPRECEDING 0x{address:08X} line={index+1}: {line}\n" +
+                                 "\n".join(lines[index:index+6]))
+              else:
+                  entries.append(f"TARGET 0x{target:08X}: no preceding unwind entry")
+          Path("tdm-key-unwind/relevant-unwind.txt").write_text("\n\n".join(entries), encoding="utf-8")
+          print("\n\n".join(entries))
+          PY
+          for range in \
+            "0x03590780:0x03590C80" \
+            "0x03607D00:0x03607DA0" \
+            "0x01389BB0:0x01389BD0" ; do
+            start="${range%%:*}"
+            end="${range##*:}"
+            file="${start#0x}-${end#0x}"
+            arm-linux-gnueabihf-objdump -d --show-raw-insn --start-address="$start" --stop-address="$end" "$so" > "tdm-key-unwind/$file.arm.asm"
+          done
+          cat tdm-key-unwind/relevant-unwind.txt
+          cat tdm-key-unwind/3590780-3590C80.arm.asm
+          cat tdm-key-unwind/3607D00-3607DA0.arm.asm
+
+      - name: Upload function-boundary and call-target evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-tdm-key-builder-unwind-evidence
+          path: tdm-key-unwind/
+          if-no-files-found: error
+          retention-days: 14

@@ -4553,3 +4553,130 @@ NEXT ACTIONS
 
 END CHECKPOINT #79
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #80 — VERSIONED ARMv7 R0 RECEIVER RECOVERY GREEN
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+LATEST ENGINE BASELINE
+- Repository: seoryn-nova/MC2IL-NOVA
+- PR #40 remains OPEN / UNMERGED; GitHub still reports mergeable=false.
+- Latest tested head: fd1049f7cf9542905d345e139e8a858f38b5fd80
+- CI #816 / run 52307649873: COMPLETED SUCCESS.
+  * Build succeeded across supported target frameworks.
+  * MC2IL.Core.Tests: 463 passed, 0 failed, 1 skipped.
+  * LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+  * Total: 489 tests; 488 succeeded, 0 failed, 1 skipped.
+
+ENGINE CHANGE — ARMv7 IGNORED INSTANCE RECEIVER
+- File: MC2IL.Core/Analysis/UnusedReceiverRecovery.cs
+- The prior recognizer only matched a literal register name "R0" and only
+  treated Register operands/destinations as R0 reads/writes.
+- Real ARMv7 method lifting uses SSA locals backed by versioned names such as
+  r0_v67. The recognizer therefore missed a real overwrite of R0 in
+  COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName.
+- Updated recognition:
+  * Detects R0-backed LocalVariable operands and memory/address operands.
+  * Treats Register or LocalVariable backed by r0_vN as an R0 definition.
+  * Skips destination definitions when checking source reads.
+  * Accepts only numeric suffixes after r0_v; unrelated register names remain
+    unrecognized.
+  * The ARMv7 use remains restricted to the known call path:
+    GetShopConfigRes -> TDMLikeShopConfigDataManager::GetTDMLikeConfigName.
+- Regression tests added:
+  * Versioned R0 destination overwritten before later call is safe.
+  * Reading a versioned incoming R0 value before overwrite remains rejected.
+- CI validates these tests. This is not yet proof that the regenerated game
+  C# method has passed the source-quality gate; the new game run below is
+  the real-binary validation.
+
+OTHER GREEN ENGINE WORK ALREADY PRESENT
+- STRD/STRH post-index register-offset stores.
+- Bounded legal LDRD post-index Rn == Rt forms from Player::UpdateBuffBehaivor.
+- Unconditional BX register tail-branch termination to avoid treating literal
+  pool data after BX r2/r3/ip as instructions.
+- Fingerprint-gated ARMv7 class-init guard/static_fields recovery for Unity
+  2018.4 / metadata 24.1.
+
+GAME WORKFLOWS PINNED TO fd1049f...
+All ten FFNOVA recovery workflow files now use exactly:
+  fd1049f7cf9542905d345e139e8a858f38b5fd80
+Files:
+  1. ffnova-clash-squad-logic-recovery.yml
+  2. ffnova-combat-damage-recovery.yml
+  3. ffnova-fast-critical-logic-recovery.yml
+  4. ffnova-priority-method-matrix.yml
+  5. ffnova-cowgameentry-full-recovery.yml
+  6. ffnova-uibase-controller-startup-recovery.yml
+  7. ffnova-uilaunchercontroller-startup-recovery.yml
+  8. ffnova-uibase-scene-lifecycle-recovery.yml
+  9. ffnova-gameplay-core-recovery.yml
+ 10. ffnova-csharp-complete-recovery.yml
+
+FRESH REAL-GAME RUNS — STATUS AT CHECKPOINT
+- Clash Squad logic #66: 52308496717 — QUEUED / jobs building.
+- Gameplay core #18: 52308437412 — IN PROGRESS.
+- COWGameEntry full class #14: 52308427416 — IN PROGRESS.
+- Priority room/map matrix #50: 52308396546 — IN PROGRESS.
+- Fast critical logic #14: 52308386097 — PENDING.
+- Combat damage #15: 52308375192 — PENDING.
+- UIBaseController startup #11: 52308686274 — IN PROGRESS.
+- UILauncherController startup #11: 52308696817 — IN PROGRESS.
+- UIBaseScene lifecycle #18: 52308705183 — IN PROGRESS.
+- Complete Assembly-CSharp 16-shard run #56: 52308446785 — IN PROGRESS.
+- Repository integrity #902 / ID 52308705246 was running; earlier sequential
+  workflow pushes cancelled intermediate integrity-only checks. The actual
+  recovery workflows above have been launched independently.
+
+PREVIOUS REAL GAME RESULT — DO NOT CONFUSE WITH RUN #66
+- Clash Squad #64 on older engine c0b7b488... completed with:
+  CLEAR_STATIC_SCREEN:
+    * COW.RoomCreateRuleDataManager::GetFirstMapConfig
+    * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID
+    * COW.CSSharedItemDataManager::FindBattleFlagConfigDataByLinkID
+  BLOCKED:
+    * GetCSShopWeaponList: 1 stack-category mismatch, 1 raw-pointer pattern.
+    * GetTDMLikeConfigName: 1 stack-category mismatch, 2 raw-pointer patterns.
+    * GetShopConfigRes: 1 stack-category mismatch, 0 raw-pointer patterns.
+    * InitDefaultCSSettingFromConfig: 14 stack mismatches, 17 raw pointers,
+      6 native static fallbacks.
+- The latest R0 SSA recognizer is intended to address GetShopConfigRes's
+  wrong receiver conversion. Only run #66 on fd1049 can confirm whether the
+  output is now this.GetTDMLikeConfigName(...) and clears the method gate.
+- GetCSShopWeaponList still exposes a cctor class-flag read at Il2CppClass
+  +0xBF through a surviving phi feeding a later unresolved native helper call.
+  Do not remove that load until the helper's parameter use and phi dataflow
+  are proven safe. Keep its source gate blocked for now.
+
+EARLIER VERIFIED METHOD
+- COW.RoomCreateRuleDataManager::GetFirstMapConfig on the preceding green
+  c0b7 run was CLEAR_STATIC_SCREEN: zero stack mismatches, zero raw pointer
+  dereferences, zero native static fallbacks, zero NI. Its .cctor also
+  recovered with zero NI / no CIL stack failure.
+- The static constructor's original behavior must remain preserved; do not
+  substitute a no-op or strip its CSSHOP_ITEM_TYPETAB assignment.
+
+RELEASE VERDICT
+- Engine CI is green and the ARMv7 receiver recognizer now understands the
+  register-SSA representation used by real code.
+- Several Clash Squad methods have already passed the conservative C# screen,
+  but key shop/default-settings methods remain blocked pending the new runs.
+- No complete Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android
+  APK launch, native Garena login, complete online Clash Squad match or full
+  Battle Royale match has been demonstrated.
+- Investor full-game acceptance remains unmet. Do not report FFNOVA as
+  playable until APK and full online match acceptance gates pass.
+
+NEXT ACTIONS
+1. Inspect Clash Squad #66's GetShopConfigRes and GetTDMLikeConfigName artifacts.
+2. Compare the method body before/after the versioned-R0 receiver rewrite.
+3. Inspect gameplay/priority/startup/full shard run artifacts on fd1049.
+4. Fix the specific remaining IL2CPP class-field and value-type stack blockers
+   only when supported by native and metadata evidence.
+5. Only integrate source that passes method static screening, GUID and
+   serialized-reference checks, full Unity build, and runtime tests.
+
+END CHECKPOINT #80
+======================================================================

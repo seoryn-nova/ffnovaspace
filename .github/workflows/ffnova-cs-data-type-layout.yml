@@ -101,7 +101,7 @@ jobs:
             --output-as csharp \
             --output-as dll_il_recovery \
             --csharp-assemblies GCommon \
-            --recover-only "COW.GameVarDef" \
+            --recover-only "GameVarDef" \
             --output-to cs-data-layout/gamevar/source \
             > cs-data-layout/gamevar/recovery.log 2>&1
           code=$?

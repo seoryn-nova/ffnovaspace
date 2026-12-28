@@ -81,6 +81,10 @@ jobs:
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x007EF458 --stop-address=0x007EF468 "$so" \
             > "$out/aeabi-idiv0.arm.asm"
+          arm-linux-gnueabihf-objdump -d -M force-thumb --show-raw-insn \
+            --start-address=0x007EF458 --stop-address=0x007EF468 "$so" \
+            > "$out/aeabi-idiv0.thumb.asm"
+          arm-linux-gnueabihf-readelf -x .text "$so" > "$out/text-section-hex.txt"
           arm-linux-gnueabihf-objdump -d --show-raw-insn \
             --start-address=0x005802B8 --stop-address=0x005802C8 "$so" \
             > "$out/aeabi-idiv0.plt.asm"

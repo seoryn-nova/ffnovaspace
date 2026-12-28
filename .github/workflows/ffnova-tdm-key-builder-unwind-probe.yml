@@ -131,7 +131,80 @@ jobs:
             file="${start#0x}-${end#0x}"
             arm-linux-gnueabihf-objdump -d --show-raw-insn --start-address="$start" --stop-address="$end" "$so" > "tdm-key-unwind/$file.arm.asm"
           done
-          arm-linux-gnueabihf-readelf --unwind "$so" > tdm-key-unwind/readelf-unwind-full.txt 2>&1 || true
+          # Extract exact function bytes for the two libc++ string conversion/free helpers.
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          data=Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          shoff=struct.unpack_from("<I",data,32)[0]
+          shentsize,shnum,shstrndx=struct.unpack_from("<HHH",data,46)
+          sh=[]
+          for i in range(shnum):
+              values=struct.unpack_from("<IIIIIIIIII",data,shoff+i*shentsize)
+              sh.append({"nameoff":values[0],"type":values[1],"addr":values[3],"offset":values[4],"size":values[5]})
+          ns=sh[shstrndx]; strings=data[ns["offset"]:ns["offset"]+ns["size"]]
+          for s in sh:
+              e=strings.find(b"\\0",s["nameoff"])
+              s["name"]=strings[s["nameoff"]:e].decode("ascii","replace")
+          funcs=[("native-string-free",0x00795294,12),("uint-to-native-string",0x007952A0,124),("runtime-helper",0x00797C78,244)]
+          out=Path("tdm-key-unwind/helper-bytes");out.mkdir(parents=True,exist_ok=True)
+          for name,address,length in funcs:
+              sec=next((s for s in sh if s["addr"]<=address and address+length<=s["addr"]+s["size"]),None)
+              if sec is None:
+                  raise SystemExit(f"Function {name} at 0x{address:08X} not file-backed")
+              offset=sec["offset"]+address-sec["addr"]
+              raw=data[offset:offset+length]
+              (out/f"{name}.bin").write_bytes(raw)
+              decoded=bytes(b^0x1f for b in raw)
+              (out/f"{name}.xor1f.bin").write_bytes(decoded)
+              print(json.dumps({"name":name,"address":f"0x{address:08X}","length":length,"section":sec["name"],"file_offset":f"0x{offset:X}","raw_hex":raw.hex(),"xor1f_hex":decoded[:32].hex()}))
+          PY
+          for spec in "native-string-free:00795294:12" "uint-to-native-string:007952A0:124" "runtime-helper:00797C78:244"; do
+            name="${spec%%:*}"
+            rest="${spec#*:}"
+            address="${rest%%:*}"
+            for suffix in "" ".xor1f"; do
+              input="tdm-key-unwind/helper-bytes/$name$suffix.bin"
+              arm-linux-gnueabihf-objdump -D -b binary -m arm --adjust-vma=0x$address --show-raw-insn "$input" > "tdm-key-unwind/helper-bytes/$name$suffix.arm.asm"
+              arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb --adjust-vma=0x$address --show-raw-insn "$input" > "tdm-key-unwind/helper-bytes/$name$suffix.thumb.asm"
+            done
+          done
+          arm-linux-gnueabihf-readelf -rW "$so" > tdm-key-unwind/relocations.txt
+          grep -i -B2 -A3 '0413d930' tdm-key-unwind/relocations.txt > tdm-key-unwind/tdm-compose-relocation.txt || true
+          arm-linux-gnueabihf-readelf -sW "$so" > tdm-key-unwind/symbols.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          lines=Path("tdm-key-unwind/symbols.txt").read_text(errors="replace").splitlines()
+          addresses=[0x795294,0x7952A0,0x797C78,0x413D930]
+          found=[]
+          for address in addresses:
+              matches=[]
+              for line in lines:
+                  m=re.match(r"\\s*\\d+:\\s+([0-9A-Fa-f]+)\\s+(\\d+)\\s+\\w+\\s+\\w+\\s+\\w+\\s+(\\w+)\\s+(.+)",line)
+                  if m:
+                      value=int(m.group(1),16)
+                      if abs(value-address)<=0x100:
+                          matches.append(line)
+              found.append({"target":f"0x{address:08X}","symbols":matches[:20]})
+          Path("tdm-key-unwind/nearby-symbols.json").write_text(__import__("json").dumps(found,indent=2))
+          print(Path("tdm-key-unwind/nearby-symbols.json").read_text())
+          PY
+          echo "=== relocation for indirect string combiner ==="
+          cat tdm-key-unwind/tdm-compose-relocation.txt
+          echo "=== uint-to-string ARM ==="
+          cat tdm-key-unwind/helper-bytes/uint-to-native-string.arm.asm
+          echo "=== uint-to-string Thumb ==="
+          cat tdm-key-unwind/helper-bytes/uint-to-native-string.thumb.asm
+          echo "=== XOR-decoded uint-to-string ARM ==="
+          cat tdm-key-unwind/helper-bytes/uint-to-native-string.xor1f.arm.asm
+          echo "=== XOR-decoded uint-to-string Thumb ==="
+          cat tdm-key-unwind/helper-bytes/uint-to-native-string.xor1f.thumb.asm
+          echo "=== string free helper ==="
+          cat tdm-key-unwind/helper-bytes/native-string-free.arm.asm
+          echo "=== runtime helper Thumb ==="
+          cat tdm-key-unwind/helper-bytes/runtime-helper.thumb.asm
+                    arm-linux-gnueabihf-readelf --unwind "$so" > tdm-key-unwind/readelf-unwind-full.txt 2>&1 || true
           echo "=== exidx-derived function boundaries ==="
           cat tdm-key-unwind/exidx-function-boundaries.json
           echo "=== branch stub ==="

@@ -1,0 +1,95 @@
+name: FFNOVA Player Terminal Predicate Native Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ffnova-player-terminal-predicate-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-player-terminal-predicate-probe
+  cancel-in-progress: false
+
+jobs:
+  disassemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pinned Free Fire 1.62.2 native binary
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+          sparse-checkout-cone-mode: false
+
+      - name: Verify original binary and install ARM disassembler
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+
+      - name: Disassemble methods blocked by terminal predicated groups
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p terminal-predicate-probe
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
+
+          binary = "MC2IL_Input/libil2cpp.so"
+          methods = [
+              ("Player_CheckActSkillCanCast", 0x0086F0DC, 224, 0x0086F1B8),
+              ("Player_GetSightingState", 0x0084B6C4, 200, 0x0084B788),
+              ("Player_CastSkillByIndex", 0x0086EEF8, 268, 0x0086F000),
+              ("Player_ReloadWeapon", 0x0084DB80, 248, 0x0084DC74),
+              ("Player_OnReloadingNoBullet", 0x0084B478, 584, 0x0084B6BC),
+              ("Player_RequestStartSkateboarding", 0x008873D4, 544, 0x008875F0),
+              ("PlayerNetwork_SyncStartGrenade", 0x00C427FC, 352, 0x00C42958),
+              ("PlayerReaper_WUnknown", 0x00B53524, 428, 0x00B536CC),
+              ("UIHudCSFaction_OnPhaseChanged", 0x0111AC94, 264, 0x0111AD98),
+          ]
+          root = Path("terminal-predicate-probe")
+          manifest = []
+          for name, start, size, blocked in methods:
+              end = start + size
+              output = root / f"{name}.arm.asm"
+              command = [
+                  "arm-linux-gnueabihf-objdump", "-d", "--show-raw-insn",
+                  f"--start-address=0x{start:08X}",
+                  f"--stop-address=0x{end:08X}", binary
+              ]
+              result = subprocess.run(command, check=True, text=True, capture_output=True)
+              output.write_text(result.stdout, encoding="utf-8")
+              tail = result.stdout.splitlines()[-28:]
+              manifest.append({
+                  "method": name,
+                  "start": f"0x{start:08X}",
+                  "end": f"0x{end:08X}",
+                  "blocked_instruction_address": f"0x{blocked:08X}",
+                  "disassembly": output.name,
+                  "tail": tail,
+              })
+              print(f"\n### {name} [{start:#010x}, {end:#010x}) blocked={blocked:#010x}")
+              print("\n".join(tail))
+          import json
+          (root / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          PY
+          arm-linux-gnueabihf-readelf -lW MC2IL_Input/libil2cpp.so > terminal-predicate-probe/program-headers.txt
+          arm-linux-gnueabihf-readelf -SW MC2IL_Input/libil2cpp.so > terminal-predicate-probe/sections.txt
+
+      - name: Upload native predicate evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-player-terminal-predicate-native-probe
+          path: terminal-predicate-probe/
+          if-no-files-found: error
+          retention-days: 14

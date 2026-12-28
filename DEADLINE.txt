@@ -4039,3 +4039,109 @@ promised as certain until APK and real multiplayer acceptance gates pass.
 
 END CHECKPOINT #74
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #75 — POST-INDEX ENGINE GREEN; UIBASESCENE RECOVERY REVALIDATED
+Date: 2026-12-28 06:50 UTC (Africa/Algiers)
+======================================================================
+
+ENGINE TEST RESULT
+- Engine PR #40 head: 239d6d27e220fa9641143850d9aa5980e894f3b6.
+- CI #766 / run 52241432471 completed SUCCESS.
+- MC2IL.Core.Tests: 442 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Total: 467 passed, 0 failed, 1 skipped (468 test cases).
+- Exact original Free Fire 1.62.2 ARMv7 fixtures:
+    STRD post-index register-offset: FC010000
+    STRH post-index register-offset: B8030000
+  now pass regression tests with base/offset snapshots, transfer order and
+  negative writeback validated.
+- PR #40 remains OPEN and GitHub still reports mergeable=false. Do not merge
+  until mergeability/conflicts are resolved and reviewed.
+
+LATEST UIBASESCENE RESULT ON THE SAME ENGINE
+- FFNOVA UIBaseScene lifecycle run #12: 52242012819 COMPLETED SUCCESS.
+- Artifact: 18028711326 (ffnova-ui-base-scene-lifecycle-1-62-2).
+- Recovery audit:
+    Generated CIL bodies: 9
+    Methods with NotImplemented instructions: 0
+    Methods with CIL stack-audit failures: 0
+    Methods with analysis warnings: 1
+    Unsupported instruction samples: 0
+    Metadata method definitions expected/audited: 86,752 / 86,752
+- Method-scoped C# screens:
+    CLEAR_STATIC_SCREEN:
+      GCommon.UIBaseScene::IsDuringSceneDestroy
+      GCommon.UIBaseScene::OnInit
+      GCommon.UIBaseScene::OnDestory
+    BLOCKED:
+      .ctor — raw pointers/static addresses
+      Destory — Unsafe.Read/raw pointers/static addresses
+      Init — stack category mismatches plus raw pointers/static addresses
+      RemoveRootController — raw pointers/static addresses
+    NO_SOURCE:
+      .cctor
+- Artifact download was inspected. This is a narrow lifecycle class result;
+  it is not a full Unity compile or proof of launcher scene/runtime operation.
+
+GAME RECOVERY WORKFLOW IMPROVEMENTS
+- The focused combat workflow now asks for both C# and DLL/CIL recovery output,
+  and extracts PlayerAttributes::GetSpeedByType from recovery-audit.json:
+  status, native pointer, raw-byte count, ISIL/CIL counts, exact
+  NotImplementedInstructionCount and unsupported instruction samples.
+- The same workflow retains a method-level C# static screen. This avoids
+  relying on C# text scans alone to infer whether the two original ARM
+  instructions disappeared.
+- New focused combat run #9, ID 52242311062, was PENDING at checkpoint.
+  It supersedes the cancelled previous attempt and is intended to verify
+  the exact PlayerAttributes method on engine 239d6d27...
+- Gameplay-core workflow now records its own
+  player-attributes-speed-audit.json and is pinned to 239d6d27...
+- The complete sharded Assembly-CSharp workflow and the targeted CS/startup
+  workflows are also pinned to the same CI-green engine commit.
+
+CURRENT 239d6d27 GAME RECOVERY RUNS
+- Complete Assembly-CSharp 16-shard run #50 ID 52242037184:
+  IN PROGRESS; type discovery / MC2IL build stage.
+- Gameplay-core run #12 ID 52242019470: PENDING at checkpoint.
+- Priority room/map matrix #44 ID 52241985481: IN PROGRESS; MC2IL build.
+- Clash Squad logic #53 ID 52241962660: QUEUED / jobs beginning.
+- COWGameEntry class #8 ID 52241991778: IN PROGRESS; MC2IL build.
+- UIBaseController startup #5 ID 52241998999: IN PROGRESS / queued runner.
+- UILauncherController startup #5 ID 52242005159: IN PROGRESS; MC2IL build.
+- UIBaseScene lifecycle #12 ID 52242012819: SUCCESS as above.
+- Fast critical logic #8 ID 52241976921: PENDING.
+- Focused combat #9 ID 52242311062: PENDING.
+- Repository integrity runs were auto-cancelled by rapid sequential workflow
+  file pushes; recovery jobs listed above were independently launched. Check
+  current branch integrity before any source integration.
+
+WORKFLOW FILES PINNED TO THE CURRENT GREEN ENGINE
+1. ffnova-clash-squad-logic-recovery.yml
+2. ffnova-combat-damage-recovery.yml
+3. ffnova-fast-critical-logic-recovery.yml
+4. ffnova-priority-method-matrix.yml
+5. ffnova-cowgameentry-full-recovery.yml
+6. ffnova-uibase-controller-startup-recovery.yml
+7. ffnova-uilaunchercontroller-startup-recovery.yml
+8. ffnova-uibase-scene-lifecycle-recovery.yml
+9. ffnova-gameplay-core-recovery.yml
+10. ffnova-csharp-complete-recovery.yml
+
+ALL USE:
+  239d6d27e220fa9641143850d9aa5980e894f3b6
+
+RELEASE STATUS
+- Engine/unit-test progress is verified.
+- The latest UIBaseScene CIL recovery is verified but key methods remain
+  blocked by pointer/static layout and one Init stack category problem.
+- The actual GetSpeedByType before/after machine recovery count is pending.
+- The fresh player/combat/CS and 16-shard results are pending.
+- No full Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android APK
+  launch, native Garena login, full Clash Squad match or full Battle Royale
+  match has been verified. The investor's full-game scope remains unsatisfied.
+- Keep Jan 4, 2027 marked high risk until real APK and multiplayer gates pass.
+
+END CHECKPOINT #75
+======================================================================

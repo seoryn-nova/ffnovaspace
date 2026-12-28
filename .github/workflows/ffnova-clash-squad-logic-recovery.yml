@@ -41,7 +41,8 @@ jobs:
             audit_selector: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
           - name: tdm_shop_config_name
             type: "COW.TDMLikeShopConfigDataManager"
-            selectors: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
+            selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes,COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
+            audit_selector: "COW.TDMLikeShopConfigDataManager::GetTDMLikeConfigName"
           - name: tdm_shop_config_resource
             type: "COW.TDMLikeShopConfigDataManager"
             selectors: "COW.TDMLikeShopConfigDataManager::GetShopConfigRes"

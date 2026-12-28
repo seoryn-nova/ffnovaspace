@@ -49,14 +49,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 899a6235a89230209bdc9db214619924071f6779
+          ref: e1cb21a17a6ef75a3fe96daef61250bd19bf2d0d
           path: mc2il
 
       - name: Verify MC2IL revision
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "899a6235a89230209bdc9db214619924071f6779"
+          test "$(git -C mc2il rev-parse HEAD)" = "e1cb21a17a6ef75a3fe96daef61250bd19bf2d0d"
 
       - name: Verify pinned Free Fire 1.62.2 ARMv7 inputs
         shell: bash

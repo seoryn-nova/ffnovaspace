@@ -65,6 +65,37 @@ jobs:
       - name: Build MC2IL
         run: dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
+      - name: Disassemble unresolved ARMv7 helpers and metadata slots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-out/armv7-native-diagnostics
+          apk="free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk"
+          so="recovery-out/armv7-native-diagnostics/libil2cpp.so"
+          unzip -p "$apk" lib/armeabi-v7a/libil2cpp.so > "$so"
+          if ! command -v llvm-objdump >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y llvm
+          fi
+          {
+            echo "APK: $apk"
+            sha256sum "$so"
+            readelf -h "$so" | sed -n '1,24p'
+            echo
+            echo "=== LOAD SEGMENTS ==="
+            readelf -l "$so"
+            echo
+            echo "=== HELPER 0x00765E50 (candidate metadata initializer) ==="
+            llvm-objdump -d --triple=armv7-linux-gnueabihf --start-address=0x00765E30 --stop-address=0x00765F10 "$so"
+            echo
+            echo "=== HELPER 0x0078F71C (candidate runtime/class initializer) ==="
+            llvm-objdump -d --triple=armv7-linux-gnueabihf --start-address=0x0078F6FC --stop-address=0x0078F7FC "$so"
+            echo
+            echo "=== GENERIC TARGET 0x0328A454 ==="
+            llvm-objdump -d --triple=armv7-linux-gnueabihf --start-address=0x0328A434 --stop-address=0x0328A4F4 "$so"
+          } > recovery-out/armv7-native-diagnostics/native-helper-disassembly.txt 2>&1
+          cat recovery-out/armv7-native-diagnostics/native-helper-disassembly.txt
+
       - name: Recover selected methods
         timeout-minutes: 60
         shell: bash

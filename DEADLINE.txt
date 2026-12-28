@@ -3836,3 +3836,77 @@ Next:
 
 END CHECKPOINT #73
 ======================================================================
+ 
+======================================================================
+CHECKPOINT #73 — LDRH + SMMUL ENGINE GREEN; PLAYER CIL/AUDIT IMPROVING
+Date: 2026-12-28 (UTC)
+
+MC2IL engine candidate:
+  - Head 490a739d09c1a515703c3830440fed8b453f33e3 on
+    ffnova-systems-recovery-20261227.
+  - CI #759 (ID 52217769408) COMPLETED SUCCESS: build passed, 463 tests
+    succeeded, 0 failed, 1 skipped. Includes SMMUL tests over five actual
+    Free Fire 1.62.2 ARMv7 encodings.
+  - The preceding LDRH pre-index register writeback support was separately
+    verified in CI #756 (ID 52216788019): 458 succeeded, 0 failed, 1 skipped.
+  - SMMUL is emitted as signed I32->I64 extensions, signed 64-bit multiply,
+    arithmetic shift-right 32, and I64->I32 wrap. Tests validate the exact
+    op sequence and all five observed native bytes.
+  - SMMUL change is now engine-CI-green. It still needs game-based recovery
+    revalidation before the output can be regarded as behaviorally complete.
+  - PR #40 remains OPEN / NOT MERGED:
+    https://github.com/seoryn-nova/MC2IL-NOVA/pull/40
+
+FFNOVA run #8 results on the previous LDRH-green engine e1cb21a...:
+  - 113 types, 2,134 expected/audited metadata methods, no missing/unexpected.
+  - Statuses: Generated 1,965; GeneratedWithNotImplemented 51;
+    GeneratedWithWarnings 101; NoManagedBody 17. Problematic method rows: 152.
+  - Compared to focused run #7 (engine 899a): Generated +1; NI -1;
+    warnings unchanged; stack-category mismatch comments 6,709 -> 6,137;
+    Unsafe.Read 1,649 unchanged; null pointer dereferences 3 unchanged;
+    native pointer fallbacks 4,042 -> 4,040.
+  - The quality screen remains BLOCKED, so the run is not integration-ready.
+  - Player/PlayerNetwork high priority functions are largely translated; the
+    remaining STRD base/writeback overlap in Player::UpdateKinematics is
+    architecturally UNPREDICTABLE and remains explicitly unsupported.
+
+New reruns pinned to engine 490a739d...:
+  - Full Assembly-CSharp run #47, ID 52218282355:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52218282355
+  - Focused player/combat/CS run #9, ID 52218287784:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52218287784
+  - CS essentials run #16, ID 52218293302:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52218293302
+  - These workflows now point to exact engine hash 490a739d... . Full workflow
+    changed in commit 438870f75bf12e6243aa39843dcb6e496137f6f0; focused in
+    commit ff685cb1b46a74d700174f0cb1dd7e3e213cdfe8; CS in
+    commit d22a86b4188f2aaa4eb03e56caf13d8abff2ff2e.
+
+Other confirmed game evidence:
+  - Previous CS run #15 (ID 52217269077) succeeded all 4 essential method jobs
+    on engine e1cb21a...; run #16 repeats on new SMMUL engine.
+  - Full run #46 (ID 52217258055) and focused run #8 (ID 52217263459) used
+    LDRH-green engine e1cb21a..., before SMMUL; shard #1 audit remains quality
+    blocked. These are baselines only, not the current 490a739d reruns.
+
+Next actions:
+  1. Inspect focused run #9 and full run #47. Specifically confirm the five
+     SMMUL instructions disappear from PlayerAudioComponent/Player shards and
+     the single LDRH pre-index writeback no longer appears in NotImplemented.
+  2. Compare stack-category counts, Unsafe.Read, native fallback and null
+     dereference counts; keep quality gates strict.
+  3. Inspect remaining GeneratedWithNotImplemented by owner and exact opcode.
+     Do not approximate architecturally UNPREDICTABLE stores or terminal
+     predicated blocks without validated control-flow semantics.
+  4. After clean method/source audits, restore original Unity GUIDs and
+     serialized refs; then run Unity 2018.4.11f1 import/compile, Launcher smoke,
+     Play Mode, APK, server reachability and live multiplayer device tests.
+
+Investor scope remains complete playable Free Fire 1.62.2-equivalent client;
+only main Store and Luck Royale are excluded. Clash Squad in-round buying stays
+included. No Unity runtime, playable APK, original Garena login, synchronized
+live combat, complete CS match or BR session is verified. Jan 4, 2027 remains
+not credible as a delivery commitment until these runtime gates are proven.
+
+END CHECKPOINT #73
+======================================================================

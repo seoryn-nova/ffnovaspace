@@ -3910,3 +3910,132 @@ not credible as a delivery commitment until these runtime gates are proven.
 
 END CHECKPOINT #73
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #74 — ARMv7 POST-INDEX STORES GREEN; FULL RECOVERY RERUNS
+Date: 2026-12-28 06:47 UTC (Africa/Algiers)
+======================================================================
+
+INVESTOR ACCEPTANCE
+- Full playable Free Fire 1.62.2-equivalent game remains required.
+- Only the main Store and Luck Royale are excluded.
+- Clash Squad in-round weapon purchasing remains included.
+- Seven-day target window from 2026-12-28 is 2027-01-04.
+- The game is NOT yet a verified playable release. No Unity full-project
+  compile, Launcher Play Mode, device APK launch, native Garena login,
+  complete CS match or BR match has been demonstrated.
+
+ENGINE — LATEST VERIFIED CI
+- Repository: seoryn-nova/MC2IL-NOVA.
+- PR #40 remains OPEN / NOT MERGED.
+- Latest tested PR head: 239d6d27e220fa9641143850d9aa5980e894f3b6.
+- CI #766: run ID 52241432471 COMPLETED SUCCESS.
+- Build succeeded with 0 errors.
+- MC2IL.Core.Tests: 442 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Combined: 467 passed, 0 failed, 1 skipped (468 total).
+- Run link: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52241432471
+- This is engine/unit-test validation. It does not prove complete game recovery,
+  Unity compatibility, or gameplay equivalence.
+
+NEW ARMv7 WORK COMPLETED
+- Implemented bounded support for post-index register-offset STRD and STRH
+  store forms in MC2IL.Core/InstructionSets/ArmV7InstructionSet.cs.
+- The implementation snapshots the offset register before the store/writeback,
+  preserves the original base address for STRD when the base aliases a source
+  register, performs add/sub writeback after the memory store, and deliberately
+  keeps unsupported shifted offsets / risky load-overwrite-base cases rejected.
+- Added regression fixtures using the exact Free Fire 1.62.2 native bytes from
+  PlayerAttributes::GetSpeedByType:
+    * FC010000 at VA 0x00C2E3C0: STRD r0,r1,[r0],-ip
+    * B8030000 at VA 0x00C2E3D0: STRH r0,[r0],-r8
+- Tests assert memory write order, original address, low/high doubleword
+  offsets, writeback direction and access widths. Predicated instruction test
+  fixtures include a following unconditional NOP to provide a valid in-method
+  fallthrough.
+- Latest engine change is CI-green at the commit above; keep PR #40 unmerged
+  until conflicts and mergeability are separately resolved.
+
+FFNOVA WORKFLOW PINNING
+- Ten recovery workflow files now reference the exact CI-green engine commit
+  239d6d27... (not the older a025/490a baselines):
+    1. ffnova-clash-squad-logic-recovery.yml
+    2. ffnova-combat-damage-recovery.yml
+    3. ffnova-fast-critical-logic-recovery.yml
+    4. ffnova-priority-method-matrix.yml
+    5. ffnova-cowgameentry-full-recovery.yml
+    6. ffnova-uibase-controller-startup-recovery.yml
+    7. ffnova-uilaunchercontroller-startup-recovery.yml
+    8. ffnova-uibase-scene-lifecycle-recovery.yml
+    9. ffnova-gameplay-core-recovery.yml
+   10. ffnova-csharp-complete-recovery.yml (16-shard Assembly-CSharp run).
+- The focused combat workflow now also recovers and audits
+  COW.GamePlay.PlayerAttributes::GetSpeedByType.
+- The gameplay-core workflow now writes a method-level
+  player-attributes-speed-audit.json containing status, exact native pointer,
+  raw-byte count, ISIL/CIL counts, NotImplemented count and unsupported samples;
+  it also stores a method-scoped C# static-screen report.
+- The full sharded Assembly-CSharp workflow pin was updated in all four engine
+  checkout/verification references to 239d6d27...
+
+LATEST REAL-GAME RECOVERY RUNS (ALL PINNED TO 239d6d27...):
+- Combat damage / PlayerAttributes focused run #8:
+  ID 52241969847 — PENDING at checkpoint.
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52241969847
+- Gameplay core player/combat/CS run #12:
+  ID 52242019470 — PENDING at checkpoint.
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52242019470
+- Full Assembly-CSharp 16-shard recovery run #50:
+  ID 52242037184 — IN PROGRESS; exact IL2CPP type discovery underway.
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52242037184
+- Clash Squad logic run #53:
+  ID 52241962660 — QUEUED / recovery jobs starting.
+- Priority room/map matrix run #44:
+  ID 52241985481 — IN PROGRESS; MC2IL build underway.
+- COWGameEntry full-class run #8:
+  ID 52241991778 — IN PROGRESS; MC2IL build underway.
+- UIBaseController startup run #5:
+  ID 52241998999 — QUEUED / build starting.
+- UILauncherController startup run #5:
+  ID 52242005159 — IN PROGRESS; MC2IL build underway.
+- UIBaseScene lifecycle run #12:
+  ID 52242012819 — IN PROGRESS; MC2IL build underway.
+- Fast critical logic run #8:
+  ID 52241976921 — PENDING at checkpoint.
+
+PREVIOUS EVIDENCE — NOT CURRENT-RUN RESULTS
+- UIBaseScene run #10 on the earlier a025 engine completed successfully:
+  8/8 CIL bodies, zero analysis/codegen failures. Three lifecycle methods
+  passed the static method screen; remaining members were blocked by native
+  pointer/static-layout or stack issues and were not integrated.
+- Room/map priority run #42 on an earlier engine produced 5 clear and 5
+  blocked method-level static screens. This is a prior baseline, not the
+  result of run #44.
+- Earlier gameplay-core audit on a025 reported 2,134 metadata methods for
+  selected player/combat/CS types, with no missing metadata entries, but
+  149 codegen/stack failures and a blocked conservative C# screen.
+- The current runs above are revalidating these areas on 239d6d27..., so do
+  not copy earlier counts into the latest run summaries.
+
+INTEGRATION / RELEASE GATES STILL OPEN
+1. Inspect the targeted GetSpeedByType run and confirm whether the two
+   STRD/STRH NotImplemented markers are eliminated in actual Free Fire recovery.
+2. Review all current 239d6d27... workflow artifacts; prioritize startup,
+   player, movement, combat, CS and BR dependency closures.
+3. Resolve actual raw-pointer/static-field layout and CIL stack-category blockers
+   only from binary/metadata evidence; do not relax static gates to force green.
+4. Restore only audited source with original Unity GUIDs and serialized references.
+5. Run full Unity 2018.4.11f1 import/compile and Launcher scene-open smoke test.
+6. Build an Android ARMv7 APK and prove login, full mode/match lifecycle,
+   movement/combat replication, reconnect and match completion on real devices.
+
+CURRENT VERDICT
+The engine now has a verified incremental ARMv7 improvement and a green CI
+suite. The updated real-game recovery runs have started, including a fresh
+16-shard full Assembly-CSharp audit. However, the full Unity/game runtime is
+still NOT demonstrated; January 4 remains a high-risk target and must not be
+promised as certain until APK and real multiplayer acceptance gates pass.
+
+END CHECKPOINT #74
+======================================================================

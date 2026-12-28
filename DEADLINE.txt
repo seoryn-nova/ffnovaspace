@@ -4999,3 +4999,135 @@ RELEASE VERDICT
 
 END CHECKPOINT #83
 ======================================================================
+
+======================================================================
+CHECKPOINT #84 — FINAL DEAD CLASS-INIT FLAG CLEANUP; ENGINE CI GREEN
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+LATEST ENGINE
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Latest tested head: 9b874546be30ddf1ebc7b4d9959bfb519e726f3c
+- CI run #836 / ID 52328800130: SUCCESS.
+- Build succeeded.
+- MC2IL.Core.Tests: 469 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Total 495; 494 passed, 0 failed, 1 skipped.
+- CI #835 / ID 52328049828 on 460ff6e also passed with the new flag-load
+  regression test before the final MethodAnalysisContext hook.
+
+LATEST ENGINE FIX — DEAD IL2CPP CLASS-INIT FLAG
+- Files:
+  * MC2IL.Core/Analysis/MetadataResolver.cs
+  * MC2IL.Core/Model/Contexts/MethodAnalysisContext.cs
+  * MC2IL.Core.Tests/Analysis/GuardRemovalSafetyTests.cs
+- Proven issue from real Free Fire 1.62.2 GetCSShopWeaponList run #73:
+  * cctor guard remover excised the two branch regions and logged the has_cctor
+    byte load at class+0xBF as ARMV7_CCTOR_REMOVE.
+  * one register phi at the merge still carried that flag value into a native
+    null-helper call that was only converted to managed Throw much later,
+    after type inference.
+  * no second DCE pass followed the late throw transform, so the phi/read
+    remained and ILSpy emitted uint num = byte read from Il2CppClass+191.
+- Added a strict post-null-throw DCE pass:
+  * run normal DCE to prune dead phis/temporaries after the late throw.
+  * find only Move local, [RuntimeClassLocal + 0xBF] byte loads where:
+      - target is ARMv7;
+      - metadata version is exactly 24.1;
+      - access width is exactly one byte;
+      - base has resolved RuntimeClassTypeAnalysisContext;
+      - destination local has no remaining consumer anywhere in the CFG.
+  * pass only those proven-dead loads to DeadCodeEliminator's discardable set.
+- Added a final second invocation immediately before final DCE after call trimming,
+  receiver recovery, injected-check removal, and late array/check cleanup. This
+  catches class-init flag reads that only become unused after extra ABI call
+  arguments are trimmed.
+- Added regression test:
+  Remov​​esOnlyUnusedArmV7ClassInitByteLoadsFromRuntimeClassPointers
+  * accepts a dead runtime-class +0xBF byte read;
+  * preserves the same read if its value is returned/consumed;
+  * preserves other offsets such as +0x70;
+  * preserves +0xBF reads based on ordinary managed object locals rather than
+    RuntimeClassTypeAnalysisContext.
+- CI #836 on exact engine head 9b874546 is green.
+
+REAL-GAME BASELINE BEFORE THIS DEAD-FLAG FIX — CLASH SQUAD RUN #73
+- Run ID: 52326158559; engine pin 713c2f2.
+- CLEAR_STATIC_SCREEN:
+  * GetFirstMapConfig
+  * FindBattleFlagConfigDataByID
+  * FindBattleFlagConfigDataByLinkID
+  * GetShopConfigRes
+- BLOCKED:
+  * GetCSShopWeaponList: 1 stack-category mismatch, 1 raw pointer. The
+    late null throw was resolved; the remaining C# raw pointer was the now-dead
+    Il2CppClass+0xBF byte feeding a phi in the merge.
+  * InitDefaultCSSettingFromConfig improved from run #71:
+      stack mismatches 14 -> 10;
+      raw-pointer patterns 17 -> 11;
+      native static fallbacks 6 -> 0.
+    Multiple null-helper calls became real System.NullReferenceException throws.
+  * GetTDMLikeConfigName:
+      1 stack mismatch, 1 Unsafe.Read, 2 raw pointers.
+      Two null helper sites existed; block 27 resolved to a Throw after
+      checkedType=GCommon.ResourceManager, but block 11 remained unknown type.
+      Class-init byte loads at SingletonModule<ConfigDataManager>+0xBF and
+      TSingleton<ResourceManager>+0xBF remain in generated source.
+- The #73 outputs are only the prior baseline. The final cleanup at 9b874546
+  has not yet been tested against the real game binary.
+
+ALL TEN FFNOVA RECOVERY WORKFLOWS PINNED TO ENGINE 9b874546
+- Exact engine SHA in checkout and expected-SHA guard:
+  9b874546be30ddf1ebc7b4d9959bfb519e726f3c
+- Game repo commits:
+  * Clash Squad: ce807c7635a78d4dcb1ac2daca8a1b884c2c7b09
+  * Combat damage: e84f4e3805904047c84cd724706d56018dedf920
+  * Fast critical: cf7502b2681ed73e06abc91388d1a0e2333e035f
+  * Priority matrix: 81f0029ff9777e1cbc524bc4367ae8e3dcce4a99
+  * COWGameEntry: 4eaedc26ea103b2c26b379ac190fd1646d13195b
+  * UIBaseController: d49f15eb2ce6af37f4f7530e954faf691868dd61
+  * UILauncherController: c78dc6f56942cc8ae3384f80800edbbb43e23916
+  * UIBaseScene: 6f24d1d9dad52eb2ea5fda4d6b842baee9c04a02
+  * Gameplay core: 970b5f45defdc37375efc0d2dd5a9e5de07dfefd
+  * Complete Assembly-CSharp: f343c27f368a72a5fd5d138a862dafbac15263a6
+
+FRESH REAL-GAME RUNS — ENGINE 9b874546
+- Clash Squad matrix #74: 52329419867 — 7 selectors; first three jobs building.
+- Combat damage #20: 52329429449 — pending.
+- Fast critical logic #19: 52329440549 — pending.
+- Priority room/map matrix #55: 52329451931 — building.
+- COWGameEntry full class #19: 52329462378 — building.
+- UIBaseController startup #16: 52329471315 — building.
+- UILauncherController startup #16: 52329484174 — building.
+- UIBaseScene lifecycle #23: 52329494717 — building.
+- Gameplay core #23: 52329504809 — building.
+- Complete Assembly-CSharp 16-shard run #61: 52329516318 — starting.
+- These jobs are initial states only. All method-level artifacts and quality
+  screens remain pending; no claim of improvement is made until they finish.
+
+NEXT ACTIONS
+1. Inspect Clash Squad #74, especially GetCSShopWeaponList and
+   InitDefaultCSSettingFromConfig for disappearance of Il2CppClass+0xBF
+   raw byte loads and their stack-category mismatch.
+2. Check TDM shop name for remaining class-init byte loads after the new
+   final post-call-trimming pass; keep Unsafe.Read and unknown source semantics
+   blocked until resolved.
+3. Inspect room/map and combat/gameplay/startup/full-shard runs.
+4. If method static screens clear, stage only verified assemblies into
+   Unity 2018.4.11f1, resolve compile errors, GUIDs, serialized references,
+   then test Play Mode.
+5. APK boot, Garena login, online Clash Squad and BR match must remain
+   NOT VERIFIED until demonstrated.
+
+RELEASE VERDICT
+- Engine/unit CI: GREEN (495 total; 494 passed, 0 failed, 1 skipped).
+- Real-game validation of the final class-init flag cleanup: PENDING RUN #74.
+- Clash Squad remains partially recovered on previous engine; shop/default
+  settings/TDM are blocked pending the latest exact game run.
+- Unity import/compile, Play Mode, APK launch, Garena login, online match
+  and Battle Royale remain unverified.
+- Investor acceptance for a complete playable game remains NOT MET.
+
+END CHECKPOINT #84
+======================================================================

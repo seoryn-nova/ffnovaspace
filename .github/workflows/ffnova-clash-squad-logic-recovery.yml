@@ -94,7 +94,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: f90ff505a90c4f12e7a2466eb2d7cd503b844ade
+          ref: fd1049f7cf9542905d345e139e8a858f38b5fd80
           path: mc2il
 
       - name: Verify MC2IL revision
@@ -102,7 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="f90ff505a90c4f12e7a2466eb2d7cd503b844ade"
+          expected="fd1049f7cf9542905d345e139e8a858f38b5fd80"
           test "$actual" = "$expected"
           echo "Using ARMv7 stack-argument fix $actual"
 

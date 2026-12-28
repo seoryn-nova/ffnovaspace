@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
       matrix:
         include:
           - name: cs_default_settings
@@ -45,6 +45,94 @@ jobs:
             type: "COW.RoomCreateRuleDataManager"
             selectors: "COW.RoomCreateRuleDataManager"
             audit_selector: "COW.RoomCreateRuleDataManager::LoadRoomCreateCSShop"
+          - name: room_rule_is_key_valid
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::IsKeyValid"
+            audit_selector: "COW.RoomCreateRuleDataManager::IsKeyValid"
+          - name: room_rule_drop_inited
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::IsRoomCreateRuleDropInited"
+            audit_selector: "COW.RoomCreateRuleDataManager::IsRoomCreateRuleDropInited"
+          - name: room_rules_inited
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::IsRoomCreateRulesInited"
+            audit_selector: "COW.RoomCreateRuleDataManager::IsRoomCreateRulesInited"
+          - name: room_map_config_ids
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetMapConfigIDListByRoomType"
+          - name: room_map_ids_by_mode
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetMapIDListByGameModeAndRoomType"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetMapIDListByGameModeAndRoomType"
+          - name: room_mode_ids
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetModeIDListByRoomType"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetModeIDListByRoomType"
+          - name: room_game_mode_ids
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::get_GameModeIdList"
+            audit_selector: "COW.RoomCreateRuleDataManager::get_GameModeIdList"
+          - name: room_members
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetMembers"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetMembers"
+          - name: room_spectators
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetSpectators"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetSpectators"
+          - name: room_min_member_count
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetMinMembersCount"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetMinMembersCount"
+          - name: room_hp_text
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetHPTxtByKey"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetHPTxtByKey"
+          - name: room_ep_text
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetEPTxtByKey"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetEPTxtByKey"
+          - name: room_speed_text
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetSpeedTxtByKey"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetSpeedTxtByKey"
+          - name: room_jump_height_text
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetJumpHeightTxtByKey"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetJumpHeightTxtByKey"
+          - name: room_round_num_text
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetRoundNumTxtByKey"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetRoundNumTxtByKey"
+          - name: room_init_coin_text
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetInitCoinTxtByKey"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetInitCoinTxtByKey"
+          - name: room_drop_list_text
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::GetDropListTxtById"
+            audit_selector: "COW.RoomCreateRuleDataManager::GetDropListTxtById"
+          - name: room_manager_on_init
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::OnInit"
+            audit_selector: "COW.RoomCreateRuleDataManager::OnInit"
+          - name: room_manager_on_cleanup
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::OnCleanup"
+            audit_selector: "COW.RoomCreateRuleDataManager::OnCleanup"
+          - name: room_rules_clear
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::ClearRoomCreateRules"
+            audit_selector: "COW.RoomCreateRuleDataManager::ClearRoomCreateRules"
+          - name: room_rule_drop_clear
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::ClearRoomCreateRuleDrop"
+            audit_selector: "COW.RoomCreateRuleDataManager::ClearRoomCreateRuleDrop"
+          - name: room_manager_cctor
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager::.cctor"
+            audit_selector: "COW.RoomCreateRuleDataManager::.cctor"
           - name: tdm_map_config_make_id
             type: "COW.MapConfigData"
             selectors: "COW.MapConfigData::MakeConfigID"

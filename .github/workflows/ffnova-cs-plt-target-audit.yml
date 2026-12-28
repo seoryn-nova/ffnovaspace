@@ -148,6 +148,10 @@ jobs:
               end=target+128
               (out/"idiv0-error-handler-target.txt").write_text(f"Target {target:#010x}; word {word:#010x}\\n")
           PY
+          arm-linux-gnueabihf-objdump -d --show-raw-insn \
+            --start-address=0x0078F6E0 --stop-address=0x0078F790 "$so" \
+            > "$out/null-guard-helper-0078F71C.arm.asm"
+          arm-linux-gnueabihf-readelf -u "$so" > "$out/unwind-index.txt"
           arm-linux-gnueabihf-readelf -sW "$so" > "$out/dynamic-symbols.txt"
           arm-linux-gnueabihf-readelf -rW "$so" > "$out/dynamic-relocations.txt"
           arm-linux-gnueabihf-readelf -lW "$so" > "$out/program-headers.txt"

@@ -179,7 +179,7 @@ jobs:
                   if category == "shop_data" and short not in selectors.get(method.get("Type"), set()):
                       continue
                   report["methods"].append({
-                      "assembly": assembly,
+                      "source_group": category,
                       "type": method.get("Type"),
                       "method": name,
                       "status": method.get("Status"),

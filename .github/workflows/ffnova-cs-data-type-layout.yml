@@ -197,6 +197,27 @@ jobs:
           print(json.dumps(report, indent=2))
           PY
 
+      - name: Independently decompile the recovered CIL assemblies with ILSpy
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          mkdir -p cs-data-layout/ilspy/shop-data cs-data-layout/ilspy/gamevar
+          for type in COW.RoomCreateCSShopData COW.RoomCreateCSEcoData; do
+            safe="${type//./_}"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --type "$type" --languageversion CSharp7_3 \
+              --outputdir "cs-data-layout/ilspy/shop-data/$safe" \
+              cs-data-layout/source/Assembly-CSharp.dll
+          done
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --type COW.GameVarDef --languageversion CSharp7_3 \
+            --outputdir cs-data-layout/ilspy/gamevar \
+            cs-data-layout/gamevar/source/Assembly-CSharp.dll
+          find cs-data-layout/ilspy -type f -name '*.cs' -size +0c -print | sort
+          grep -R -n -E 'GetPrimaryKey|ParseData|CustomRoomCSShop(MaxCost|CostInterval)' \
+            cs-data-layout/ilspy || true
+
       - name: Capture precise type metadata and native field access evidence
         shell: bash
         run: |

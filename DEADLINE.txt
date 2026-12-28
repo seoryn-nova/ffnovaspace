@@ -6381,3 +6381,101 @@ RELEASE / UNITY STATUS
 
 END CHECKPOINT #95
 ======================================================================
+
+
+LATEST CHECKPOINT #96 — 2026-12-28 / AFRICA-ALGIERS
+
+GENERIC NEWOBJ / C# EMISSION FIX
+- Actual Free Fire 1.62.2 logic recovery run #112 / ID 52399684174
+  built and ran the engine successfully; it confirmed the opaque allocator
+  0x0079DE20 as il2cpp_codegen_object_new using 31 allocation/constructor/
+  owner-field-store patterns across four independent constructors.
+- The recovered ISIL typed the allocation as:
+  System.Collections.Generic.List<COW.RoomCreateCSShopData>
+  and emitted an ISIL Newobj instruction.
+- The older engine still emitted a null placeholder because
+  GenericInstanceTypeAnalysisContext intentionally has no per-instantiation
+  Methods list; parameterless constructor lookup inspected only the closed
+  generic instance instead of its GenericType definition.
+- Implemented a generic-aware parameterless constructor lookup in
+  MC2IL.Core/IlGenerator.cs:
+  * For generic instances, find an instance .ctor with zero parameters
+    on GenericType.
+  * Validate that generic arity matches GenericArguments.
+  * Wrap it in ConcreteGenericMethodAnalysisContext closed over the exact
+    GenericArguments.
+  * Emit CIL Newobj against that closed constructor rather than ldnull.
+- Added regression test:
+  GenericInstanceNewobjFindsAndClosesParameterlessConstructor
+  in MC2IL.Core.Tests/IlGeneratorTests.cs.
+- Source commit: c06a47212f64f974063a46a413a29583b5bfe8ae
+- Test commit / current engine branch head:
+  4f248e493bee8c49e55ad7aea10b9c2d84a43012
+- Exact engine CI run #925 / ID 52401284644:
+  COMPLETED SUCCESS. Solution build succeeded; test suite Passed;
+  failed=0, skipped=1.
+  URL: https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52401284644
+- This fix is CI-validated at engine level; the new real-game rerun must still
+  prove that the C# output emits a constructed List rather than null and
+  passes the strict semantic source audit.
+
+REAL-GAME RERUNS USING THE NEW CI-GREEN ENGINE
+- Updated both FFNOVA workflow pins and expected SHA values to
+  4f248e493bee8c49e55ad7aea10b9c2d84a43012:
+  .github/workflows/ffnova-clash-squad-logic-recovery.yml
+  .github/workflows/ffnova-cs-data-type-layout.yml
+- Logic recovery run #113 / ID 52401891352:
+  30 selector jobs; 6 active and 24 queued at checkpoint.
+  Full manager task had reached Build MC2IL.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52401891352
+- Shop data layout run #30 / ID 52401902957:
+  IN PROGRESS at checkpoint.
+  URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52401902957
+- Repository integrity run #1109 / ID 52401902851:
+  IN PROGRESS at checkpoint.
+- The logic matrix uses six concurrent workers. Inspect the full manager job
+  first, then confirm whether NEWOBJ_RECOVERY=UNRESOLVED disappears and
+  whether the generated C# constructs the generic List instance correctly.
+- Do not assume success from workflow launch or successful engine build.
+
+PREVIOUS REAL-GAME EVIDENCE
+- Logic run #112 used the previously tested engine 0545ac1 and emitted
+  NEWOBJ_RECOVERY=UNRESOLVED at LoadRoomCreateCSShop allocation instruction
+  index 343. CIL had a List<COW.RoomCreateCSShopData> destination in ISIL,
+  but generated C# was not semantically valid due to the null placeholder.
+- LoadRoomCreateCSShop also retained:
+  * POST_SSA_CALL_RECEIVER_REJECTED for Dictionary<uint,List<...>>::TryGetValue
+    with a List<...> candidate receiver instead of Dictionary.
+  * unresolved native calls at 0x034FF2BC, 0x0078F71C (multiple),
+    0x034FDAB4 (multiple), 0x034FC7EC and 0x0215DD40.
+  These require separate semantic recovery; the Newobj fix alone does not
+  prove the whole method is clean.
+- Shop layout run #29 / ID 52399698387 completed its diagnostic workflow
+  successfully; Repository Integrity #1107 / ID 52399698530 also succeeded.
+- Shop source quality remains BLOCKED with 16 findings:
+  * GameVarDef::.cctor unsafe code / 16 raw pointer stores.
+  * RoomCreateCSShopData.GetPrimaryKey and RoomCreateCSEcoData.GetPrimaryKey
+    contain unresolved native tails/placeholder returns.
+  * RoomCreateCSShopData.ParseData still has unresolved calls, raw pointer
+    reads for the long index and null char-array placeholder.
+  * CSVBaseData.As<T> retains raw pointer operations.
+- Declared shop fields/types are recovered evidence only. No shop C# is
+  cleared for Unity integration.
+
+RELEASE / UNITY STATUS
+- No Unity 2018.4.11f1 compile, scene/prefab/GUID validation, Android ARMv7
+  APK launch, login/authentication, or real two-client online Clash Squad
+  match has yet been demonstrated.
+- Investor-ready playable acceptance remains unmet; release target is high
+  risk and not guaranteed.
+- Next steps:
+  1. Finish run #113 and inspect full-manager output/audit.
+  2. If Newobj is clean, attack the remaining Dictionary receiver mismatch and
+     unresolved native calls; rerun strict source-quality checks.
+  3. Continue resolving GetPrimaryKey, ParseData and GameVarDef static init
+     from the shop artifacts without fabricating defaults.
+  4. Only integrate methods that pass semantic audit; then run Unity compile,
+     project binding checks, Android launch, login, and online two-client CS.
+
+END CHECKPOINT #96
+======================================================================

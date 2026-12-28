@@ -41,6 +41,8 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
           sparse-checkout-cone-mode: false
 
       - name: Checkout pinned MC2IL
@@ -55,6 +57,13 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C mc2il rev-parse HEAD)" = "ded2ad4a369c698d5f45e72b498e4ec365df55b2"
+
+      - name: Verify pinned Free Fire 1.62.2 ARMv7 inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -83,6 +92,9 @@ jobs:
             --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
             --low-memory-mode \
             --game-path free-fire-battlegrounds-1-62-2/com.dts.freefireth.apk \
+             --force-binary-path MC2IL_Input/libil2cpp.so \
+             --force-metadata-path MC2IL_Input/global-metadata.dat \
+             --force-unity-version 2018.4.11f1 \
             --output-as csharp \
             --csharp-assemblies Assembly-CSharp \
             --recover-only "$SELECTOR" \

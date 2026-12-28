@@ -3061,3 +3061,131 @@ Checkpoint status: IN PROGRESS — ARMv7 SUPPORT IS STILL PARTIAL.
 ======================================================================
 END CHECKPOINT #63
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #64 — INVESTOR ACCEPTANCE SCOPE / ONE-WEEK RECOVERY REVIEW
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+Investor acceptance requirement (confirmed by project owner):
+  Deliver a playable Free Fire 1.62.2-equivalent game, excluding only:
+    - Store
+    - Luck Royale
+  This is a full-game requirement. A local movement/combat mock-up, menu-only
+  build, short vertical slice, or custom-protocol test must NOT be described
+  as satisfying the requirement.
+
+Requested delivery window:
+  Seven days from 2026-12-28: target date 2027-01-04.
+  This supersedes the older 2026-12-31 date for the investor demonstration
+  window, subject to the project owner's latest instruction.
+
+Latest inspected repository state:
+  Game repository: seoryn-nova/ffnovaspace, branch main.
+  Latest inspected commit: d119fdb2c379c721df1fbc0b83e46f5123cd020d.
+  Engine repository: seoryn-nova/MC2IL-NOVA.
+  Recovery base: ffnova-recovery-1.62.2.
+  PR #40 remains OPEN / NOT MERGED.
+  PR #40 head at inspection: b57a3bc98e0b871ca658f87e5813c92fa2de0185.
+  MC2IL CI run 52206852866 (run #705) was still IN PROGRESS, with its
+  test step running. Do not report this revision as CI-passing until the
+  workflow completes successfully.
+
+Verified asset / Unity facts:
+  - Main repository README records 85,812 Assets files (~4.74 GB) and
+    2,516 enabled build scenes in the structure check.
+  - Scene files for Clash Squad and Battle Royale variants exist in Assets.
+    Their presence is not proof that the scripts, dependencies, and runtime
+    flows work.
+  - 133 tracked C# source files / 133 matching .meta files were recorded
+    in the source inventory.
+  - Assembly-CSharp.csproj references 9,049 source paths; 8,916 were
+    reported missing from the tracked Assets/Scripts source set.
+  - The Launcher scene's 13 script components / 11 unique non-null script
+    GUIDs passed static GUID integrity checks.
+  - Unity 2018.4.11f1 full-project compile, Launcher Play Mode, APK launch,
+    Garena/native login, and full game runtime have NOT been verified.
+  - The Launcher readiness preflight recorded five critical missing startup
+    types: COWGameEntry, COWGameBase, UILauncherController,
+    UIBaseController, and UIBaseScene. The readiness gate remains BLOCKED.
+  - Backend/DEPLOYMENT.md identifies Launcher gateway 10.21.248.113:39001.
+    This is a private-network address, not proof of public VPS reachability.
+
+Latest inspected real-game recovery evidence:
+  A) Focused Clash Squad recovery workflow:
+     - Workflow run 52199930807 (run #9): SUCCESS.
+     - Four selected methods each emitted 1/1 CIL body:
+         cs_shop_weapon_list
+         cs_room_defaults
+         cs_first_map
+         cs_battle_flag_lookup
+     - This is narrow method-body generation evidence only. It does not prove
+       complete C# semantic quality, gameplay integration, matchmaking
+       compatibility, or a playable Clash Squad match.
+     - cs_shop_weapon_list is outside the investor's requested deliverable.
+
+  B) Complete Assembly-CSharp sharded recovery:
+     - Latest inspected workflow run 52202744032 (run #42): FAILURE.
+     - Discovery/build/input-verification stages completed successfully.
+     - All 16 recovery shards reached their recovery step and uploaded artifacts,
+       but the conservative C# source screen and integration gates failed.
+     - Example shard 0: 4,007 selected metadata methods; 3,919/3,919
+       eligible CIL bodies emitted; 206 methods classified
+       GeneratedWithNotImplemented; 533 methods with code-generation or
+       CIL stack-audit failures.
+     - Example shard 8: 4,467 selected metadata methods; 4,420/4,420
+       eligible CIL bodies emitted; 332 methods classified
+       GeneratedWithNotImplemented; 673 methods with code-generation or
+       CIL stack-audit failures.
+     - These are per-shard figures, not whole-assembly aggregate totals.
+       The artifacts are useful recovery evidence but are NOT integration-ready.
+     - Do not merge emitted C# into Assets until the method-level CIL and
+       conservative C# gates pass.
+
+Backend state:
+  - A Go TCP/WebSocket diagnostic backend, protobuf message definitions,
+    lobby, session and matchmaking packages are present.
+  - The 8-client integration test checks a 4-vs-4 Clash Squad MatchPrepare
+    response and roster assignment.
+  - The raw TCP test checks the custom FFNOVA ClientHello / ServerHello /
+    Heartbeat / HeartbeatAck guest-session protocol.
+  - This is NOT evidence of native Garena authentication, original Free Fire
+    wire-protocol compatibility, movement/combat replication, or a full online
+    game loop.
+  - Public listeners require TLS. The configured private Launcher endpoint
+    must be replaced with a reachable deployment endpoint and matching
+    certificate before external client tests.
+
+Current release-readiness verdict:
+  NOT READY for the stated full-game investor acceptance requirement.
+  No complete playable APK, Unity Play Mode run, native login, full
+  Battle Royale, full Clash Squad, or full-game online session has been
+  verified as of this checkpoint.
+
+Critical work gates (in dependency order):
+  1. Complete MC2IL CI #705 and pin only a tested engine commit.
+  2. Produce a fresh full Assembly-CSharp recovery audit and consolidate all
+     shard evidence; rank blockers by startup/gameplay dependency and frequency.
+  3. Recover the complete required startup/lobby/player/combat/mode dependency
+     closure with zero unresolved semantic placeholders and passing CIL audits.
+  4. Restore required source files with original Unity GUIDs and validate all
+     serialized scene/prefab references and execution order.
+  5. Run the actual Unity 2018.4.11f1 project compile and Launcher scene-open
+     smoke test on the project machine.
+  6. Complete the client/server session, lobby, matchmaking, authoritative
+     movement/combat/state flow and match-end lifecycle for every required
+     mode; do not treat MatchPrepare-only testing as gameplay.
+  7. Build and test the APK on-device with two or more real clients, reconnect,
+     timeout, match completion, and logs captured for investor review.
+
+Schedule warning:
+  The current evidence contains major source-closure, recovery-quality,
+  Unity-import, authentication, and gameplay-network gaps. A full-game
+  deliverable by 2027-01-04 is NOT a credible commitment on this evidence.
+  The date can be met only if the remaining blockers collapse unusually
+  quickly and every gate above is independently demonstrated. Do not promise
+  this outcome to investors before it is proven.
+
+END CHECKPOINT #64
+======================================================================

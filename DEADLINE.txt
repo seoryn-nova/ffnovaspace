@@ -3189,3 +3189,46 @@ Schedule warning:
 
 END CHECKPOINT #64
 ======================================================================
+
+======================================================================
+CHECKPOINT #65 — ENGINE PIN CORRECTION + SHARD-08 FAILURE TRIAGE
+Date: 2026-12-28 (UTC)
+
+Changes made:
+  - Updated .github/workflows/ffnova-csharp-complete-recovery.yml to pin
+    MC2IL-NOVA at CI-tested PR #40 head b57a3bc98e0b871ca658f87e5813c92fa2de0185.
+  - The previous workflow pinned 24cc7805df3a861688716e970e9f5114d644a987;
+    four references were replaced in both discovery and recovery jobs.
+  - FFNOVA commit: 013b28ac95d16497808c11e6a0d6ccba1e92dc2e.
+  - Full recovery workflow run #43 was queued from that commit:
+    https://github.com/seoryn-nova/ffnovaspace/actions/runs/52208047192
+  - MC2IL PR #40 remains OPEN and NOT MERGED. Its latest head b57a3bc... has
+    completed MC2IL CI #705 successfully; this is build/unit-test evidence,
+    not complete game recovery or runtime proof.
+
+Run #42 shard-08 artifact inspection (actual Free Fire 1.62.2 input):
+  - 715 selected IL2CPP types; 4,420 eligible bodies emitted as CIL.
+  - Statuses for this shard: 3,747 Generated; 332 GeneratedWithNotImplemented;
+    341 GeneratedWithWarnings; 47 NoManagedBody.
+  - Conservative source screen: BLOCKED.
+  - Source screen counters: 11,290 evaluation-stack category mismatch comments;
+    3,302 Unsafe.Read calls requiring layout/IL review; 20 null-pointer
+    dereference patterns; 8,630 IntPtr fallbacks. These counters are specific
+    to shard 08, not assembly-wide totals.
+  - The recovery integrity gate correctly rejected shard 08. Do not merge its
+    emitted source into Unity Assets or weaken these gates to claim success.
+
+Current state:
+  - Run #43 must be inspected after it completes. Compare the same shard
+    metrics against the tested b57a3bc engine to determine whether the newer
+    ARMv7/metadata support materially reduces failures.
+  - Main Store and Luck Royale remain excluded from the investor acceptance
+    scope; Clash Squad in-round weapon purchasing remains core gameplay.
+  - Unity 2018.4.11f1 import/compile, launcher smoke test, Play Mode, APK,
+    original login, real multiplayer synchronization, complete Clash Squad,
+    and Battle Royale remain NOT VERIFIED.
+  - No generated recovery source is authorized for project integration until
+    method-level semantics, Unity references/GUIDs, and runtime tests pass.
+
+END CHECKPOINT #65
+======================================================================

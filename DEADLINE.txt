@@ -5131,3 +5131,94 @@ RELEASE VERDICT
 
 END CHECKPOINT #84
 ======================================================================
+
+======================================================================
+CHECKPOINT #85 — ABI-VALIDATED METHODINFO SELECTION GREEN; CLASH #77 RUNNING
+Date: 2026-12-28 16:21 UTC (Africa/Algiers)
+======================================================================
+
+ENGINE — LATEST VERIFIED GREEN HEAD
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Commit: 722816fb683568e194c4097d6dd30b5b3d6ebf84
+- CI run #846 / ID 52334792249: SUCCESS.
+- Build succeeded.
+- MC2IL.Core.Tests: 472 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Total: 498 tests; 497 succeeded, 0 failed, 1 skipped.
+- PR #40 remains OPEN and UNMERGED; GitHub reports mergeable=false.
+
+METHODINFO RESOLUTION CHANGE — VERIFIED BY CI
+- Real Free Fire 1.62.2 TDM call trace proved that GetTDMLikeConfigName carries:
+    operand r2: MethodInfo for GCommon.ConfigDataManager::GetData<COW.MapConfigData>
+    operand r3: MethodInfo for the current caller GetTDMLikeConfigName
+- The previous reverse scan selected the caller MethodInfo and therefore missed
+  the concrete generic callee, leaving MapConfigData as object/Unsafe.Read.
+- GetMethodInfoArgument now enumerates MethodInfo candidates and only accepts
+  a non-caller candidate whose operand index equals the exact hidden MethodInfo
+  slot computed from that candidate's signature through the AAPCS32 resolver.
+- It independently resolves the value in that hidden slot and requires it to be
+  the same RuntimeMethodInfoAnalysisContext object. Caller/self MethodInfo is
+  retained only as a recursive-call fallback and remains rejected as a new target.
+- Tests validate exact slot match, reject caller MethodInfo, reject a candidate
+  outside the computed slot, and reject a mismatched hidden handle.
+- The full change and tests passed CI #846.
+
+FFNOVA CLASH SQUAD WORKFLOW RE-PINNED
+- Game repository commit: 0ea2366abb0d14c3406b1a4509d859bb8b0ce7c6
+- Workflow: .github/workflows/ffnova-clash-squad-logic-recovery.yml
+- Checkout and expected SHA both use engine commit:
+  722816fb683568e194c4097d6dd30b5b3d6ebf84
+
+LATEST REAL-GAME RUN #77
+- Clash Squad recovery run #77: ID 52335581186.
+- URL: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52335581186
+- Engine pin: 722816fb683568e194c4097d6dd30b5b3d6ebf84
+- Jobs at checkpoint:
+    cs_first_map — in progress after APK/input verification and diagnostics checkout.
+    cs_default_settings — in progress, build / recovery starting.
+    cs_shop_weapon_list — in progress, build / recovery starting.
+    tdm_shop_config_name — queued.
+    tdm_shop_config_resource — queued.
+    cs_battle_flag_id — queued.
+    cs_battle_flag_link — queued.
+- No method output from run #77 is accepted yet. Wait for artifacts and static-screen
+  reports; do not extrapolate from older run #75/#76.
+
+PREVIOUS REAL-GAME OBSERVATIONS TO COMPARE
+- Clash Squad #76 on engine c5d150...:
+    cs_shop_weapon_list and cs_first_map passed source-quality gate.
+    tdm_shop_config_resource passed.
+    cs_default_settings remained blocked: 10 stack mismatch comments / 7 raw pointers.
+    tdm_shop_config_name remained blocked: 1 stack mismatch / 1 Unsafe.Read / 2 raw pointers.
+- GetTDMLikeConfigName diagnostic on the previous run identified the wrong
+  MethodInfo selection described above. The new ABI-validated selection is
+  expected to correct the generic return type, but this must be proven by run #77.
+- The default CS settings path separately contains SingletonModule<RoomCreateRuleDataManager>
+  getter and class-init logic. It also receives the new exact hidden-slot resolver;
+  inspect the output to confirm the singleton return type is no longer null/object.
+
+NEXT ACTIONS
+1. Inspect all #77 artifacts, especially tdm_shop_config_name and cs_default_settings.
+2. Confirm GetData<T> resolves to COW.MapConfigData and MapName reads are typed,
+   with zero Unsafe.Read and no raw pointer fallback for this method.
+3. Confirm SingletonModule<RoomCreateRuleDataManager>.get_instance resolves
+   to the correct manager receiver; inspect remaining class-init byte guards.
+4. Re-run full Clash Squad matrix if any selected method remains blocked after
+   this fix, then move to startup / combat / full Assembly-CSharp using only green pins.
+5. Stage only methods that clear source audit; preserve original Unity GUIDs and
+   serialized references, then full Unity 2018.4.11f1 compile and Play Mode.
+6. APK boot, Garena login, online Clash Squad, BR, reconnect and match completion
+   remain acceptance gates.
+
+RELEASE VERDICT
+- Engine CI: GREEN (498 total; 497 passed, 0 failed, 1 skipped).
+- Generic MethodInfo selection correction: ENGINE-TESTED, real-game confirmation PENDING #77.
+- Clash Squad: PARTIALLY RECOVERED; fresh method audits in progress.
+- No full Unity project import/compile, Play Mode, APK boot, native login,
+  or complete online match is verified.
+- Investor acceptance for a complete playable game remains NOT MET.
+- Do not report the game as playable until an APK and full online match are demonstrated.
+
+END CHECKPOINT #85
+======================================================================

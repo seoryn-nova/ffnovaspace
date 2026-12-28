@@ -5368,3 +5368,124 @@ RELEASE GATES STILL NOT MET
 
 END CHECKPOINT #86
 ======================================================================
+
+======================================================================
+CHECKPOINT #87 — MAP CONFIG ID VERIFIED; EXPANDED ROOM-DATA RECOVERY
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+ENGINE
+- Latest confirmed green engine CI: #850 / run 52338888341.
+- Tested commit: 897bbdcd9d7576bd7b473b6cb5a9d71454a33fbd.
+- Build succeeded; 502 passed, 0 failed, 1 skipped (503 total).
+- MC2IL PR #40 remains OPEN and not mergeable; not merged.
+
+VERIFIED MAP CONFIG METHOD
+- Clash Squad run #83 artifact 18069815674 verifies
+  COW.MapConfigData::MakeConfigID.
+- Native pointer 0x01026914; 12 raw bytes; 4 ISIL / 12 CIL.
+- 0 NotImplemented instructions; 0 CIL stack-audit failures.
+- Static C# screen: CLEAR_STATIC_SCREEN; all pointer/Unsafe/stack mismatch
+  counts are zero.
+- Exact native operation:
+    mov r2, #1000
+    mla r0, r0, r2, r1
+    bx lr
+- Recovered C#:
+    return map_id * 1000 + mode_id;
+- The inverse methods GetMapIDFromConfigID and GetModeIDFromConfigID were
+  added to Clash Squad run #86 and are pending fresh method-level results.
+
+FRESH CLASH SQUAD RUN #84 — ENGINE #850 PIN
+- Run ID 52340604698.
+- Static screens confirmed clean:
+    RoomCreateRuleDataManager::GetFirstMapConfig
+    RoomCreateRuleDataManager::GetCSShopWeaponList
+    RoomCreateRuleDataManager::GetCSEcoList
+    RoomCreateRuleDataManager::GetCSShopTypeTabList
+    TDMLikeShopConfigDataManager::GetShopConfigRes
+    MapConfigData::MakeConfigID
+- FindBattleFlagConfigDataByID and FindBattleFlagConfigDataByLinkID were
+  still finishing at the last status check.
+- Blocked:
+    UIModelCustomRoom::InitDefaultCSSettingFromConfig:
+      18 stack category mismatches, 7 raw pointer dereferences,
+      5 native static fallbacks; zero NotImplemented.
+    TDMLikeShopConfigDataManager::GetTDMLikeConfigName:
+      key string still unresolved / recovered as null.
+- Earlier run #82 on an older engine cleared both Battle Flag lookup methods.
+  Do not report them as fresh #84 results until the #84 artifact confirms.
+
+FULL ROOM RULE MANAGER
+- Clash Squad run #85 ID 52341072739 recovered the full
+  COW.RoomCreateRuleDataManager class.
+- LoadRoomCreateCSShop static screen remains BLOCKED:
+    19 stack category mismatches
+    5 Unsafe.Read calls
+    14 raw pointer dereferences
+    4 native static fallbacks
+    zero NotImplemented markers
+    no CIL stack-audit failure.
+- Do not merge this method until the original struct/field layout and
+  stack categories are reconstructed.
+
+EXPANDED ROOM / MAP HELPER MATRIX
+- Clash Squad run #87 ID 52342268801.
+- Added 22 method-level jobs for clean-candidate room/map helpers, including:
+  map/mode ID list getters, members/spectators, min member count,
+  HP/EP/speed/jump/round/initial-coin/drop text helpers, room-rule state,
+  clear helpers, OnInit, OnCleanup, and .cctor.
+- Matrix max parallel was raised from 3 to 6.
+- Run #87 was queued/starting at checkpoint time; no results are assumed
+  until each job's artifacts and reports are inspected.
+- Full class LoadRoomCreateCSShop stays blocked; this wave tests independent
+  helpers rather than weakening the source gate.
+
+TDM MAP CONFIG KEY INVESTIGATION
+- MakeConfigID is verified; it computes 1000*map_id + mode_id.
+- GetTDMLikeConfigName calls a stub at 0x01389BC0 which dispatches to an
+  internal ARM block around 0x035908B4 (containing function start 0x03590840).
+- The block uses two native string-conversion helpers and an indirect
+  function pointer initialized through BSS lazy metadata.
+- Its lazy-init metadata contains a Firebase internal-call name; its ABI
+  does not yet provide a confirmed type-safe TDM key transformation.
+- Do not substitute uint.ToString(), string concatenation, or a fabricated
+  key without proving the native method/ICall semantics.
+
+UNITY SOURCE / INTEGRATION LIMITATION
+- Current public ff nov aspace main tree contains 63,893 Assets entries,
+  31,946 .meta files, and only one tracked C# file:
+  Assets/Editor/FFNOVAEditorLaunchSmokeTest.cs.
+- Assembly-CSharp.csproj declares 9,049 Compile includes; 0 of those paths
+  currently exist in the checked Git tree.
+- ProjectSettings/ and Packages/ are absent from this repository snapshot.
+- Therefore this remote checkout cannot demonstrate full Unity import/compile.
+  No recovered source has been copied into Assets: missing original script
+  baseline/GUID context would make that unsafe. Actual Unity integration must
+  be run against the user's complete local C:\FFNOVA project.
+
+CURRENT RUNS
+- Clash Squad #84: 52340604698 — active; 6 clean method screens above,
+  2 Battle Flag checks still finishing at last check.
+- Clash Squad #85: 52341072739 — active; full class audited, main shop loader
+  blocked as detailed above.
+- Clash Squad #86: 52341856370 — active/queued; includes inverse MapConfigID.
+- Clash Squad #87: 52342268801 — queued/starting; expanded 22 helper screens.
+- Complete Assembly-CSharp #65: 52340604619 — active; several shards have
+  failed conservative C# source gates, remaining shards in progress/queued.
+- Gameplay Core #27: 52340604594 — completed with failure at
+  no-placeholder recovery gate; artifact still requires method-level review.
+
+RELEASE VERDICT
+- Engine CI is green at #850.
+- Clash Squad data-layer recovery has made meaningful progress, including
+  six fresh clean methods on #84 and the exact MapConfigID arithmetic.
+- TDM key, default-room settings, full room/shop loading, and player/weapon
+  integration remain incomplete.
+- No complete Unity 2018.4.11f1 import/compile, Launcher Play Mode, Android
+  APK launch, native Garena login, complete online Clash Squad match, or full
+  Battle Royale match is verified.
+- Investor acceptance is NOT MET; 2027-01-04 remains high risk.
+
+END CHECKPOINT #87
+======================================================================

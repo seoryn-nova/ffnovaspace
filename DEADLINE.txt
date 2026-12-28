@@ -4878,3 +4878,124 @@ RELEASE VERDICT
 
 END CHECKPOINT #82
 ======================================================================
+
+======================================================================
+CHECKPOINT #83 — POST-TYPE-INFERENCE NULL-THROW FIX CI GREEN
+Date: 2026-12-28 (Africa/Algiers)
+======================================================================
+
+LATEST ENGINE
+- Repository: seoryn-nova/MC2IL-NOVA
+- Branch: ffnova-systems-recovery-20261227
+- Latest tested head: 713c2f243047f521af1d9b7def74c695fd748df2
+- CI run #832 / ID 52325483024: SUCCESS.
+- Build succeeded.
+- MC2IL.Core.Tests: 468 passed, 0 failed, 1 skipped.
+- LibMC2ILTests: 25 passed, 0 failed, 0 skipped.
+- Total: 494 tests; 493 passed, 0 failed, 1 skipped.
+- Previous CI #830 on e224895... and #831 on 2375cd0... also passed.
+
+ENGINE FIX — DEFERRED PROVEN NULL THROW AFTER TYPE RESOLUTION
+- MetadataResolver.ResolveProvenNullReceiverThrows added to retry strict
+  call-site CFG proof after LocalVariables.ResolveTypesAndFields.
+- Hooked into MethodAnalysisContext.Analyze immediately after type/field
+  resolution, before later receiver/layout analysis and source emission.
+- The early ResolveCalls pass was previously too soon: run #71 trace showed
+  that it proved the branch edge and zero helper argument, but the checked
+  object local still had unknown Type at that point.
+- Additional bounded type resolution follows only SSA Move aliases (up to
+  16, acyclic) to obtain the underlying object's already inferred type.
+  It does not infer through Phi, arithmetic, pointer casts or unknown sources.
+- Existing safety conditions remain: ARMv7 only; one predecessor;
+  branch condition proves the checked reference is null on the call edge;
+  argument zero is confirmed through a bounded Move chain;
+  resolved type must be a non-value managed reference and must not be a
+  byref/pointer/runtime-metadata/static-storage type; System.NullReferenceException
+  must exist in the metadata.
+- When proven, the call becomes a managed Throw terminator; unreachable blocks
+  are removed and call blocks re-merged.
+- This is intended to eliminate bogus ABI register/stack arguments and the
+  remaining Il2CppClass+0xBF byte read when that read is only an unused phi
+  contribution on the proven null edge.
+- No native target address has been hardcoded as a NullReferenceException
+  helper. Resolution remains CFG and metadata based.
+
+TRACE EVIDENCE — WHY THE LATE PASS WAS NECESSARY
+- Run #71 trace showed GetCSShopWeaponList:
+  * zero argument successfully resolved through SSA Move;
+  * a single predecessor conditional branch proved the dictionary reference
+    null on the helper edge;
+  * early phase rejected because checked reference Type was unknown.
+- Same timing issue appeared in InitDefaultCSSettingFromConfig across many
+  dictionary null guards and in GetTDMLikeConfigName for GCommon.ResourceManager.
+- Post type/field fixpoint traces showed:
+  * GetCSShopWeaponList null-checked receiver becomes
+    Dictionary<uint,List<RoomCreateCSShopData>>;
+  * TDM null-checked object becomes GCommon.ResourceManager after alias
+    propagation.
+- Type inference through Move is therefore the next safe step; no generic
+  all-zero-means-null or branch deletion was added.
+
+RUN #72 — PRIOR ENGINE e224895 (NOT FULLY VALIDATING LATE PASS)
+- Run ID: 52324964442.
+- Its engine pin e224895... contained the late resolver method but not the
+  subsequent MethodAnalysisContext hook and Move-type follow-through.
+- Therefore it is a comparison baseline, not validation of the complete late fix.
+- Its source screens remained at baseline:
+  * GetCSShopWeaponList: 1 stack mismatch, 1 raw pointer.
+  * InitDefaultCSSettingFromConfig: 14 stack mismatches, 17 raw pointers,
+    6 native static fallbacks.
+- Do not use run #72 as acceptance evidence for engine 713c.
+
+ALL TEN FFNOVA WORKFLOWS PINNED TO 713c2f2
+- Each workflow checkout and expected revision now point to:
+  713c2f243047f521af1d9b7def74c695fd748df2
+- Game repository commits:
+  * Clash Squad: a5b558480d0b25d4ba9fc5798b2ed86722264dc0
+  * Combat damage: f625aefa62564d97ad543452369d6d75d15775dc
+  * Fast critical: 7c92b942b35de5a7353c53efcf6d6e893e431b07
+  * Priority matrix: 045ba93f8af960bcdb7876dec9d9e028393a7980
+  * COWGameEntry: b7b9179c1071257e8e3038f8b144f6c6aae1a8d0
+  * UIBaseController: cdeb8957b5337474e05a310fbbdc71c6f2b6f807
+  * UILauncherController: 4845f58b959b804ee74e20c1c5177507953d1dd3
+  * UIBaseScene: 0f7b8c35ea1e6ace52fe7775646fc530d8d38cbb
+  * Gameplay core: 2c8a3fab51a3288de619f3f11fce7399f0eca762
+  * Complete Assembly-CSharp: 858df354f4dd415954979848f7584b6714399514
+
+FRESH REAL-GAME RUNS — ENGINE 713c2f2
+- Clash Squad matrix #73: 52326158559 — 7 selector jobs, initial builds running.
+- Combat damage / PlayerNetwork #19: 52326167701 — pending.
+- Fast critical logic #18: 52326177206 — pending.
+- Priority room/map matrix #54: 52326187719 — building.
+- COWGameEntry full class #18: 52326195345 — building.
+- UIBaseController startup #15: 52326207262 — building.
+- UILauncherController startup #15: 52326217225 — building.
+- UIBaseScene lifecycle #22: 52326228674 — queued.
+- Gameplay core #22: 52326238581 — queued.
+- Complete Assembly-CSharp 16-shard run #60: 52326248981 — pending.
+- All run results are preliminary until method artifacts and source gates are inspected.
+
+NEXT ACTIONS
+1. Inspect Clash Squad #73 artifacts first, especially GetCSShopWeaponList,
+   InitDefaultCSSettingFromConfig, and GetTDMLikeConfigName.
+2. Confirm in recovery-audit.json that calls proven to be null are emitted as
+   managed Throw terminators and check generated C# counts for stack
+   category mismatches, raw pointers, Unsafe.Read and native static fallbacks.
+3. Re-run still-blocked methods with targeted semantic tracing before
+   expanding recovery further.
+4. Inspect the rest of the fresh 713c runs, including all 16 Assembly-CSharp
+   shards, before selecting source for Unity.
+5. Keep Unity import/build, APK launch, Garena login, online Clash Squad and
+   Battle Royale runtime gates as NOT VERIFIED until demonstrated.
+
+RELEASE VERDICT
+- Engine CI: GREEN (494 total tests; 493 passed, 0 failed, 1 skipped).
+- Full real-game effects of post-type-inference null-throw fix: PENDING RUN #73.
+- Clash Squad, gameplay, startup and Assembly-CSharp recovery still require
+  method-level source validation.
+- Unity full import/compile, Play Mode, APK launch, Garena login and online
+  match have not been demonstrated.
+- Investor full-playable-game acceptance remains NOT MET.
+
+END CHECKPOINT #83
+======================================================================

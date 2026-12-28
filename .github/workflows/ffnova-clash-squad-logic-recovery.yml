@@ -41,6 +41,10 @@ jobs:
             selectors: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList,COW.RoomCreateRuleDataManager::.cctor"
             audit_selector: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
             trace_selector: "COW.RoomCreateRuleDataManager::GetCSShopWeaponList"
+          - name: cs_room_rule_manager_full
+            type: "COW.RoomCreateRuleDataManager"
+            selectors: "COW.RoomCreateRuleDataManager"
+            audit_selector: "COW.RoomCreateRuleDataManager::LoadRoomCreateCSShop"
           - name: tdm_map_config_make_id
             type: "COW.MapConfigData"
             selectors: "COW.MapConfigData::MakeConfigID"

@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 7963dbe7a13b78797e5c686b3b2bdc4c0f221c57
+          ref: a677b3a13cd1ee9c5d63e1ca37ffb0f1a137296f
           path: mc2il
 
       - name: Verify exact MC2IL revision
@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="7963dbe7a13b78797e5c686b3b2bdc4c0f221c57"
+          expected="a677b3a13cd1ee9c5d63e1ca37ffb0f1a137296f"
           echo "MC2IL revision: $actual"
           test "$actual" = "$expected"
 
@@ -71,6 +71,9 @@ jobs:
         env:
           RECOVERY_SELECTORS: ${{ matrix.selectors }}
           RECOVERY_GROUP: ${{ matrix.name }}
+          MC2IL_FFNOVA_SEMANTIC_TRACE: "1"
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET: "COW.CSSharedItemDataManager::FindBattleFlagConfigDataByID"
+          MC2IL_FFNOVA_CIL_TRACE: "1"
         run: |
           set -uo pipefail
           output_dir="recovery-out/$RECOVERY_GROUP"

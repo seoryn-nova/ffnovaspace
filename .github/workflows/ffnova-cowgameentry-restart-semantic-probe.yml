@@ -107,6 +107,22 @@ jobs:
             > restart-semantic-probe/restart-references.asm
           python3 - <<'PY'
           from pathlib import Path
+          raw = Path("restart-semantic-probe/runtime-type-lookup-helper.bin").read_bytes()
+          decoded = bytes(value ^ 0x1F for value in raw)
+          Path("restart-semantic-probe/runtime-type-lookup-helper.decoded.bin").write_bytes(decoded)
+          print(f"Decoded runtime token resolver with byte XOR 0x1F: {len(decoded)} bytes")
+          print("Decoded ARM bytes:", decoded[:32].hex())
+          PY
+          arm-linux-gnueabihf-objdump -D -b binary -m arm \
+            --adjust-vma=0x00765D00 --show-raw-insn \
+            restart-semantic-probe/runtime-type-lookup-helper.decoded.bin \
+            > restart-semantic-probe/runtime-type-lookup-helper.decoded.arm.asm
+          arm-linux-gnueabihf-objdump -D -b binary -m arm -M force-thumb \
+            --adjust-vma=0x00765D00 --show-raw-insn \
+            restart-semantic-probe/runtime-type-lookup-helper.decoded.bin \
+            > restart-semantic-probe/runtime-type-lookup-helper.decoded.thumb.asm
+          python3 - <<'PY'
+          from pathlib import Path
           raw = Path("restart-semantic-probe/runtime-class-init-helper.bin").read_bytes()
           decoded = bytes(value ^ 0x1F for value in raw)
           output = Path("restart-semantic-probe/runtime-class-init-helper.decoded.bin")

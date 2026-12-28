@@ -219,6 +219,26 @@ jobs:
           grep -R -n -E 'GetPrimaryKey|ParseData|CustomRoomCSShop(MaxCost|CostInterval)' \
             cs-data-layout/ilspy || true
 
+      - name: Export IL code for shop data and static initializer methods
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p cs-data-layout/ilspy/il
+          .tools/ilspycmd --ilcode --type COW.RoomCreateCSShopData \
+            cs-data-layout/source/Assembly-CSharp.dll \
+            > cs-data-layout/ilspy/il/RoomCreateCSShopData.il
+          .tools/ilspycmd --ilcode --type COW.RoomCreateCSEcoData \
+            cs-data-layout/source/Assembly-CSharp.dll \
+            > cs-data-layout/ilspy/il/RoomCreateCSEcoData.il
+          .tools/ilspycmd --ilcode --type GCommon.CSVBaseData \
+            cs-data-layout/source/Assembly-CSharp.dll \
+            > cs-data-layout/ilspy/il/CSVBaseData.il
+          .tools/ilspycmd --ilcode --type COW.GameVarDef \
+            cs-data-layout/gamevar/source/Assembly-CSharp.dll \
+            > cs-data-layout/ilspy/il/GameVarDef.il
+          grep -n -A90 -B8 -E 'GetPrimaryKey|ParseData|\.cctor' \
+            cs-data-layout/ilspy/il/*.il | head -n 1600 || true
+
       - name: Disassemble exact native shop-data method bodies
         shell: bash
         run: |

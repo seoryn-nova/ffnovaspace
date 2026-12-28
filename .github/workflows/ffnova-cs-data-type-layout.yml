@@ -83,20 +83,18 @@ jobs:
           test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSShopData.cs
           test -s cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSEcoData.cs
 
-      - name: Decompile only the two selected metadata type definitions
+      - name: Stage MC2IL-emitted metadata type source
         shell: bash
         run: |
           set -euo pipefail
-          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
           mkdir -p cs-data-layout/decompiled
-          for type in COW.RoomCreateCSShopData COW.RoomCreateCSEcoData; do
-            safe="${type//./_}"
-            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-              --type "$type" --languageversion CSharp7_3 \
-              --outputdir "cs-data-layout/decompiled/$safe" \
-              cs-data-layout/source/Assembly-CSharp.dll
+          cp cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSShopData.cs cs-data-layout/decompiled/
+          cp cs-data-layout/source/CSharp/Assembly-CSharp/COW/RoomCreateCSEcoData.cs cs-data-layout/decompiled/
+          for file in cs-data-layout/decompiled/*.cs; do
+            test -s "$file"
+            echo "=== $file ==="
+            sed -n '1,260p' "$file"
           done
-          find cs-data-layout/decompiled -type f -name '*.cs' -size +0c -print -exec sed -n '1,260p' {} \;
 
       - name: Capture precise type metadata and native field access evidence
         shell: bash

@@ -10515,3 +10515,143 @@ Validation boundary
 
 END CHECKPOINT #142
 ======================================================================
+
+======================================================================
+CHECKPOINT #143 — 2026-12-29 16:45 AFRICA/ALGIERS
+======================================================================
+
+LATEST ORIGINAL-GAME RECOVERY — RUN #75
+- FFNOVA repository/workflow commit:
+  213cb735a5310f0d2fbc0ef2745a335a623a6950.
+- Original-game recovery run:
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52565173389
+  Run #75 completed successfully at 2026-12-29 16:38:52 UTC.
+- Artifact ID 18163772505:
+  ffnova-investor-lobby-bootstrap-1-62-2.
+- Engine branch: ffnova-box-helper-79dd8c-20261229.
+- Engine commit: 26e996be1194ed410ccda15c9b8e0d259946674f.
+- MC2IL CI runs #1127 and #1128 both completed successfully against that
+  commit. The solution build and tests passed.
+- MC2IL PR #45 remains OPEN / DRAFT / UNMERGED. No merge or deployment.
+
+ORIGINAL-GAME INPUTS
+- Run #75 verified the original Free Fire 1.62.2 ARMv7 inputs against the
+  pinned SHA-256 values:
+  libil2cpp.so:
+  A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2
+  global-metadata.dat:
+  072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69
+- Unity target: 2018.4.11f1; metadata 24.1; ARMv7 little-endian.
+- The workflow completed recovery, independent decompilation, critical-method
+  auditing, native-byte preservation, and artifact upload.
+
+VERIFIED MC2IL CHANGE
+- Added a narrowly fingerprinted transformation of the exact 148-byte
+  ARMv7 helper at 0x0079DD8C into a genuine CIL Box operation.
+- Acceptance requires metadata 24.1, ARMv7, little-endian, exact helper
+  address and exact original bytes, a proven value type, a matching source
+  storage slot/byref chain, and System.Object destination.
+- Run #75 ISIL confirms four transformed sites:
+  LoadGameProcess::MoveNext: two GCommon.ResourceID boxes.
+  LoadLoadingScene::MoveNext: one GCommon.ResourceID box.
+  LoadPreloadResource::MoveNext: one System.Single box.
+- The iterator address resolver was extended to recover the exact
+  LoadGameProcess coroutine fields from metadata and resolve loop Phi cycles
+  only when all concrete entry paths agree on the same this-relative address.
+- No generic pointer-to-object conversion or broad warning suppression
+  was introduced.
+
+RUN #75 CRITICAL METHOD QUALITY
+- GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext:
+  CLEAR_STATIC_SCREEN; all audit counters zero.
+- GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext:
+  BLOCKED; 3 stack-category mismatches, 8 unsafe reads, 1 unsafe write,
+  21 raw-pointer dereferences. This is materially improved from Run #56
+  (20 stack mismatches, 9 unsafe reads, 1 unsafe write, 56 raw pointers),
+  but it is NOT yet safe/complete.
+- GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext:
+  BLOCKED; 18 stack-category mismatches, 3 unsafe reads, 20 raw pointers.
+- GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext:
+  BLOCKED; 3 stack mismatches and 1 raw-pointer dereference.
+- Selected quality report set: 91 reports; 46 CLEAR_STATIC_SCREEN,
+  39 BLOCKED, 6 NO_SOURCE. This is a selected bootstrap scope, not a
+  full-game completion percentage.
+- Full recovery audit: 86,752/86,752 metadata method definitions audited
+  with no missing audit entries; 106 CIL bodies generated in the
+  recover-only scope, 74 Generated and 31 GeneratedWithWarnings;
+  31 methods have analysis warnings; zero global CIL stack-audit failures.
+  Most of the 86,752 methods were intentionally outside the selected
+  CIL recovery scope, so this is NOT a full-game C# reconstruction.
+
+NEW UNRESOLVED NATIVE TARGETS
+- 0x00775150 remains an unresolved static/class-initialization helper call
+  in LoadGameProcess::MoveNext. The original helper is XOR-0x1F encoded,
+  exact .ARM.exidx span 1,044 bytes, and previously matched the Class::Init
+  fingerprint, but this particular callsite still needs exact argument/
+  call-shape recovery.
+- 0x0057F0DC remains unresolved at two LoadPreloadResource::MoveNext
+  callsites (ISIL indices 794 and 888). Native callsite evidence shows a
+  64-bit argument pair in r0:r1 and another pair in r2:r3; its managed
+  signature/semantics are not yet confirmed. Do not guess the helper name
+  or replace it with a typed default.
+- The 0x0079DD8C boxing helper has exact exidx span 148 bytes. Its four
+  observed value-type callsites now appear as Box in ISIL.
+
+OTHER REMAINING BOOTSTRAP BLOCKERS (RUN #75)
+- GCommon.GameEngine::LoadPendingGame and both LoadAndRun overloads remain
+  blocked by stack-category and/or raw-pointer issues.
+- GCommon.ResourceManager::Init remains blocked (1 stack mismatch,
+  1 unsafe read, 4 raw pointers); string-based GetResource overloads
+  remain blocked.
+- GCommon.UIBaseController::Awake, UIOpen, and CreateView remain blocked
+  by raw pointer/static-layout reads. CreateView still includes a null
+  dereference, raw pointer paths, and a native static fallback.
+- COW.COWGameEntry::Awake / RefreshConfigData / RefreshPrezEnable remain
+  blocked; COW.COWGameBase::IsMatchGame remains blocked.
+- ConfigDataManager CSV parsing/loading and generic data access methods
+  remain blocked by stack mismatches, raw pointers, unsafe reads or
+  unresolved metadata/static layouts.
+- Six selected reports have NO_SOURCE; those methods must be recovered or
+  explicitly scoped out with a documented dependency reason.
+
+UNITY / PACKAGE / RUNTIME STATUS
+- No verified Unity Editor compile, Play Mode run, Android ARMv7 APK,
+  installation, device boot, or actual lobby entry is established by Run #75.
+- Run #75 is a static native-to-CIL recovery/decompilation/audit result.
+  A CLEAR_STATIC_SCREEN result is not proof of semantic correctness or
+  runtime behavior.
+- No investor-ready playable build is verified.
+- Do not claim online login, authenticated backend interoperability,
+  two-client session, or Clash Squad play.
+
+NEXT ACTIONS — PRIORITY ORDER
+1. Add exact native-byte/ARM-exidx capture and callsite trace for 0x0057F0DC
+   and the unresolved 0x00775150 calls. Resolve only after proving signatures
+   and ABI argument/return behavior.
+2. Fix LoadGameProcess::MoveNext and LoadPreloadResource::MoveNext with
+   real-game evidence. Re-run full selected audits and compare all counters;
+   do not hide warnings or accept typed defaults.
+3. Resolve LoadPendingGame / LoadAndRun prerequisites and ResourceManager
+   loading path; then clean COWGameEntry and UIBaseController startup chain.
+4. Expand quality audit output for every dependency and preserve clean
+   LoadLoadingScene::MoveNext.
+5. Only after static/semantic validation, integrate exact sources into the
+   pinned Unity 2018.4.11f1 project, validate GUIDs/serialized references,
+   compile, run Play Mode, build Android ARMv7, and boot to the original
+   FrontEnd/lobby on a device.
+6. Keep PR #45 draft/unmerged until code review and original-game validation
+   are complete. Do not merge or release an unverified build.
+
+VALIDATION BOUNDARY
+- Confirmed: MC2IL CI #1127/#1128 passed for commit
+  26e996be1194ed410ccda15c9b8e0d259946674f.
+- Confirmed: FFNOVA Run #75 completed against original Free Fire 1.62.2
+  binary/metadata hashes and uploaded artifact 18163772505.
+- Confirmed: four exact native boxing sites became ISIL Box operations;
+  LoadLoadingScene::MoveNext is statically clear.
+- Not confirmed: safe LoadGameProcess/LoadPreloadResource coroutine bodies,
+  a Unity project compile, an APK, device lobby boot, or online play.
+- PR #45 remains draft/open/unmerged.
+
+END CHECKPOINT #143
+======================================================================

@@ -312,11 +312,16 @@ jobs:
 
           off = map_vaddr_to_file(binary, base)
           w0, w1, w2 = struct.unpack_from("<III", binary, off)
-          if (w0 & 0xFFFF0000) != 0xE28F0000 or (w0 & 0xF000) != 0xC000:
-              raise SystemExit(f"Unexpected first PLT instruction: 0x{w0:08X}")
-          if (w1 & 0xFFFF0000) != 0xE28C0000 or (w1 & 0xF000) != 0xC000:
-              raise SystemExit(f"Unexpected second PLT instruction: 0x{w1:08X}")
-          if (w2 & 0x0F7F0000) != 0x057C0000 or ((w2 >> 12) & 0xF) != 15:
+          if ((w0 >> 21) & 0xF) != 4 or ((w0 >> 16) & 0xF) != 15 or ((w0 >> 12) & 0xF) != 12 or not (w0 & (1 << 25)):
+              raise SystemExit(f"Unexpected first ADD ip,pc instruction: 0x{w0:08X}")
+          if ((w1 >> 21) & 0xF) != 4 or ((w1 >> 16) & 0xF) != 12 or ((w1 >> 12) & 0xF) != 12 or not (w1 & (1 << 25)):
+              raise SystemExit(f"Unexpected second ADD ip,ip instruction: 0x{w1:08X}")
+          if (((w2 >> 26) & 0x3) != 1 or ((w2 >> 25) & 1) != 0
+              or ((w2 >> 24) & 1) != 1 or ((w2 >> 23) & 1) != 1
+              or ((w2 >> 22) & 1) != 0 or ((w2 >> 21) & 1) != 1
+              or ((w2 >> 20) & 1) != 1 or ((w2 >> 16) & 0xF) != 12
+              or ((w2 >> 12) & 0xF) != 15):
+              raise SystemExit(f"Unexpected third LDR pc,[ip,#imm]! instruction: 0x{w2:08X}")
               raise SystemExit(f"Unexpected third PLT instruction: 0x{w2:08X}")
 
           pc = base + 8
@@ -332,7 +337,7 @@ jobs:
               encoding="utf-8", errors="replace")
           parsed = []
           for line in relocation_text.splitlines():
-              match = re.match(r"^\\s*([0-9a-fA-F]{8,16})\\s+.*?\\b(R_ARM_[A-Z0-9_]+)\\b\\s+(.*)$", line)
+              match = re.match(r"^\s*([0-9a-fA-F]{8,16})\s+.*?\b(R_ARM_[A-Z0-9_]+)\b\s+(.*)$", line)
               if not match:
                   continue
               address = int(match.group(1), 16)

@@ -45,6 +45,9 @@ public static class FFNOVAInvestorLobbyBuild
         string oldIdentifier = PlayerSettings.applicationIdentifier;
         string oldVersion = PlayerSettings.bundleVersion;
         UIOrientation oldOrientation = PlayerSettings.defaultInterfaceOrientation;
+        ScriptingImplementation oldBackend = PlayerSettings.GetScriptingBackend(BuildTargetGroup.Android);
+        AndroidArchitecture oldArchitectures = PlayerSettings.Android.targetArchitectures;
+        AndroidSdkVersions oldMinSdk = PlayerSettings.Android.minSdkVersion;
         EditorBuildSettingsScene[] oldScenes = EditorBuildSettings.scenes;
 
         try
@@ -74,6 +77,9 @@ public static class FFNOVAInvestorLobbyBuild
             PlayerSettings.applicationIdentifier = oldIdentifier;
             PlayerSettings.bundleVersion = oldVersion;
             PlayerSettings.defaultInterfaceOrientation = oldOrientation;
+            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, oldBackend);
+            PlayerSettings.Android.targetArchitectures = oldArchitectures;
+            PlayerSettings.Android.minSdkVersion = oldMinSdk;
             EditorBuildSettings.scenes = oldScenes;
         }
     }

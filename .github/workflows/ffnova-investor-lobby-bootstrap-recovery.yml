@@ -46,18 +46,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Keep the known-good real-game baseline; newer upstream-green MC2IL regressed on original 1.62.2 inputs.
-      - name: Checkout CI-green MC2IL engine
+      - name: Checkout experimental MC2IL engine candidate (PR #41; unmerged)
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 4f248e493bee8c49e55ad7aea10b9c2d84a43012
+          ref: 0f46cb97777b87627297f70c01ce8a155e7cc4bb
           path: mc2il
 
-      - name: Verify and build engine
+      - name: Verify and build experimental engine candidate
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "4f248e493bee8c49e55ad7aea10b9c2d84a43012"
+          test "$(git -C mc2il rev-parse HEAD)" = "0f46cb97777b87627297f70c01ce8a155e7cc4bb"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

@@ -7492,3 +7492,25 @@ Immediate next actions:
 
 END CHECKPOINT #108
 ======================================================================
+
+======================================================================
+CHECKPOINT #109 — REBASE ISIL EVIDENCE EXPORT ON UPDATED MAIN
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+- Updated main base commit: 01d6852712718100b885521bd1a754f87987abb7.
+- The earlier ISIL evidence-export branch was based on bdfbce67...; main
+  advanced to this commit while PR #9 was open, so GitHub correctly rejected
+  the stale merge. No main changes were overwritten.
+- A fresh branch lobby-isil-evidence-export-v2-20261229 was created from the new main head.
+- The workflow change from PR #9 was reapplied to the current workflow file:
+  request built-in ISIL dump before dll_il_recovery, then validate nonempty
+  original COWGameEntry and GameEngine ISIL dump files.
+- The current main DEADLINE.txt already contains checkpoint #108; it was
+  preserved unchanged. This checkpoint records the rebase event.
+- No runtime methods were modified. No Unity build, APK or device boot is
+  verified. The stable MC2IL engine pin remains 4f248e493bee8c49e55ad7aea10b9c2d84a43012.
+
+END CHECKPOINT #109
+======================================================================
+

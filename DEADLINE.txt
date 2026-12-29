@@ -6912,6 +6912,27 @@ RELEASE VERDICT
 END CHECKPOINT #100
 ======================================================================
 
+======================================================================
+CHECKPOINT #101 — ORIGINAL LOBBY RECOVERY RE-VALIDATION QUEUED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+- The bounded ARMv7 dump filename helper, its regression tests, and the
+  recovery workflow trigger changes are now committed on main:
+    * Dumper fix: b6e30a890ecdf2f8039455e0887cc2e132a0f06e
+    * Filename tests: 7eae12028c848f115c843de141c36fb519b7295d
+    * Workflow update: 02dff549d75c6d0130fbd6e558dbc46b3b985d87
+- GitHub Actions now reports:
+    * Repository Integrity run 52418421322: IN PROGRESS.
+    * FFNOVA Investor Lobby Bootstrap Recovery run 52418421396: PENDING.
+- No result from run 52418421396 is available at this checkpoint. Do not claim
+  that filename tests, complete ARMv7 method dumps, or new lobby recovery have
+  passed until its jobs finish and the artifact is inspected.
+- The original-game scope and all unresolved Unity/runtime/APK/authentication
+  gates remain as recorded in Checkpoint #100.
+
+END CHECKPOINT #101
+======================================================================
 
 ======================================================================
 CHECKPOINT #102 — RUN #6 EVIDENCE INSPECTED; DUMP COLLISION + CONFIG CHAIN

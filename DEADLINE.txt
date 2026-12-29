@@ -7832,3 +7832,91 @@ Next actions:
 
 END CHECKPOINT #114
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #115 — RUN 20 AUDIT; EXACT NEWARR CLASS-HEADER LOAD REDUCTION
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #20 — original Free Fire 1.62.2 recovery using MC2IL f46ddf86...
+- FFNOVA Actions run 52431573870 completed SUCCESS:
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52431573870
+- Artifact ID 18107311435:
+  ffnova-investor-lobby-bootstrap-1-62-2
+  SHA256 841286e4b998933a098ecbad4919465d320f88142e8eecd90b1b541af9ed8f57.
+- Original input SHA checks passed:
+  libil2cpp.so =
+  a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2;
+  global-metadata.dat =
+  072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69.
+- Engine build, original-input recovery, decompilation, the critical-method
+  audit, native-byte preservation and artifact upload all completed.
+- Audit totals: 86,752/86,752 metadata method definitions accounted for;
+  0 missing entries; 106 selected CIL bodies; 0 NotImplemented instructions;
+  0 CIL stack-audit failures; 35 methods with analysis warnings.
+  The targeted run emitted 70 methods without warnings and 35 with warnings.
+  This is not whole-game source recovery.
+- SZArrayNew remains correctly resolved to 0x007A3B9C by five independent
+  COWGameEntry call sites. COWGameEntry.Start emits new string[8].
+- Typed IsInstance lowering now resolves the System.String element type in
+  COWGameEntry.Start. The previous four CIL stack-category mismatches in Start
+  are now zero, and that method has no unresolved Object::IsInst warning.
+- COWGameEntry.Start is still BLOCKED by eight emitted Unsafe.Read operations
+  tied to repeated reads of the newly allocated string[] object's class header,
+  as well as remaining unresolved native helper calls. Important unresolved
+  call targets include 0x00790DD8, 0x0078F670, 0x0079068C, 0x02799F78 and
+  0x0277350C. Do not claim the method can execute.
+- COWGameEntry.Awake remains blocked by 3 stack-category mismatches,
+  1 Unsafe.Read and 6 raw pointer dereferences.
+- ConfigDataManager.LoadScriptObject<T> and UIBaseController.CreateView<T>
+  still have unresolved generic Object::IsInst/type-provenance paths.
+  ConfigDataManager.ParseCSV overloads and the shared native helper calls
+  remain incomplete.
+- EnterFrontEndGame passes a static source screen only. It does not show that
+  Awake/Start, the loading dependency chain, or the original FrontEnd can run.
+
+New follow-up — replace only proven new-array class-header reads
+- MC2IL branch: ffnova-szarraynew-recovery-20261229.
+- Commit 5083ad496dcf02b22586fe74edbb8e8fb24a1ba5 adds a narrowly scoped
+  ARMv7 / metadata-24.1 transformation. It replaces a four-byte object-header
+  read at offset zero only when the source local can be traced through direct
+  SSA copies to an exact SzArray NewArr producer. It does not infer the runtime
+  class of arbitrary arrays, field-loaded arrays, phi-merged arrays or
+  covariant/widened array references.
+- MC2IL CI run 52464859717 was queued at checkpoint creation. Its build and
+  tests have not yet been confirmed. No real-game result exists for 5083ad4.
+- After build AND tests pass, update FFNOVA PR #12's pinned engine checkout
+  and SHA guard, then require a fresh original-input recovery artifact.
+  Acceptance criteria: the eight Start Unsafe.Read operations fall only where
+  the exact NewArr proof applies, while typed isinst remains correct and
+  stack-audit failures do not increase.
+
+PR / Unity / release state
+- MC2IL PR #41 and FFNOVA PR #12 remain draft/unmerged.
+- No Unity 2018.4.11f1 Editor compile, Play Mode run, Android APK, physical
+  device boot to original Launcher -> Loading -> FrontEnd, Garena login, or
+  investor-ready original lobby has been verified.
+- No actual two-client online session is verified. The current backend is
+  still a custom prototype until protocol, authentication and gameplay
+  dispatch are matched against the original 1.62.2 client.
+- Keep original scenes and assets. Investor build gating remains limited to
+  match-entry controls/actions; do not substitute a synthetic lobby scene.
+
+Next actions:
+1. Complete MC2IL CI run 52464859717 for commit 5083ad4 and require a clean
+   build plus all tests.
+2. If green, repin FFNOVA PR #12 to 5083ad4 and run the full original-game
+   lobby-bootstrap recovery. Inspect emitted Start C# and each per-method
+   report; reject any regression.
+3. Continue exact helper recovery for COWGameEntry.Awake/Start and generic
+   ConfigDataManager/UIBaseController paths. Do not infer opaque call targets
+   or generic arguments from names alone.
+4. Finish startup dependency closure across ConfigDataManager, GameEngine
+   loading iterators, ResourceManager, UIBaseScene and UIBaseController.
+5. Only after source gates pass, restore verified script GUIDs/meta files,
+   validate Launcher/Loading/FrontEnd serialized links, compile in Unity,
+   build Android and demonstrate a real device boot.
+
+END CHECKPOINT #115
+======================================================================

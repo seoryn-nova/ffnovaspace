@@ -7920,3 +7920,81 @@ Next actions:
 
 END CHECKPOINT #115
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #116 — EXACT ARRAY-HEADER TRANSFORM BUILDS; RUN 21 STARTED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+MC2IL engine — compile and full tests now verified
+- Experimental engine branch: ffnova-szarraynew-recovery-20261229.
+- Latest branch HEAD: 71a92d022443acec8349d0870154c59f34cba253.
+- The first implementation commit 5083ad496dcf02b22586fe74edbb8e8fb24a1ba5
+  failed CI because two C# pattern variables shared the name result.
+  Moving the transformation after SZArrayNew lowering in 972bc6... did not
+  yet resolve the compile error.
+- The pattern variables were renamed to unique identifiers in commit
+  71a92d0..., which also includes the correct call order.
+- MC2IL CI push run 52465231018 and PR run 52465238196 both completed SUCCESS.
+  https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52465231018
+- Verified build: Build succeeded, 0 errors (30 warnings).
+- Verified test summary: 560 total; 559 passed; 0 failed; 1 skipped.
+  The one skipped test is DumpTakeDamageNeonOperands because it requires the
+  external ARMv7 probe binary; total test duration about 1m14s.
+- Transformation timing: KeyFunctionRecovery lowers SZArrayNew key calls into
+  typed NewArr instructions first; only then does the exact array-class-header
+  load rewrite run. This order is necessary for the producer proof to find the
+  actual NewArr instruction.
+
+FFNOVA original-game Run #21
+- FFNOVA PR #12 branch ffnova-szarraynew-engine-test-20261229 was updated to
+  pin MC2IL commit 71a92d022443acec8349d0870154c59f34cba253 in both engine
+  checkout and exact-SHA guard.
+- Latest FFNOVA PR head: 03732814c89c4632fcb9118e107c3d64d4e57a37.
+- Real original-game recovery workflow Run #21:
+  52465762597
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52465762597
+- At checkpoint time, exact original input hash verification had passed and
+  MC2IL checkout succeeded. The job was still in the engine build step;
+  no Run #21 recovery artifact or audit is available yet.
+- Expected acceptance check is not merely the workflow completing: verify
+  COWGameEntry.Start Unsafe.Read count against Run #20 (8), preserve zero
+  stack-category mismatches, and retain typed isinst string/new string[8].
+  Require no regressions in Awake or other selected bootstrap methods.
+- The transformation only replaces a four-byte read at array-object offset
+  zero if the SSA source is traced through direct copies to an exact typed
+  SzArray NewArr producer. Arbitrary, field-loaded, phi-merged or widened
+  arrays remain untouched.
+
+Release state remains unchanged until Run #21 evidence:
+- Run #20 is still the latest accepted original-game audit at this checkpoint.
+- No Unity 2018.4.11f1 compile, Play Mode, Android APK, physical device boot,
+  Garena authentication, original FrontEnd lobby, or online Clash Squad
+  session has been verified.
+- Assets/Scripts contains existing project scripts, but critical original
+  startup sources such as COWGameEntry.cs, GCommon.GameEngine.cs,
+  ConfigDataManager.cs, ResourceManager.cs, UIBaseScene.cs and
+  UIBaseController.cs are not present as integrated managed source files.
+- Keep PR #41 (MC2IL) and PR #12 (FFNOVA original-input experiment) draft and
+  unmerged until the original input audit validates the latest patch.
+- Preserve original scenes/assets and gate only match-entry controls/actions
+  in the investor build.
+
+Next actions:
+1. Finish FFNOVA Run #21 and download its artifact.
+2. Read its recovery-audit and Start decompilation. Require all eight
+   NewArr-derived Unsafe.Read operations to be eliminated or explain exactly
+   which remain and why; confirm stack audit still has zero failures.
+3. If successful, continue with COWGameEntry.Awake's three stack mismatches,
+   six raw-pointer reads and one Unsafe.Read, using exact native/layout
+   evidence instead of guessed fields or constants.
+4. Resolve remaining COWGameEntry and UI/resource-loading dependencies,
+   including GameEngine iterators, ConfigDataManager, ResourceManager,
+   UIBaseScene and UIBaseController.
+5. Restore only verified managed source and correct .meta GUIDs; then validate
+   Launcher/Loading/FrontEnd serialized references, compile in Unity, build
+   Android and demonstrate a real device boot.
+
+END CHECKPOINT #116
+======================================================================

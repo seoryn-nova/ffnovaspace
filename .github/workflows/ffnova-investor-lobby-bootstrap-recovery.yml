@@ -1,5 +1,5 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Candidate engine pin: cfac2b44a807511df6f8fd5dfb3451dbae00e377 (PR #55 latest CI-passing head; includes metadata field type recovery, iterator ref/out field argument recovery, per-use address analysis, and exact COW Awake cast recovery; 588 engine tests pass)
+# Candidate engine pin: f8b721b234901b4f039b76bccc3f406a6326e0cb (PR #55 current head; adds iterator field-address Phi materialization over the prior tested recovery; full original-game validation pending)
 
 on:
   push:
@@ -55,18 +55,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Test the alias-aware iterator typing and both ARMv7 class-hierarchy load orders against the original 1.62.2 game.
-      - name: Checkout PR #55 candidate: resolve per-use ARMv7 iterator field addresses, hierarchy failures, and LoadPendingGame cleanup-aware cast
+      - name: Checkout PR #55 head: validate ARMv7 iterator field-address Phi materialization on original Free Fire 1.62.2
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: cfac2b44a807511df6f8fd5dfb3451dbae00e377
+          ref: f8b721b234901b4f039b76bccc3f406a6326e0cb
           path: mc2il
 
-      - name: Verify and build PR #55 ARMv7 lobby-bootstrap candidate before original-game recovery
+      - name: Verify and build PR #55 ARMv7 iterator-Phi candidate before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "cfac2b44a807511df6f8fd5dfb3451dbae00e377"
+          test "$(git -C mc2il rev-parse HEAD)" = "f8b721b234901b4f039b76bccc3f406a6326e0cb"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

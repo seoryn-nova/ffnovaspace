@@ -109,6 +109,24 @@ def extract_method(data: bytes, segments: List[Dict[str, int]],
     return raw, mapping
 
 
+def safe_output_stem(name: str, max_length: int = 120) -> str:
+    """Create a filesystem-safe artifact stem without losing method identity.
+
+    IL2CPP selectors can be longer than a filesystem component limit. Keep
+    short names readable; shorten long names deterministically with a SHA-256
+    suffix so different overloads do not collapse onto the same filename.
+    """
+    if max_length < 24:
+        raise ValueError("max_length must be at least 24 characters")
+    stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
+    if len(stem) <= max_length:
+        return stem
+    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+    prefix_length = max_length - len(digest) - 1
+    prefix = stem[:prefix_length].rstrip("._-")
+    return prefix + "-" + digest
+
+
 def run_objdump(objdump: str, raw_path: Path, address: int, thumb: bool) -> str:
     command = [
         objdump, "-D", "-b", "binary", "-m", "arm",
@@ -184,7 +202,7 @@ def main() -> int:
         raw, mapping = extract_method(
             data, segments, address, length
         )
-        stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", target)
+        stem = safe_output_stem(target)
         raw_path = args.output / (stem + ".bin")
         raw_path.write_bytes(raw)
         arm_text = run_objdump(objdump, raw_path, address, thumb=False)

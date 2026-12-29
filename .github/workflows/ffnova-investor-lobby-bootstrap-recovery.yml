@@ -46,18 +46,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Test the isolated metadata 24.1 ARMv7 class-hierarchy rewrite against the original 1.62.2 game.
-      - name: Checkout experimental MC2IL engine candidate (ARMv7 class hierarchy; unmerged)
+      - name: Checkout combined MC2IL candidate (ARMv7 switch diagnostics + class hierarchy; unmerged)
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 3db97c4174d3857ce74b52bd129fdfc394c65e73
+          ref: 388a62f9afbd92386bf25e2ae87720873eba82f3
           path: mc2il
 
-      - name: Verify and build experimental engine candidate
+      - name: Verify and build combined experimental engine candidate
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "3db97c4174d3857ce74b52bd129fdfc394c65e73"
+          test "$(git -C mc2il rev-parse HEAD)" = "388a62f9afbd92386bf25e2ae87720873eba82f3"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

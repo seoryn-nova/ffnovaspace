@@ -7353,3 +7353,142 @@ Date: 2026-12-29 (Africa/Algiers)
 END CHECKPOINT #107
 ======================================================================
 
+======================================================================
+CHECKPOINT #108 — MAIN BOOTSTRAP RETEST AND REMAINING RUNTIME BLOCKERS
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Repository and engine baseline:
+- Main HEAD before this checkpoint: bdfbce67e3fb4726e9ac65ed185debaf1bd030b4.
+- Stable MC2IL pin for the original Free Fire 1.62.2 input: 
+  4f248e493bee8c49e55ad7aea10b9c2d84a43012.
+- The newer divergent candidate 7c1851b remains rejected on actual game-input
+  regressions; do not move the stable pin based only on the engine's independent
+  unit-test result.
+- PR #7 merged as eccf1825... adds exact overload selection by C# declaration.
+- PR #8 merged as bdfbce67... distinguishes NO_SOURCE from NO_SIGNATURE_MATCH.
+  These two changes improve audit accuracy only; they do not alter recovered
+  game runtime code.
+- Repository Integrity run 52422703432 passed.
+- Deadline Handover Artifact run 52422703760 passed.
+
+Latest stable-engine lobby bootstrap run:
+- Run 52422703574 on main commit bdfbce67... completed SUCCESS; every workflow
+  step completed successfully, including original-input verification, stable
+  MC2IL build, ARMv7 filename regression tests, selected bootstrap recovery,
+  decompilation, declaration-aware audit, native-byte preservation and artifact
+  upload.
+- Artifact ID 18101769387:
+  ffnova-investor-lobby-bootstrap-1-62-2
+  SHA256 c1b603125daa5479762aec35052178c93f167ad1256b9bca7541a9bc569644e2.
+- Audit scope: 86,752/86,752 metadata methods accounted for; 106 selected CIL
+  bodies; 0 NotImplemented instructions; 0 CIL stack-audit failures; 37 methods
+  still have analysis warnings.
+- These counts are scoped to the selected lobby bootstrap dependency chain,
+  not the complete Assembly-CSharp or all original game code. A successful
+  recovery workflow is not a successful game boot.
+
+Startup class / launcher recovery on the same main commit:
+- COWGameEntry full-class recovery run 52422703478 completed FAILURE at its
+  conservative static quality gate; artifact ID 18104106523.
+  Key blocked methods:
+  * Awake: 3 stack-category mismatches, 1 Unsafe.Read, 6 raw pointer dereferences.
+  * Start: 4 mismatches, 8 Unsafe.Read, 8 raw pointers.
+  * RefreshConfigData: 175 mismatches, 4 Unsafe.Read, 18 raw pointers.
+  * RefreshPrezEnable: 2 mismatches, 1 Unsafe.Read.
+  * OnApplicationPause: 177 mismatches, 5 Unsafe.Read, 20 raw pointers.
+  * HandleBackButton: 2 mismatches, 7 Unsafe.Read, 10 raw pointers and a native
+    static fallback.
+  * Restart still has one raw-pointer dereference.
+  EnterFrontEndGame itself passes the static screen, but that alone does not
+  establish that Awake/Start or the complete class can execute.
+- UILauncherController recovery run 52422703522 completed FAILURE; artifact
+  18104101227. CheckVersion, RetrieveVerInfo, OnUIOpen and Update remain blocked.
+  Iterator MoveNext bodies for StartCheckVersion, StartHotUpdating and
+  StartLaunchGame retain stack-category mismatches; StartLocDownload also has
+  unsafe/raw-pointer access.
+- UIBaseController recovery run 52422703510 completed FAILURE; artifact
+  18104290455. Awake, Close, CreateView, Destroy, RefreshVisibility and UIOpen
+  remain blocked by raw pointers/Unsafe.Read and one stack mismatch.
+- UIBaseScene lifecycle run 52422703440 completed SUCCESS; artifact 18103716048.
+  Constructor, IsDuringSceneDestroy, OnDestory, OnInit and RemoveRootController
+  pass the static screen. Init is blocked by 3 Unsafe.Read and 4 raw pointers;
+  Destory is blocked by 1 Unsafe.Read and 1 raw pointer. Its type initializer
+  has no recovered source in this selection.
+- Launcher single-method recovery run 52422703455 completed FAILURE across all
+  eight selected jobs: GameStartup Awake, StartLauncher, Start, StartGame,
+  LaunchGame, SDKManager Init, Awake and Bind. Each generated a CIL-backed
+  artifact, but each selected method failed the static quality gate.
+  Examples:
+  * GameStartup.Awake: 6 raw pointers and 3 native static fallbacks.
+  * GameStartup.Start: 5 Unsafe.Read, 9 raw pointers, 3 native static fallbacks.
+  * StartLauncher: 2 stack mismatches, 1 Unsafe.Write, 7 raw pointers,
+    4 native static fallbacks.
+  * StartGame: 3 mismatches, 2 Unsafe.Read, 13 raw pointers,
+    3 native static fallbacks.
+  * LaunchGame: 1 Unsafe.Read, 7 raw pointers, 3 native static fallbacks.
+  * SDKManager.Awake: 2 raw pointers and 2 native static fallbacks.
+- The GameStartup.cs file currently in Assets/Scripts/COW is a manual managed
+  reconstruction with explicit gaps; it is not proof that the original
+  GameStartup type or its dependencies are fully restored.
+
+Other active game-system recovery:
+- Network Dispatch FNPTR validation run 52422703469 completed FAILURE.
+  The selected network methods remain blocked by evaluation-stack mismatches,
+  unsafe reads, raw pointer accesses and unresolved native/static call targets.
+  This does not validate TCP session setup, Garena authentication, packet
+  dispatch or online matchmaking.
+- Clash Squad Logic Recovery run 52422703439 has not completed. At the last
+  inspection it contained 31 method jobs: 7 completed SUCCESS, 8 completed
+  FAILURE, 6 IN_PROGRESS and 10 QUEUED. Only methods that individually pass
+  their static audit are treated as recovered; the workflow itself is not yet
+  complete and no Clash Squad match is playable from this evidence.
+- The Priority Method Recovery Matrix run 52422703425 completed SUCCESS and
+  produced room/map configuration sources (4 C# files, 10/10 selected audit
+  reports passed static screening). This is limited data/utility recovery, not
+  gameplay integration. Some emitted decompiler pseudocode still requires
+  semantic review before it can be integrated.
+- The native FNPTR network artifact and room/config artifacts are evidence
+  only; no online functionality is asserted.
+
+Unity source integration inventory:
+- Assets/Scenes/Launcher.unity and Assets/Scenes/Game/FrontEnd.unity remain
+  present as original scenes, and the build settings retain Launcher, Loading
+  and FrontEnd.
+- Assets/Scripts/COW currently contains GameStartup.cs and helper/localization
+  scripts but not COWGameEntry.cs or UILauncherController.cs.
+- Assets/Scripts/GCommon currently contains only ISingletonModule.cs,
+  SingletonModule.cs and SingletonModuleAppContext.cs; it does not yet contain
+  the needed GameEngine, ResourceManager, UIBaseScene, UIBaseController or
+  ConfigDataManager runtime source classes.
+- Assets/Scripts/TsiU currently contains TSingleton.cs only.
+- Consequently, the original startup dependency set is not integrated as
+  complete managed source into the Unity project. Unity compile/import and
+  scene binding are not ready to claim.
+- No Unity 2018.4.11f1 Editor compile, Play Mode test, Android APK, device
+  Launcher -> Loading -> FrontEnd boot, Garena login or online match has been
+  verified. No investor-ready original-game lobby APK is delivered.
+- Preserve the target: original Launcher -> Loading -> FrontEnd, retain all
+  original assets/scenes/gameplay systems, and gate only match-entry controls
+  for the investor build. Do not replace this target with the rejected
+  synthetic lobby preview.
+
+Immediate next actions:
+1. Finish the pending Clash Squad recovery matrix, inspect every per-method
+   audit, and keep failed methods blocked.
+2. Resolve exact COWGameEntry Awake/Start and RefreshConfigData native calls,
+   IL2CPP static-field/layout dependencies and stack mismatches against the
+   pinned 1.62.2 binary; do not accept decompiler output that invents null
+   assignments/throws or other semantically impossible paths.
+3. Recover the precise native call targets and pointer layouts used by
+   GameStartup and UILauncherController; distinguish real Unity/managed calls
+   from IL2CPP runtime-class guards and native fallback fragments.
+4. Finish the original dependency graph (GameEngine iterators, ResourceManager,
+   ConfigDataManager, UIBaseScene/UIBaseController and their transitive types),
+   then restore sources with verified original identities/GUIDs.
+5. Only after dependency closure, run Unity 2018.4.11f1 import/compile, validate
+   Launcher/Loading/FrontEnd object references and serialized events, then
+   run Play Mode, build APK and collect real Android device boot evidence.
+
+END CHECKPOINT #108
+======================================================================

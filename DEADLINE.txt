@@ -8080,3 +8080,90 @@ Next actions:
 
 END CHECKPOINT #117
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #118 — RUN 22 DIAGNOSTIC ROOT CAUSE; TYPED SZARRAYNEW PRODUCER FIX
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #22 — original Free Fire 1.62.2 diagnostic recovery
+- FFNOVA Actions run 52467311514 completed SUCCESS:
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52467311514
+- Artifact ID 18123105071:
+  ffnova-investor-lobby-bootstrap-1-62-2
+  SHA256 a2d813d7a2d7fe48dbf130cb0e9dc7f32db03cf0e888683ccd8aac4d1041453a.
+- The exact original 1.62.2 game input hash checks passed.
+- Engine build and the complete lobby bootstrap recovery/decompilation/audit
+  workflow completed successfully on MC2IL commit
+  32ac1893148dbe87ba80dc626323d929bd800015.
+- Audit comparison remains unchanged from Run #21/Run #20:
+    COWGameEntry.Start:
+      stack_category_mismatches = 0
+      unsafe_read_calls = 8
+      raw_pointer_dereferences = 0
+      status = BLOCKED
+    COWGameEntry.Awake:
+      stack_category_mismatches = 3
+      unsafe_read_calls = 1
+      raw_pointer_dereferences = 6
+      status = BLOCKED
+- The new diagnostic log identified the exact reason the prior class-header
+  rewrite did not apply:
+    [FFNOVA_ARRAY_CLASS_HEADER] candidates=9; exactArrayProducers=0; rewritten=0
+  The eight array-object header reads are width 4, base local v367, type
+  System.String[]. The producer definition for v367 is a Call named SzArrayNew
+  with extra ABI-only operands after the typed array and length, not an
+  OpCode.NewArr at the time KeyFunctionRecovery's first/late pass runs.
+- This is why the previous NewArr-only producer proof rejected all eight
+  otherwise matching header reads. Do not broaden the rule to arbitrary
+  System.Array locals or field/phi values.
+
+New MC2IL producer-proof correction
+- Engine branch: ffnova-szarraynew-recovery-20261229.
+- New commit: 5fb28b4e1f8c6e2c1eaa4c126d2413cc2d7195e5.
+- ResolveExactAllocatedSzArrayType now also recognizes a producer call only
+  when all conditions hold:
+    1. call name is an existing known array allocator key function
+       (SzArrayNew / il2cpp_vm_array_new_specific / il2cpp_array_new_specific);
+    2. the call's exact result operand is the local being traced;
+    3. its array type operand is a concrete SzArrayTypeAnalysisContext.
+  This preserves the same exact-producer requirement and accommodates the
+  extra hidden ABI operands that prevented the early Call -> NewArr lowering.
+- MC2IL CI run 52467926859 is queued at checkpoint creation:
+  https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52467926859
+  No build/test result is claimed for 5fb28b4 yet.
+- Do not pin this commit in FFNOVA PR #12 until MC2IL build and full tests
+  complete successfully. Then run the original 1.62.2 workflow and require
+  the diagnostic to show at least the eight exact producer matches and
+  rewritten header loads. The resulting Start Unsafe.Read count must fall
+  from 8 with zero new stack failures and no regression elsewhere.
+
+Release / source integration state
+- MC2IL PR #41 and FFNOVA PR #12 remain draft/unmerged.
+- No Unity 2018.4.11f1 Editor compile, Play Mode run, Android APK, physical
+  device boot to original Launcher -> Loading -> FrontEnd, Garena login, or
+  actual online Clash Squad match has been verified.
+- Critical startup classes remain absent as fully integrated managed source
+  files in Unity: COWGameEntry, GameEngine, ConfigDataManager, ResourceManager,
+  UIBaseScene and UIBaseController. The remaining work must still restore
+  exact source, GUID/meta identities and dependency closure before Unity build.
+- Investor build must preserve the original scenes/assets and gate only
+  match-entry controls/actions; do not replace the intended FrontEnd with a
+  synthetic lobby.
+
+Next actions:
+1. Complete MC2IL CI run 52467926859; require build and all tests pass.
+2. If green, update FFNOVA PR #12 engine checkout and exact-SHA guard to
+   5fb28b4..., then run the original 1.62.2 lobby-bootstrap recovery.
+3. Inspect diagnostic counts and Start decompilation. Require the eight
+   NewArr/SzArrayNew-derived header reads to become typed runtime-class values,
+   no Unsafe.Read in Start for these reads, and zero stack category mismatches.
+4. Proceed to COWGameEntry.Awake's three stack mismatches, six raw-pointer
+   dereferences and one Unsafe.Read only after Start's exact proof is accepted.
+5. Finish GameEngine iterators, ConfigDataManager, ResourceManager, UIBaseScene
+   and UIBaseController, then restore verified GUID/meta identities and run
+   Unity Editor compile, Android build and physical-device lobby boot.
+
+END CHECKPOINT #118
+======================================================================

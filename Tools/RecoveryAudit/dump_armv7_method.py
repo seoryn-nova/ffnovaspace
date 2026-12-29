@@ -213,7 +213,7 @@ def main() -> int:
     (args.output / "method-dump-manifest.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8"
     )
-    print("PASS: extracted %d executable ARMv7 method ranges." % len(selected))
+    print("PASS: extracted %d executable ARMv7 method ranges." % len(specs))
     return 0
 
 

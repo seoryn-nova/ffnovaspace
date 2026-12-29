@@ -10401,3 +10401,117 @@ Validation boundary
 
 END CHECKPOINT #141
 ======================================================================
+
+======================================================================
+CHECKPOINT #142 — 2026-12-29
+======================================================================
+
+Run #56 — original Free Fire helper/callsite evidence
+- FFNOVA original-game recovery run 52549049502 completed its recovery,
+  decompilation, critical audit, native-byte preservation and artifact
+  upload steps successfully.
+- Artifact ID 18155808243, name:
+  ffnova-investor-lobby-bootstrap-1-62-2.
+- Archive digest:
+  sha256:fec8558655103d002fa8e0f66d57028300da8bffcded31658019fa0c8d472f8a.
+- Workflow commit 194dd39b6923d94e691b43c7ed6b9a571e201994.
+- Engine commit used: dbd359c33a35a817f30ce8277c1d540f759298cb.
+- Original 1.62.2 input hashes and engine build passed.
+
+Latest Run #56 quality baseline
+- GameEngine::LoadGameProcess factory: CLEAR_STATIC_SCREEN; all audited
+  safety counters zero.
+- GameEngine::LoadPendingGame: CLEAR_STATIC_SCREEN; all audited safety
+  counters zero. Generated body preserves instance creation, null
+  handling, BaseGame validation, InvalidCastException, assignment,
+  Cleanup and StartCoroutine.
+- GameEngine+<LoadGameProcess>c__Iterator3::MoveNext remains BLOCKED:
+  stack_category_mismatches=20, unsafe_read_calls=9,
+  unsafe_write_calls=1, raw_pointer_dereferences=56.
+- Seven-entry ARMv7 switch and original >6 fallback remain validated
+  from original ELF and decoded in-method targets. This does not make
+  the coroutine body safe.
+- Other current blockers:
+  COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+  RefreshConfigData: 7 stack mismatches, 4 unsafe reads, 7 raw pointers.
+  RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+  LoadPreloadResource MoveNext: 30 stack mismatches, 6 unsafe reads,
+  26 raw pointers.
+  ResourceManager.Init: 1 stack mismatch, 1 unsafe read, 4 raw pointers.
+  UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+  UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+  UIBaseController.CreateView: 1 unsafe read, 1 null dereference,
+  2 raw pointers and 1 native static fallback.
+  UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+
+Exact native helper/callsite findings from Run #56
+- ARM .ARM.exidx confirms exact function starts and spans:
+  0x0078F71C (60 bytes), 0x0079068C (68 bytes),
+  0x0078F670 (52 bytes), 0x00775150 (1044 bytes),
+  0x0079DD8C (148 bytes), 0x00790200 (72 bytes),
+  0x007902C4 (596 bytes), 0x00799470 (20 bytes).
+- The structured helper 0x0079068C builds an exception path: it calls
+  0x00799470, prepares arguments, then calls 0x00790200. This is
+  observed native flow; do not overstate the complete managed signature.
+- All 42 direct BL callsites to 0x0078F71C in MoveNext are preceded by
+  explicit null checks, branch to the failure edge, and materialize
+  r0=0 before the helper call. The corresponding ISIL trace proves
+  zero first argument and null branch, but often has no propagated
+  receiver TypeAnalysisContext. This exact type-unknown gate prevented
+  the prior strict null-throw rewrite.
+- The remaining helper targets 0x00775150, 0x0078F670 and 0x0079DD8C
+  have exact exidx bounds but their ordinary ARM disassembly is not
+  sufficient to assign managed semantics. Do not guess their roles.
+
+Narrow candidate change and validation
+- MC2IL commit 8d8ba1bad662f16c9396ecfa96807ecc91900ce6:
+  only permits an unknown receiver type for exact native helper
+  0x0078F71C, after the existing proof has already established
+  first argument == 0 and a unique CFG predecessor branch proving the
+  checked reference is null.
+- All other helper addresses and calls without the exact zero/CFG proof
+  remain subject to the original strict managed-reference type gate.
+- This does not suppress warnings broadly or modify the native code.
+  It rewrites only a proven null-helper call to
+  Throw(System.NullReferenceException), then removes unreachable code.
+- Main FFNOVA workflow commit b8ad6fd1febfcc0726f002a290be3880195052c2
+  pins the candidate for actual original-game validation.
+- MC2IL CI runs 52550809192 and 52550795923 were queued.
+- FFNOVA original-game recovery runs 52550819093 and 52550818957 were
+  queued. Use these runs, not the earlier dbd359 run, to decide whether
+  the candidate is valid.
+- PR #41 remains OPEN / DRAFT / UNMERGED. No merge or deployment.
+
+Next actions
+1. Poll MC2IL CI runs 52550795923 and 52550809192. Require solution
+   build and all tests to pass for 8d8ba1bad662f16c9396ecfa96807ecc91900ce6.
+2. Poll FFNOVA runs 52550819093 and 52550818957. Inspect exact
+   MoveNext quality JSON, generated C#, and
+   FFNOVA_NULL_CALL_TRACE ACCEPT/REJECT lines.
+3. Require the 0x0078F71C callsites to become managed
+   NullReferenceException throws only where the native null edge and
+   zero argument are proven. Verify no unsafe operations or stack
+   regressions disappear merely due to warning suppression.
+4. If MoveNext improves, continue resolving the other native helpers
+   only with callsite, exidx, code and dataflow evidence. Retain the
+   seven validated switch states and fallback.
+5. Preserve clean LoadPendingGame and LoadGameProcess factory status.
+6. Continue remaining startup blockers, then integrate into original
+   Unity 2018.4.11f1 scenes/prefabs/GUIDs, compile, Play Mode, Android
+   ARMv7 APK and physical-device boot to authentic FrontEnd/lobby.
+   No mock lobby.
+7. Keep PR #41 draft/unmerged and do not deploy.
+
+Validation boundary
+- Confirmed: Run #56 original-game static recovery/audit completed.
+- Confirmed: LoadPendingGame and LoadGameProcess factory are statically
+  clear; MoveNext dispatch table is decoded and its seven targets plus
+  fallback are validated.
+- Not confirmed: safe full MoveNext body; it remains BLOCKED.
+- Pending: candidate 8d8ba1 actual-game/CI validation.
+- No Unity Editor compile, Play Mode, Android APK, physical-device
+  original lobby boot, Garena login, online session or match is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #142
+======================================================================

@@ -1,0 +1,208 @@
+name: FFNOVA ARMv7 Exception Raise Validation
+
+on:
+  push:
+    branches: [ffnova-exception-raise-validation-20261229]
+    paths:
+      - ".github/workflows/ffnova-exception-raise-78f670-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-exception-raise-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-original-game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Checkout the pinned original Free Fire 1.62.2 inputs
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify the original binary and metadata hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Checkout exception-raise recovery candidate
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 0bf2043c1fd664806cba7e34803e7981b7d51718
+          path: mc2il
+
+      - name: Verify and build the exact MC2IL candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C mc2il rev-parse HEAD)"
+          expected="0bf2043c1fd664806cba7e34803e7981b7d51718"
+          test "$actual" = "$expected"
+          dotnet --info
+          dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover exception-heavy lobby bootstrap methods from the original game
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p recovery
+          selector='COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::RefreshPrezEnable,GCommon.ResourceManager::LoadPersisitResource,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset'
+          set +e
+          MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET='GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext' \
+          timeout --signal=TERM --kill-after=30s 35m \
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode --verbose \
+              --force-binary-path MC2IL_Input/libil2cpp.so \
+              --force-metadata-path MC2IL_Input/global-metadata.dat \
+              --force-unity-version 2018.4.11f1 \
+              --output-as dll_il_recovery \
+              --output-as isil \
+              --recover-only "$selector" \
+              --output-to recovery/source \
+              > recovery/recovery.run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > recovery/exit-code.txt
+          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" recovery/recovery.run.log | tail -n 200 || true
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          test -s recovery/source/Assembly-CSharp.dll
+          test -s recovery/source/recovery-audit.json
+          test -s recovery/source/IsilDump/Assembly-CSharp/GCommon/GameEngine_NestedType__LoadGameProcess_c__Iterator3.txt
+          test -s recovery/source/IsilDump/Assembly-CSharp/GCommon/GameEngine_NestedType__LoadLoadingScene_c__Iterator1.txt
+
+      - name: Decompile the recovered lobby classes independently
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          mkdir -p recovery/decompiled
+          for type in COW.COWGameEntry GCommon.GameEngine GCommon.ResourceManager; do
+            safe="${type//./_}"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --no-dead-code --type "$type" --languageversion CSharp7_3 \
+              --outputdir "recovery/decompiled/$safe" \
+              recovery/source/Assembly-CSharp.dll \
+              > "recovery/$safe.ilspy.stdout.log" \
+              2> "recovery/$safe.ilspy.stderr.log"
+          done
+
+      - name: Create method-scoped quality reports
+        shell: bash
+        run: |
+          set +e
+          python3 Tools/RecoveryAudit/audit_recovered_method.py recovery/decompiled/GCommon_GameEngine \
+            --selector "GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext" \
+            --output recovery/loadgameprocess-movenext.quality.json
+          echo "AUDIT_EXIT=$? selector=LoadGameProcess.MoveNext"
+          python3 Tools/RecoveryAudit/audit_recovered_method.py recovery/decompiled/GCommon_GameEngine \
+            --selector "GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset" \
+            --output recovery/loadgameprocess-reset.quality.json
+          echo "AUDIT_EXIT=$? selector=LoadGameProcess.Reset"
+          python3 Tools/RecoveryAudit/audit_recovered_method.py recovery/decompiled/GCommon_GameEngine \
+            --selector "GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset" \
+            --output recovery/loadloadingscene-reset.quality.json
+          echo "AUDIT_EXIT=$? selector=LoadLoadingScene.Reset"
+          python3 Tools/RecoveryAudit/audit_recovered_method.py recovery/decompiled/COW_COWGameEntry \
+            --selector "COW.COWGameEntry::Start" \
+            --output recovery/cowgameentry-start.quality.json
+          echo "AUDIT_EXIT=$? selector=COWGameEntry.Start"
+          exit 0
+
+      - name: Validate exception construction and throw lowering
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          root = Path("recovery")
+          move = root / "source/IsilDump/Assembly-CSharp/GCommon/GameEngine_NestedType__LoadGameProcess_c__Iterator3.txt"
+          loading = root / "source/IsilDump/Assembly-CSharp/GCommon/GameEngine_NestedType__LoadLoadingScene_c__Iterator1.txt"
+          game_source = next((root / "decompiled/GCommon_GameEngine").glob("*.cs"))
+          game_cs = game_source.read_text(encoding="utf-8", errors="replace")
+          move_text = move.read_text(encoding="utf-8", errors="replace")
+          loading_text = loading.read_text(encoding="utf-8", errors="replace")
+
+          index_exception_count = move_text.count("System.IndexOutOfRangeException")
+          unresolved_move_targets = {
+              target: move_text.count(f"Call {target}")
+              for target in ("78F670", "79068C")
+          }
+
+          def method_body(text, method_name):
+              marker = f"Method: System.Void {method_name}()"
+              start = text.find(marker)
+              if start < 0:
+                  return ""
+              end = text.find("\\nMethod:", start + len(marker))
+              return text[start:] if end < 0 else text[start:end]
+
+          move_reset = method_body(move_text, "Reset")
+          loading_reset = method_body(loading_text, "Reset")
+          move_reset_has_throw = bool(re.search(r"\\bThrow\\b", move_reset))
+          loading_reset_has_throw = bool(re.search(r"\\bThrow\\b", loading_reset))
+
+          csharp_not_supported_throws = len(re.findall(
+              r"throw\\s+new\\s+NotSupportedException\\s*\\(\\s*\\)\\s*;",
+              game_cs
+          ))
+          csharp_index_throws = len(re.findall(
+              r"throw\\s+new\\s+IndexOutOfRangeException\\s*\\(",
+              game_cs
+          ))
+
+          summary = {
+              "engine_commit": "0bf2043c1fd664806cba7e34803e7981b7d51718",
+              "game_binary_sha256": "A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2",
+              "metadata_sha256": "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69",
+              "move_next_index_out_of_range_mentions": index_exception_count,
+              "move_next_unresolved_exception_helper_calls": unresolved_move_targets,
+              "load_game_process_reset_has_explicit_throw": move_reset_has_throw,
+              "load_loading_scene_reset_has_explicit_throw": loading_reset_has_throw,
+              "csharp_not_supported_exception_throws": csharp_not_supported_throws,
+              "csharp_index_out_of_range_throws": csharp_index_throws
+          }
+          (root / "exception-raise-validation.json").write_text(
+              json.dumps(summary, indent=2) + "\\n", encoding="utf-8")
+          print(json.dumps(summary, indent=2))
+
+          if index_exception_count < 6:
+              raise SystemExit("Expected the original MoveNext bounds-failure paths to recover typed IndexOutOfRangeException flow.")
+          if any(unresolved_move_targets.values()):
+              raise SystemExit("Unresolved 0x79068C factory or 0x78F670 raise calls remain in LoadGameProcess.MoveNext.")
+          if not move_reset_has_throw or not loading_reset_has_throw:
+              raise SystemExit("IEnumerator.Reset methods still lack explicit throw terminators.")
+          if csharp_not_supported_throws < 2:
+              raise SystemExit("Both recovered iterator Reset methods must explicitly throw NotSupportedException.")
+          if csharp_index_throws < 6:
+              raise SystemExit("The decompiled MoveNext body did not retain the bounds-check throws.")
+          PY
+
+      - name: Upload original-game validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-exception-raise-78f670-original-game-validation
+          path: |
+            recovery/**
+            mc2il/MC2IL.Core.Tests/TestResults/**
+          if-no-files-found: warn
+          retention-days: 14

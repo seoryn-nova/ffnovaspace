@@ -8470,3 +8470,75 @@ Validation boundary
 
 END CHECKPOINT #122
 ======================================================================
+
+======================================================================
+CHECKPOINT #123 — ORIGINAL RUN #29 TRACE; ARMV7 ADDRESS/VTable FIXES IN CI
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Completed original-game evidence
+- FFNOVA original Free Fire 1.62.2 recovery Run #29:
+  52477284400 completed SUCCESS. Exact original input SHA-256 checks,
+  engine build, ARMv7 filename tests, real-game recovery, independent
+  decompilation, critical method audits, native-byte preservation and
+  artifact upload all completed.
+- Artifact ID 18125199604; digest:
+  d6ce512cc0d54369f4994d948b50da9116f78a9afb32fad43b0c12db51697624.
+- Engine diagnostic commit in Run #29: c87a1098672b3932db0135c1018229d1957926d7.
+- Vtable trace proved four RefreshConfigData calls resolve to
+  System.String UnityEngine.Object::ToString() at slot 3; receiver matching
+  and dispatch-load collection were accepted. However raw +0xD8/+0xDC
+  reads remained in the recovered body, and methodInfoRead was empty.
+- Root cause identified in ResolveVirtualCalls: paired MethodInfo load was
+  searched only after AAPCS raw-argument remapping, which can reorder/remove
+  the local operand. The resolver now captures that exact +pointerSize
+  paired load before remapping, then retains the same dead-use checks.
+
+Static-field pointer recovery
+- Run #29 COWGameEntry.Awake still had a raw read from address 1608 (0x648).
+  Native/ISIL traces show static_fields base from Il2CppClass +0x5C followed
+  by a 32-bit ADD of a register proven to hold the immediate 0x648.
+- Added a conservative ARMv7/32-bit/metadata-v24.1 resolver for constant
+  ADD/copy chains rooted in StaticFieldStorageTypeAnalysisContext. It only
+  folds non-negative proven immediate offsets, rejects dynamic values and
+  checks overflow; resulting memory operand is re-based to the proven static
+  storage and exact combined offset for normal metadata field lookup.
+- Added tests to MetadataResolverStaticFieldIndexTests for direct +0x648,
+  chained additions/copies, and rejection of ordinary-object, dynamic,
+  negative and wrong-width cases.
+
+Current candidate and CI state
+- MC2IL branch: ffnova-szarraynew-recovery-20261229.
+- Latest commit at checkpoint: 21c6b23c25cb9228b356e2757fea202c032b7cf9.
+  It contains both the pre-remap MethodInfo capture and the static-address
+  helper definition plus tests.
+- Earlier experimental commits a5ecd07 and a190b69 had a missing helper
+  definition at the call site and failed compilation; this was identified
+  and corrected in 21c6b23. Do not treat those failed builds as passes.
+- Current MC2IL CI runs 52478435558 and 52478429868 are IN_PROGRESS at
+  checkpoint time. The 21c6 candidate has not yet passed full CI.
+- FFNOVA Run #29 used c87a109 and is diagnostic evidence only; new fixes
+  have not yet been tested against the original game.
+
+Next actions
+1. Complete CI runs 52478435558 and 52478429868 for commit 21c6b23.
+2. If both pass, pin exactly 21c6b23 in the FFNOVA PR #12 workflow and run
+   the same original 1.62.2 recovery as Run #30.
+3. Inspect whether Awake's 0x648 load becomes a metadata field and whether
+   RefreshConfigData's paired +0xDC reads disappear. Compare complete
+   quality counts and stack diagnostics, not CI status alone.
+4. Continue fixing exact stack mismatches and remaining raw reads only
+   where original ARMv7 bytes and metadata establish the semantics.
+5. Continue Unity 2018.4.11f1 source integration, scene/prefab/GUID binding,
+   editor compile, Play Mode, Android package and device boot verification
+   only after static startup recovery is sufficient.
+6. Keep PR #12 and PR #41 draft/unmerged; no production deployment.
+
+Validation boundary
+- No Unity Editor compile, Play Mode test, Android APK, physical device boot
+  to the original FrontEnd/lobby, Garena login or online match is verified.
+- Investor lobby is not yet demonstrated as playable. Preserve the original
+  1.62.2 scenes/assets; do not substitute a mock lobby.
+
+END CHECKPOINT #123
+======================================================================

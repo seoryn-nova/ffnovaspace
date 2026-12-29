@@ -22,6 +22,9 @@ public sealed class FFNOVAInvestorLobbyPreview : MonoBehaviour
     private GUIStyle button;
     private GUIStyle selectedButton;
     private GUIStyle primaryButton;
+    private GUIStyle body;
+    private GUIStyle smallCenter;
+    private GUIStyle noticeStyle;
     private int styleWidth;
     private int styleHeight;
 

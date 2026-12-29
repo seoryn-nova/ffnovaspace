@@ -51,7 +51,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: d81899ff91b2c02b565c943c8531bf3c6aecb346
+          ref: a0a5e212013b475b665ce762fa5a945343e6f62f
           path: mc2il
 
       - name: Verify and build combined ARMv7 lobby-bootstrap candidate with exception + both-polarity class-init + exact value-box helper and LoadPreload native target
@@ -77,6 +77,7 @@ jobs:
           set +e
           MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
           MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET='GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext' \
+          MC2IL_TRACE_UNKNOWN_NATIVE_ADDRESS=1 \
           timeout --signal=TERM --kill-after=30s 35m \
             dotnet run --no-build --configuration Release \
               --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \

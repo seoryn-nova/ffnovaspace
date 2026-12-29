@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import struct
 import subprocess
@@ -132,7 +133,12 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--objdump", default="arm-linux-gnueabihf-objdump")
     parser.add_argument("--target", action="append", choices=sorted(TARGETS),
-                        help="Target to extract. Repeat for multiple targets; default is all.")
+                        help="Known target to extract. Repeat for multiple targets.")
+    parser.add_argument(
+        "--range", dest="ranges", action="append", default=[],
+        metavar="NAME:ADDRESS:LENGTH",
+        help="Extract an arbitrary executable method range, e.g. GameEngine-LoadAndRun:0x01F639E8:1300. Repeat as needed.",
+    )
     args = parser.parse_args()
 
     objdump = shutil.which(args.objdump)
@@ -142,7 +148,27 @@ def main() -> int:
     data = args.binary.read_bytes()
     binary_sha = hashlib.sha256(data).hexdigest()
     segments = parse_load_segments(data)
-    selected = args.target or list(TARGETS)
+    selected = args.target or ([] if args.ranges else list(TARGETS))
+    specs = []
+    for target in selected:
+        spec = TARGETS[target]
+        specs.append((target, spec["address"], spec["length"]))
+    for item in args.ranges:
+        parts = item.split(":")
+        if len(parts) != 3:
+            parser.error("--range must be NAME:ADDRESS:LENGTH: %r" % item)
+        name, address_text, length_text = parts
+        if not name or not re.fullmatch(r"[A-Za-z0-9_.+<>-]+", name):
+            parser.error("Invalid --range name: %r" % name)
+        try:
+            address = int(address_text, 0) & ~1
+            length = int(length_text, 0)
+        except ValueError:
+            parser.error("Invalid --range address or length: %r" % item)
+        specs.append((name, address, length))
+    if not specs:
+        parser.error("Specify at least one --target or --range.")
+
     args.output.mkdir(parents=True, exist_ok=True)
 
     report = {
@@ -154,16 +180,15 @@ def main() -> int:
         "targets": [],
     }
 
-    for target in selected:
-        spec = TARGETS[target]
+    for target, address, length in specs:
         raw, mapping = extract_method(
-            data, segments, spec["address"], spec["length"]
+            data, segments, address, length
         )
-        stem = target.replace(".", "_")
+        stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", target)
         raw_path = args.output / (stem + ".bin")
         raw_path.write_bytes(raw)
-        arm_text = run_objdump(objdump, raw_path, spec["address"], thumb=False)
-        thumb_text = run_objdump(objdump, raw_path, spec["address"], thumb=True)
+        arm_text = run_objdump(objdump, raw_path, address, thumb=False)
+        thumb_text = run_objdump(objdump, raw_path, address, thumb=True)
         (args.output / (stem + ".arm.asm")).write_text(arm_text, encoding="utf-8")
         (args.output / (stem + ".thumb.asm")).write_text(thumb_text, encoding="utf-8")
         (args.output / (stem + ".hex.txt")).write_text(
@@ -171,8 +196,8 @@ def main() -> int:
         )
         row = {
             "method": target,
-            "address": "0x%08X" % spec["address"],
-            "length": spec["length"],
+            "address": "0x%08X" % address,
+            "length": length,
             "method_sha256": hashlib.sha256(raw).hexdigest(),
             "mapping": mapping,
             "files": {

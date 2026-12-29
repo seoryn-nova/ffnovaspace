@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: f00eeba22e83f9491e8813944ebdd8462404d999
+          ref: 57b848890318fad6a3cf9bbeea8f3db94462aaeb
           path: mc2il
 
       - name: Verify and build the exact MC2IL candidate
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="f00eeba22e83f9491e8813944ebdd8462404d999"
+          expected="57b848890318fad6a3cf9bbeea8f3db94462aaeb"
           test "$actual" = "$expected"
           dotnet --info
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
@@ -146,6 +146,11 @@ jobs:
               target: move_text.count(f"Call {target}")
               for target in ("78F670", "79068C")
           }
+          unresolved_box_helper_calls = move_text.count("Call 79DD8C")
+          resource_id_box_ops = len(re.findall(
+              r"(?m)^\\s*\\d+\\s+Box\\b.*GCommon\\.ResourceID",
+              move_text
+          ))
 
           def method_body(text, method_name):
               marker = f"Method: System.Void {method_name}()"
@@ -170,11 +175,14 @@ jobs:
           ))
 
           summary = {
-              "engine_commit": "f00eeba22e83f9491e8813944ebdd8462404d999",
+              "engine_commit": "57b848890318fad6a3cf9bbeea8f3db94462aaeb",
               "game_binary_sha256": "A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2",
               "metadata_sha256": "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69",
               "move_next_index_out_of_range_mentions": index_exception_count,
               "move_next_unresolved_exception_helper_calls": unresolved_move_targets,
+              "move_next_unresolved_object_box_calls": unresolved_box_helper_calls,
+              "move_next_resource_id_box_ops": resource_id_box_ops,
+              "move_next_quality_counts": quality_counts,
               "load_game_process_reset_has_explicit_throw": move_reset_has_throw,
               "load_loading_scene_reset_has_explicit_throw": loading_reset_has_throw,
               "csharp_not_supported_exception_throws": csharp_not_supported_throws,
@@ -188,6 +196,10 @@ jobs:
               raise SystemExit("Expected the original MoveNext bounds-failure paths to recover typed IndexOutOfRangeException flow.")
           if any(unresolved_move_targets.values()):
               raise SystemExit("Unresolved 0x79068C factory or 0x78F670 raise calls remain in LoadGameProcess.MoveNext.")
+          if unresolved_box_helper_calls:
+              raise SystemExit("Unresolved 0x79DD8C object-box helper calls remain in LoadGameProcess.MoveNext.")
+          if resource_id_box_ops < 2:
+              raise SystemExit("Both original ResourceID object-box callsites must lower to typed Box operations.")
           if not move_reset_has_throw or not loading_reset_has_throw:
               raise SystemExit("IEnumerator.Reset methods still lack explicit throw terminators.")
           if csharp_not_supported_throws < 2:

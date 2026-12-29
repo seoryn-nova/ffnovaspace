@@ -323,25 +323,25 @@ public sealed class FFNOVAInvestorLobbyPreview : MonoBehaviour
         styleWidth = Screen.width;
         styleHeight = Screen.height;
         float s = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), 0.72f, 1.5f);
-        title = Style(30, new Color(0.96f, 0.72f, 0.24f), FontStyle.Bold, TextAnchor.MiddleLeft, s);
-        subtitle = Style(13, new Color(0.77f, 0.81f, 0.87f), FontStyle.Bold, TextAnchor.MiddleLeft, s);
-        body = Style(18, Color.white, FontStyle.Bold, TextAnchor.MiddleLeft, s);
-        small = Style(10, new Color(0.69f, 0.74f, 0.82f), FontStyle.Normal, TextAnchor.MiddleLeft, s);
-        smallCenter = Style(10, new Color(1f, 0.82f, 0.48f), FontStyle.Bold, TextAnchor.MiddleCenter, s);
+        title = Style(30, new Color(0.96f, 0.72f, 0.24f), 1, 3, s);
+        subtitle = Style(13, new Color(0.77f, 0.81f, 0.87f), 1, 3, s);
+        body = Style(18, Color.white, 1, 3, s);
+        small = Style(10, new Color(0.69f, 0.74f, 0.82f), 0, 3, s);
+        smallCenter = Style(10, new Color(1f, 0.82f, 0.48f), 1, 4, s);
         button = ButtonStyle(12, new Color(0.80f, 0.84f, 0.90f), new Color(0.08f, 0.10f, 0.13f), s);
         selectedButton = ButtonStyle(12, new Color(1f, 0.78f, 0.30f), new Color(0.20f, 0.13f, 0.045f), s);
         primaryButton = ButtonStyle(16, new Color(0.06f, 0.045f, 0.02f), new Color(0.95f, 0.67f, 0.18f), s);
-        noticeStyle = Style(15, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter, s);
+        noticeStyle = Style(15, Color.white, 1, 4, s);
         noticeStyle.wordWrap = true;
     }
 
-    private static GUIStyle Style(int size, Color color, FontStyle weight, TextAnchor align, float scale)
+    private static GUIStyle Style(int size, Color color, int weight, int align, float scale)
     {
         GUIStyle style = new GUIStyle(GUI.skin.label);
         style.fontSize = Mathf.RoundToInt(size * scale);
-        style.fontStyle = weight;
+        SetEnumProperty(style, "fontStyle", weight);
         style.normal.textColor = color;
-        style.alignment = align;
+        SetEnumProperty(style, "alignment", align);
         style.clipping = TextClipping.Clip;
         return style;
     }
@@ -350,8 +350,8 @@ public sealed class FFNOVAInvestorLobbyPreview : MonoBehaviour
     {
         GUIStyle style = new GUIStyle(GUI.skin.button);
         style.fontSize = Mathf.RoundToInt(size * scale);
-        style.fontStyle = FontStyle.Bold;
-        style.alignment = TextAnchor.MiddleCenter;
+        SetEnumProperty(style, "fontStyle", 1);
+        SetEnumProperty(style, "alignment", 4);
         style.normal.textColor = textColor;
         style.hover.textColor = Color.white;
         style.active.textColor = Color.white;
@@ -360,6 +360,22 @@ public sealed class FFNOVAInvestorLobbyPreview : MonoBehaviour
         style.active.background = Solid(new Color(0.45f, 0.30f, 0.10f, 1f));
         style.border = new RectOffset(8, 8, 6, 6);
         return style;
+    }
+
+    private static void SetEnumProperty(GUIStyle style, string propertyName, int value)
+    {
+        try
+        {
+            System.Reflection.PropertyInfo property = typeof(GUIStyle).GetProperty(propertyName);
+            if (property == null || !property.PropertyType.IsEnum) return;
+            object enumValue = System.Enum.ToObject(property.PropertyType, value);
+            property.SetValue(style, enumValue, null);
+        }
+        catch (System.Exception)
+        {
+            // Keep the default Unity GUI skin setting if a version-specific style
+            // enum property is not exposed by this editor/player build.
+        }
     }
 
     private static Texture2D Solid(Color color)

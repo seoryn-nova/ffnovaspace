@@ -1,5 +1,5 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Candidate engine pin: a0a5e212013b475b665ce762fa5a945343e6f62f (PR #54 diagnostic build/tests passed; this run traces unresolved LoadPreloadResource.MoveNext locals against the original game)
+# Candidate engine pin: e83c5ca7a0805d6cc18986aa77f33d25fe60ef3e (PR #55 alias-aware ARMv7 iterator recovery candidate; CI build/tests and original-game audit are being verified)
 
 on:
   push:
@@ -55,18 +55,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Test the isolated metadata 24.1 ARMv7 class-hierarchy rewrite against the original 1.62.2 game.
-      - name: Checkout PR #54 candidate: trace unknown native-address inference for the ARMv7 preload iterator
+      - name: Checkout PR #55 candidate: resolve ARMv7 coroutine field-address aliases
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: a0a5e212013b475b665ce762fa5a945343e6f62f
+          ref: e83c5ca7a0805d6cc18986aa77f33d25fe60ef3e
           path: mc2il
 
-      - name: Verify and build PR #54 diagnostic ARMv7 lobby-bootstrap candidate before original-game recovery
+      - name: Verify and build PR #55 alias-aware ARMv7 lobby-bootstrap candidate before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "a0a5e212013b475b665ce762fa5a945343e6f62f"
+          test "$(git -C mc2il rev-parse HEAD)" = "e83c5ca7a0805d6cc18986aa77f33d25fe60ef3e"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling
@@ -468,31 +468,16 @@ jobs:
           print("Native method ranges prepared:", len(interesting))
           print(output.read_text(encoding="utf-8"))
           PY
-          # Exact native helper targets used only on the rejected BaseGame cast path.
-          # Preserve both ARM/Thumb decodes; target low-bit mode is not inferred here.
+          # Only retain raw instruction windows for targets not represented in ARM.exidx.
+          # These are context windows, not claimed whole-function boundaries; both ARM
+          # and Thumb decodes are emitted and must be interpreted with their call-site mode.
           cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
-          LoadPendingGame-CastHelper-7C5514:0x007C5514:192
-          LoadPendingGame-ExceptionFactory-790650:0x00790650:192
-          LoadPendingGame-ExceptionRaise-78F670:0x0078F670:192
-          LoadPendingGame-CastHelperTail-7CBA24:0x007CBA24:192
-          LoadPendingGame-ExceptionDispatch-7902C4:0x007902C4:192
-          LoadPendingGame-StringLookup-799470:0x00799470:192
-          EOF
-          # Unresolved ARMv7 helper targets seen in the real
-          # LoadGameProcess::MoveNext ISIL audit. Preserve native code so
-          # signatures and return semantics can be established from bytes.
-          cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
-          MoveNext-CallTarget-78F71C:0x0078F71C:192
-          MoveNext-CallTarget-79068C:0x0079068C:192
-          MoveNext-CallTarget-775150:0x00775150:192
-          MoveNext-CallTarget-79DD8C:0x0079DD8C:192
-          MoveNext-79DD8C-metadata-init-758F80:0x00758F80:192
-          MoveNext-79DD8C-class-init-759D54:0x00759D54:192
-          MoveNext-79DD8C-class-init-759D94:0x00759D94:192
-          MoveNext-79DD8C-field-check-7593B8:0x007593B8:192
-          MoveNext-79DD8C-post-check-79E194:0x0079E194:192
-          MoveNext-79DD8C-copy-or-access-57F238:0x0057F238:192
-          LoadPreloadResource-CallTarget-57F0DC:0x0057F0DC:192
+          LoadGameProcess-InstructionWindow-57F238:0x0057F238:192
+          LoadPreloadResource-InstructionWindow-57F0DC:0x0057F0DC:192
+          LoadPreload-InstructionWindow-5802B8:0x005802B8:96
+          LoadPreload-InstructionWindow-5802C4:0x005802C4:96
+          LoadPreload-InstructionWindow-5802D0:0x005802D0:96
+          LoadPreload-InstructionWindow-5802DC:0x005802DC:96
           EOF
           # Resolve helper function boundaries from the real ARM.exidx table.
           # PREL31 entries are decoded from the original ELF; never infer
@@ -567,6 +552,9 @@ jobs:
           ordered = sorted(set(starts))
           targets = {
               "null_or_runtime_throw_78F71C": 0x0078F71C,
+              "load_pending_cast_helper_7C5514": 0x007C5514,
+              "load_pending_exception_factory_790650": 0x00790650,
+              "load_pending_cast_helper_tail_7CBA24": 0x007CBA24,
               "exception_helper_79068C": 0x0079068C,
               "static_init_helper_775150": 0x00775150,
               "unknown_helper_79DD8C": 0x0079DD8C,

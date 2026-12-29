@@ -113,7 +113,7 @@ jobs:
             2> recovery/loadgameprocess-movenext.ilspy.stderr.log
           code=$?
           echo "$code" > recovery/loadgameprocess-movenext.ilspy.exit-code.txt
-          if [ "$code" -ne 0 ] || ! grep -qiE '\\bbox\\b.*ResourceID' recovery/loadgameprocess-movenext.il; then
+          if [ "$code" -ne 0 ] || ! grep -qiE '\bbox\b.*ResourceID' recovery/loadgameprocess-movenext.il; then
             .tools/ilspycmd --disable-updatecheck --ilcode \
               --member 'M:GCommon.GameEngine+<LoadGameProcess>c__Iterator3.MoveNext' \
               recovery/source/Assembly-CSharp.dll \
@@ -121,7 +121,7 @@ jobs:
               2> recovery/loadgameprocess-movenext.member.ilspy.stderr.log
             echo "$?" > recovery/loadgameprocess-movenext.member.ilspy.exit-code.txt
           fi
-          grep -niE '\\bbox\\b.*ResourceID' recovery/loadgameprocess-movenext.il | head -n 20 || true
+          grep -niE '\bbox\b.*ResourceID' recovery/loadgameprocess-movenext.il | head -n 20 || true
 
       - name: Create method-scoped quality reports
         shell: bash

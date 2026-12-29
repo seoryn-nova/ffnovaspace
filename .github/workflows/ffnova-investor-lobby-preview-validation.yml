@@ -34,9 +34,12 @@ jobs:
         run: |
           set -euo pipefail
           grep -qx 'm_EditorVersion: 2018.4.11f1' InvestorLobbyPreview/ProjectSettings/ProjectVersion.txt
-          test -s unity-refs/UnityEngine.CoreModule.dll
-          test -s unity-refs/UnityEngine.IMGUIModule.dll
-          test -s unity-refs/UnityEngine.SharedInternalsModule.dll
+          REF_DIR="$(dirname "$(find unity-refs -name UnityEngine.CoreModule.dll -print -quit)")"
+          test -n "$REF_DIR"
+          test -s "$REF_DIR/UnityEngine.CoreModule.dll"
+          test -s "$REF_DIR/UnityEngine.IMGUIModule.dll"
+          test -s "$REF_DIR/UnityEngine.SharedInternalsModule.dll"
+          echo "$REF_DIR" > unity-reference-directory.txt
           python3 - <<'PY'
           from pathlib import Path
           source = Path("InvestorLobbyPreview/Assets/Scripts/FFNOVAInvestorLobbyPreview.cs").read_text()
@@ -59,6 +62,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import xml.sax.saxutils as xml
+          reference_dir = Path("unity-reference-directory.txt").read_text().strip()
           refs = [
               "UnityEngine.dll",
               "UnityEngine.CoreModule.dll",
@@ -67,7 +71,7 @@ jobs:
           ]
           rows = []
           for name in refs:
-              path = Path("unity-refs") / name
+              path = Path(reference_dir) / name
               if not path.is_file():
                   raise SystemExit("Missing Unity reference: " + str(path))
               rows.append(

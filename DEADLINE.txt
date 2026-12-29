@@ -9353,3 +9353,95 @@ Validation boundary
 
 END CHECKPOINT #132
 ======================================================================
+
+======================================================================
+CHECKPOINT #133 — 2026-12-29
+======================================================================
+
+Shared ARMv7 InvalidCastException continuation implementation
+- Run #49 actual Free Fire 1.62.2 topology trace showed two distinct
+  one-instruction conditional-failure wrappers converging on one helper
+  continuation:
+  depthFailure block 32: predecessor [6], successor [8], Jump @b8.
+  membershipMiss block 31: predecessor [7], successor [8], Jump @b8.
+  membership success block: 34.
+- Previous strict rewrite rejected this topology because it required
+  depthFailure and membershipMiss to be the same block. The rejection
+  was correct for that implementation; it did not modify the game logic.
+- MC2IL commit 4f014cb11d2fd4b461bb424a15109a6bc3183a49 updates the
+  strict rewrite:
+  * accepts either directly converged failure blocks or two exact
+    one-instruction Jump wrappers with the same successor;
+  * verifies the shared continuation has exactly those two failure
+    wrappers as predecessors;
+  * validates the shared helper path remains linear and bounded;
+  * requires the exact four native call targets, the InvalidCastException
+    factory, same message storage, exact BaseGame target type, and
+    factory-result -> exception-raiser data flow;
+  * replaces only the common failure continuation with
+    Throw(System.InvalidCastException).
+- Full MC2IL CI run 52523372711 completed SUCCESS for commit
+  4f014cb11d2fd4b461bb424a15109a6bc3183a49 (solution build and tests).
+- PR #41 remains draft/unmerged.
+
+Original-game validation started
+- FFNOVA main commit 11a5e7dbc3de9db05f6e3bcf1e735aae27ef8857
+  pins engine commit 4f014cb11d2fd4b461bb424a15109a6bc3183a49.
+- Original Free Fire 1.62.2 recovery Run 52524182381 is in progress.
+  Original input checkout and SHA checks succeeded; engine checkout is
+  underway at checkpoint creation. Unity workflow sibling run
+  52524182376 is not the game-recovery result and must not be mistaken
+  for one.
+- Do not claim LoadPendingGame fixed until its new quality JSON shows
+  stack_category_mismatches=0, unsafe_read_calls=0 and
+  raw_pointer_dereferences=0, and its decompiled C# proves the BaseGame
+  success path and InvalidCastException failure path.
+- Also inspect LoadGameProcess::MoveNext. Run #49 confirmed the seven
+  native table offsets and fallback, but its decompiled method still
+  contained 20 stack mismatches, 9 unsafe reads, 1 unsafe write and
+  56 raw pointer dereferences. Capstone ShiftValue formatting was fixed
+  in cb946857, CI passed, but a corrected actual-game MoveNext report
+  has not yet been produced.
+
+Latest known startup baseline (Run #49, until superseded)
+- GameEngine::LoadGameProcess factory and iterator MoveNext were
+  CLEAR_STATIC_SCREEN in static audit.
+- GameEngine::LoadPendingGame remained BLOCKED before the new
+  4f014 experiment: 1 stack mismatch, 1 unsafe read, 5 raw pointers.
+- COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+- RefreshConfigData: 7 stack mismatches, 4 unsafe reads, 7 raw pointers.
+- RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+- LoadPreloadResource iterator MoveNext: 30 stack mismatches,
+  6 unsafe reads, 26 raw pointers.
+- UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+- UIBaseController.CreateView: 1 unsafe read, 2 raw pointers, 1 null deref.
+- UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+- UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+
+Next actions
+1. Poll FFNOVA original-game run 52524182381 through artifact upload.
+   Inspect LoadPendingGame exact quality JSON/source and confirm the
+   failure continuation is now Throw while successful casts continue.
+2. Inspect MoveNext source and quality after the safe Capstone diagnostic
+   change. Confirm the state selector has seven case targets and >6
+   fallback; do not treat switch recovery as completion while raw
+   pointers/stack mismatches remain.
+3. Continue the remaining genuine bootstrap blockers from original
+   ARM evidence, prioritizing entry Awake/configuration, resource
+   initialization, scene lifecycle and controller creation/opening.
+4. Keep PR #41 and other experimental changes unmerged. No deployment.
+5. Once static bootstrap is coherent, preserve original scenes/prefabs/
+   GUIDs, bind components, compile and Play Mode in Unity 2018.4.11f1,
+   then build Android ARMv7 and test physical-device boot to authentic
+   FrontEnd/lobby.
+
+Validation boundary
+- Confirmed: MC2IL CI build/tests passed at commit 4f014cb.
+- Pending: actual-game validation of the shared cast-failure rewrite
+  (Run 52524182381).
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online match is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #133
+======================================================================

@@ -40,6 +40,26 @@ class ArmV7DumpTests(unittest.TestCase):
         with self.assertRaises(MODULE.ELFError):
             MODULE.extract_method(binary, segments, 0x101C, 8)
 
+
+    def test_short_output_stem_is_preserved(self):
+        name = "COWGameEntry-Awake"
+        self.assertEqual(MODULE.safe_output_stem(name), name)
+
+    def test_long_output_stem_is_bounded_and_deterministic(self):
+        name = "GCommon.ResourceManager-" + ("NestedGenericSelector-" * 20)
+        first = MODULE.safe_output_stem(name)
+        second = MODULE.safe_output_stem(name)
+        self.assertEqual(first, second)
+        self.assertLessEqual(len(first), 120)
+
+    def test_long_selectors_with_same_prefix_remain_distinct(self):
+        prefix = "GCommon.ResourceManager-" + ("LongSelector-" * 12)
+        first = MODULE.safe_output_stem(prefix + "PoolGetRequest")
+        second = MODULE.safe_output_stem(prefix + "PoolReturnRequest")
+        self.assertNotEqual(first, second)
+        self.assertLessEqual(len(first), 120)
+        self.assertLessEqual(len(second), 120)
+
     def test_rejects_non_arm_elf(self):
         binary = bytearray(make_elf32_arm())
         struct.pack_into("<H", binary, 18, 3)  # EM_386

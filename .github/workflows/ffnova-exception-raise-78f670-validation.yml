@@ -148,7 +148,7 @@ jobs:
           }
           unresolved_box_helper_calls = move_text.count("Call 79DD8C")
           resource_id_box_ops = len(re.findall(
-              r"(?m)^\\s*\\d+\\s+Box\\b.*GCommon\\.ResourceID",
+              r"(?m)^\s*\d+\s+Box\b.*GCommon\.ResourceID",
               move_text
           ))
 

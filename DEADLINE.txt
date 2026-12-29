@@ -8388,3 +8388,85 @@ Validation boundary
 
 END CHECKPOINT #121
 ======================================================================
+
+======================================================================
+CHECKPOINT #122 — RUN #26 IMPROVES ENTRY; FIELD TRACE QUOTAS FIXED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #26 original Free Fire 1.62.2 recovery
+- Workflow run 52473223776 completed SUCCESS against the exact original
+  libil2cpp.so and global-metadata.dat hashes.
+- Engine commit 435e293 built successfully. Exact ARMv7 filename tests,
+  original-game recovery, independent decompilation, method audit and
+  native-byte preservation all completed successfully.
+- Static method-quality comparison with Run #25:
+    COWGameEntry.Awake:
+      stack mismatches 2 -> 0
+      unsafe reads remains 1
+      raw pointer dereferences 4 -> 3
+    COWGameEntry.RefreshConfigData:
+      stack mismatches 175 -> 7
+      unsafe reads remains 4
+      raw pointer dereferences 18 -> 10
+    COWGameEntry.Start remains CLEAR_STATIC_SCREEN:
+      0 stack mismatches / 0 unsafe reads / 0 raw pointer dereferences.
+- EnterFrontEndGame and its callback, GameEngine.Awake,
+  GameEngine.LoadLoadingScene and ResourceManager.LauncherLoadResource
+  also passed their static-screen quality checks. Other critical methods
+  (including GameEngine iterators, ConfigDataManager parsing and
+  UIBaseController/UIBaseScene startup) remain partly blocked.
+- 252 ARMV7_CCTOR_REMOVE log records were emitted across analysis passes.
+  These log records are not asserted to be 252 unique guards.
+
+Run #26 diagnostic limitation
+- The [FFNOVA_FIELD_TRACE] quota was shared by all message kinds and capped
+  at 300 records per method. Metadata usage/class-slot diagnostics consumed
+  that quota before the trace reached memory-operand resolution.
+- No STATIC_FIELD_INDEX_FOLD lines were emitted. Because the relevant
+  memory-operand traces were suppressed, this is NOT evidence that the
+  restricted static-field folding algorithm failed or succeeded.
+- Run #26 artifact:
+  ffnova-investor-lobby-bootstrap-1-62-2
+  Artifact ID: 18124742949
+  Run: https://github.com/seoryn-nova/ffnovaspace/actions/runs/52473223776
+
+Engine diagnostic correction
+- MC2IL commit 5b051e2379094e268343b1c5af115aa0df8b43e5 changes
+  FFNOVA field-trace quotas to count independently by diagnostic category,
+  preventing metadata-slot messages from suppressing MEM,
+  STATIC_FIELD_INDEX_FOLD, BASE, OWNER and RESOLVED-path diagnostics.
+- This change only modifies diagnostic output limits; it does not broaden
+  the conditions under which native memory operands are rewritten.
+- MC2IL CI for this commit is running:
+  runs 52473988818 and 52474002777.
+- FFNOVA PR #12 branch is pinned to 5b051e2379094e268343b1c5af115aa0df8b43e5
+  in both checkout and build-verification references.
+  Updated branch commit: 8dd3fae71f6e3692811efd2848533d2f6571340c.
+- New original-input recovery Run #27:
+  52474020780, currently IN_PROGRESS at checkpoint time.
+
+Next actions
+1. Complete MC2IL CI and FFNOVA Run #27.
+2. Inspect the now category-separated field traces for real memory operands,
+   static storage base types, exact index producers, field-owner lookup
+   offsets and resolved path records. Resolve the ResourceIDDef access
+   and any remaining Awake static fields only where evidence supports it.
+3. Compare Awake, RefreshConfigData, RefreshPrezEnable and all startup
+   dependencies against Run #26. Retain exact native code for unresolved
+   instructions and do not force-accept ambiguous pointers.
+4. Continue source-to-Unity integration only after the startup path is
+   coherent: preserve original GUID/meta files, bind recovered sources to
+   original scenes/prefabs, compile with Unity 2018.4.11f1, verify
+   Launcher -> Loading -> original FrontEnd, then build and test Android.
+5. Keep PR #12 and PR #41 draft/unmerged. Do not deploy production
+   without explicit approval.
+
+Validation boundary
+- No Unity Editor compile, Play Mode run, Android APK, physical-device boot
+  to the original FrontEnd, Garena login or online match is verified.
+- Investor lobby is not yet demonstrated as playable. Keep the original
+  Free Fire 1.62.2 lobby and assets; do not substitute a mock lobby.
+
+END CHECKPOINT #122
+======================================================================

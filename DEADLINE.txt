@@ -6581,3 +6581,81 @@ RELEASE VERDICT
 
 END CHECKPOINT #97
 ======================================================================
+
+======================================================================
+CHECKPOINT #98 — INVESTOR LOBBY PROJECT ZIP PACKAGED AND VERIFIED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+LATEST PREVIEW BRANCH
+- Branch: investor-lobby-preview-20261229
+- Latest validated package commit: ed0cb280840921f2edb95081dd3c3cd2e69583c3
+- Project path: InvestorLobbyPreview/
+- Unity version: 2018.4.11f1
+
+PACKAGING VALIDATION — SUCCESS
+- Workflow: FFNOVA Investor Lobby Preview Packaging Validation
+- Run #12 / ID 52414787017: COMPLETED SUCCESS.
+- Validated project layout, scope disclosure, bootstrap path, expected build settings,
+  README/batch file presence, and C# delimiter balance.
+- Produced artifact:
+  * ID: 18100470818
+  * Name: FFNOVA-InvestorLobbyPreview-Unity2018
+- Downloaded and inspected the artifact. It contains the nested project ZIP:
+  FFNOVA-InvestorLobbyPreview-Unity2018.zip
+- The ZIP passed the archive integrity test and contains 13 project files including
+  runtime script, Unity editor build helper, .meta files, ProjectVersion.txt,
+  Windows build script, README and .gitignore.
+- Downloadable source ZIP was staged at /mnt/data/FFNOVA-InvestorLobbyPreview-Unity2018.zip.
+
+IMPORTANT VALIDATION LIMIT
+- The final successful workflow is a layout/scope/package check, NOT a Unity Editor compile.
+- Earlier attempts to compile against the recovered UnityEngine DLLs failed because
+  those recovered assemblies are partial game-reconstruction artifacts, not the
+  complete official Unity 2018.4 Editor reference assemblies. Those failures must
+  not be presented as proof that the preview fails in Unity, but they also do not
+  prove it compiles in Unity.
+- No full Unity 2018.4.11f1 Editor import/compile was performed in this environment.
+- No Android APK was produced here; no install, launch, or device screenshot exists.
+
+HOW TO BUILD THE PREVIEW APK
+- Open the extracted InvestorLobbyPreview/ folder as a standalone Unity project
+  in Unity 2018.4.11f1 with Android Build Support, SDK and JDK installed.
+- Double-click BUILD_INVESTOR_LOBBY.bat.
+- The helper attempts the Android target switch then a separate APK build.
+- Expected output: Builds/FFNOVA-Investor-Lobby.apk
+- The preview script starts a local 3D lobby shell and clearly labels the build as
+  LOCAL PREVIEW / NO GARENA LOGIN / MATCHMAKING OFF / NO LIVE MATCH SERVER.
+- If the helper fails on the installed Unity Android toolchain, inspect
+  Builds/FFNOVA-build-1.log and Builds/FFNOVA-build-2.log and correct the
+  editor/API incompatibility; do not distribute a failed or stale APK.
+
+SCOPE / INVESTOR REPRESENTATION
+- This is an isolated investor-facing lobby-shell preview, not the original
+  Free Fire 1.62.2 FrontEnd scene/runtime.
+- It does not connect to a Garena account, the original protocol, online backend,
+  live player data, or matchmaking.
+- The real original FrontEnd and startup controller dependency work remains open.
+- The original main project was not altered by the preview code; all preview work
+  remains on the isolated branch.
+
+NEXT ACTIONS
+1. Open the ZIP in Unity 2018.4.11f1 + Android Build Support.
+2. Build FFNOVA-Investor-Lobby.apk with the included Windows batch helper.
+3. Install and launch the APK; capture a truthful boot-to-lobby recording.
+4. If the Unity editor/build fails, capture Editor.log and both batch logs, then
+   fix the exact Unity API/compiler error.
+5. After the investor shell is demonstrated, resume genuine original FrontEnd
+   controller, serialized reference/GUID, login and online room integration.
+
+RELEASE VERDICT
+- Investor preview source package: GENERATED, CONTENTS VERIFIED, CI PACKAGE CHECK GREEN.
+- Unity Editor compile: NOT VERIFIED.
+- Android APK: NOT BUILT.
+- Local lobby boot on device: NOT VERIFIED.
+- Original game login and multiplayer: NOT IMPLEMENTED/NOT VERIFIED.
+- This is useful as a transparent lobby startup preview project, but not yet a
+  downloadable playable game APK.
+
+END CHECKPOINT #98
+======================================================================

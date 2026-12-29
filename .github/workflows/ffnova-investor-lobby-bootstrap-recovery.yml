@@ -409,8 +409,8 @@ jobs:
                   "offset_into_function": target - start, "function_span": span,
                   "exidx_record": next((r for r in records if r["function_start"] == start), None)
               }
-              if exact and span and 0 < span <= 8192:
-                  extra_ranges.append(f"MoveNext-ExidxFunction-{target:06X}:0x{start:08X}:{span}")
+              if span and 0 < span <= 8192:
+                  extra_ranges.append(f"MoveNext-ExidxFunction-{name}:0x{start:08X}:{span}")
           Path("lobby-bootstrap/native/helper-exidx.json").write_text(
               json.dumps(result, indent=2) + "\n", encoding="utf-8")
           if extra_ranges:

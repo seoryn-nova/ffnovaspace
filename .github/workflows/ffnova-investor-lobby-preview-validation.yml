@@ -64,7 +64,7 @@ jobs:
           required_style_fields = ["body", "smallCenter", "noticeStyle"]
           missing_style_fields = [
               name for name in required_style_fields
-              if not re.search(r"\\bprivate\\s+GUIStyle\\s+" + re.escape(name) + r"\\s*;", runtime)
+              if f"private GUIStyle {name};" not in runtime
           ]
           if missing_style_fields:
               raise SystemExit("Undeclared GUIStyle fields: " + ", ".join(missing_style_fields))

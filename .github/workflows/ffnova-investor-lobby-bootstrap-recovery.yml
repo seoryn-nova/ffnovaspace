@@ -204,23 +204,75 @@ jobs:
                   print("METHOD",m.get("Method"),"STATUS",m.get("Status"),"CIL",m.get("CilInstructionCount"),"NI",m.get("NotImplementedInstructionCount"),"STACK_FAIL",m.get("CilStackAuditFailed"),"WARNINGS",len(m.get("AnalysisWarnings",[])))
           PY
 
-      - name: Preserve exact native bytes for entry and load-run blockers
+      - name: Preserve exact native bytes for lobby entry and load blockers
         if: always()
         shell: bash
         run: |
           set +e
           mkdir -p lobby-bootstrap/native
-          python3 -m pip install --quiet pyelftools
-          python3 Tools/RecoveryAudit/dump_armv7_method.py --help > lobby-bootstrap/native/dump-help.txt 2>&1
-          for row in "COW.COWGameEntry Awake" "GCommon.GameEngine LoadAndRun" "GCommon.ResourceManager Init" "GCommon.UIBaseScene Init"; do
-            set -- $row
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          audit = json.loads(Path("lobby-bootstrap/source/recovery-audit.json").read_text(encoding="utf-8"))
+          interesting = []
+          base_types = {
+              "COW.COWGameEntry",
+              "COW.COWGameBase",
+              "GCommon.GameEngine",
+              "GCommon.ResourceManager",
+              "GCommon.UIBaseScene",
+              "GCommon.UIBaseController",
+          }
+          for row in audit.get("Methods", []):
+              type_name = row.get("Type", "")
+              is_core_type = type_name in base_types
+              is_engine_iterator = type_name.startswith("GCommon.GameEngine+") and "c__Iterator" in type_name
+              if not (is_core_type or is_engine_iterator):
+                  continue
+              pointer = row.get("NativePointer")
+              length = row.get("RawMachineCodeBytes")
+              if not pointer or not length:
+                  continue
+              try:
+                  address = int(str(pointer), 0) & ~1
+                  byte_count = int(length)
+              except (TypeError, ValueError):
+                  continue
+              if address <= 0 or byte_count <= 0:
+                  continue
+              method_name = row.get("Method", "method")
+              stem = re.sub(r"[^A-Za-z0-9_.-]+", "-", type_name + "-" + method_name).strip("-")
+              interesting.append((stem, address, byte_count))
+          output = Path("lobby-bootstrap/native/ranges.txt")
+          output.write_text(
+              "".join(f"{name}:0x{address:08X}:{length}\n"
+                      for name, address, length in interesting),
+              encoding="utf-8"
+          )
+          print("Native method ranges prepared:", len(interesting))
+          print(output.read_text(encoding="utf-8"))
+          PY
+          mapfile -t ranges < lobby-bootstrap/native/ranges.txt
+          args=()
+          for range in "${ranges[@]}"; do
+            args+=(--range "$range")
+          done
+          if [ "${#args[@]}" -gt 0 ]; then
             python3 Tools/RecoveryAudit/dump_armv7_method.py \
               --binary MC2IL_Input/libil2cpp.so \
-              --metadata MC2IL_Input/global-metadata.dat \
-              --type "$1" --method "$2" \
-              --output "lobby-bootstrap/native/$1-$2" \
-              > "lobby-bootstrap/native/$1-$2.log" 2>&1
-          done
+              --output lobby-bootstrap/native/methods \
+              "${args[@]}" \
+              > lobby-bootstrap/native/method-dump.log 2>&1
+            dump_code=$?
+            echo "$dump_code" > lobby-bootstrap/native/method-dump.exit-code.txt
+            tail -n 100 lobby-bootstrap/native/method-dump.log || true
+          else
+            echo "No native method ranges were available." > lobby-bootstrap/native/method-dump.log
+          fi
           exit 0
 
       - name: Upload complete lobby bootstrap recovery evidence

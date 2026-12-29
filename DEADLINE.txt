@@ -7276,3 +7276,51 @@ Immediate next actions:
 
 END CHECKPOINT #105
 ======================================================================
+
+======================================================================
+CHECKPOINT #106 — PRECISE OVERLOAD AUDIT AND CP103 CORRECTION
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Baseline:
+- Latest main at branch creation: acbf35ba64d7cacbe872daba61bf949d447936d3.
+- Stable startup engine pin: 4f248e493bee8c49e55ad7aea10b9c2d84a43012.
+- Stable real-input retest on commit 135e6c4328b75d93a17104ab0c977749b38dde62
+  is recorded in checkpoint #105. Lobby recovery remains 106 selected bodies,
+  zero NI and 37 method-analysis warnings. Critical startup methods still have
+  stack/pointer/native-call blockers. No Unity compile, APK, or device boot.
+
+Historical correction:
+- Checkpoint #103 said candidate MC2IL 7c1851... had "15 commits beyond"
+  stable 4f248e.... That phrase was inaccurate and is corrected here.
+- GitHub compare reported status=diverged, ahead_by=15, behind_by=506.
+  Therefore 7c1851... is not a direct descendant/successor of 4f248e...;
+  it is a separate diverged branch. The stable pin remains 4f248e...
+- Candidate real-input results and rejection are fully recorded in checkpoint
+  #104; no candidate engine change is being promoted by this checkpoint.
+
+Source-audit improvement on branch method-overload-audit-precision-v2-20261229:
+- audit_recovered_method.py now accepts --signature-contains to isolate one
+  overload after matching the IL2CPP type and method name.
+- If the method name exists but no declaration matches the signature filter,
+  the tool reports NO_SIGNATURE_MATCH, lists the candidate signatures and
+  keeps the failure visible rather than pretending the overload is resolved.
+- Regression tests cover selecting one overloaded ResourceManager.Init
+  declaration and explicitly reporting a non-matching signature filter.
+- The lobby bootstrap workflow now runs the audit unit test suite in CI and
+  audits ambiguous ConfigDataManager CSV loaders/parsers, GameEngine.LoadAndRun
+  and LoadPreloadResource, and ResourceManager Init/GetResource/
+  GetResourceNoCache methods against their exact recovered C# declarations.
+- This changes source-audit precision only. It does not modify reconstructed
+  game runtime methods or claim any blocked body is safe.
+
+Validation gates:
+- The updated Python auditor tests and lobby workflow CI must pass.
+- The generated overload audit reports must be inspected to confirm each
+  signature filter matched exactly one declaration.
+- Unity integration, Play Mode, APK and real-device Launcher -> Loading ->
+  FrontEnd boot remain unverified.
+
+END CHECKPOINT #106
+======================================================================
+

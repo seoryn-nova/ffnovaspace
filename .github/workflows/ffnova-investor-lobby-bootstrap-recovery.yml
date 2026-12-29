@@ -49,8 +49,8 @@ jobs:
           echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
-      # Keep the known-good real-game baseline; newer upstream-green MC2IL regressed on original 1.62.2 inputs.
-      - name: Checkout CI-green MC2IL engine
+      # This candidate is based on the known-good FFNOVA engine baseline and is isolated to this real-game PR test.
+      - name: Checkout experimental MC2IL engine candidate
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
@@ -61,7 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "4f248e493bee8c49e55ad7aea10b9c2d84a43012"
+          test "$(git -C mc2il rev-parse HEAD)" = "3ff2fdf15e3f08d56aace647b3392926057f7a6a"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling
@@ -268,7 +268,7 @@ jobs:
           PY
 
       - name: Preserve exact native bytes for lobby entry and load blockers
-        if: always()
+        if: always() && hashFiles('lobby-bootstrap/source/recovery-audit.json') != ''
         shell: bash
         run: |
           set +e

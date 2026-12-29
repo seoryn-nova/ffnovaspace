@@ -6659,3 +6659,117 @@ RELEASE VERDICT
 
 END CHECKPOINT #98
 ======================================================================
+
+======================================================================
+CHECKPOINT #99 — ORIGINAL ENTRY CALLBACK RECOVERED; ENGINE ITERATORS IN SCOPE
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+ORIGINAL LOBBY BOOTSTRAP RECOVERY — RUN #2
+- Workflow: FFNOVA Investor Lobby Bootstrap Recovery.
+- Run #2 / ID 52415358182: COMPLETED SUCCESS.
+- Commit: aac76ef925b235da00fabca3ad657fc6734d27be
+- Engine: CI-green MC2IL-NOVA 4f248e493bee8c49e55ad7aea10b9c2d84a43012.
+- Original Free Fire 1.62.2 ARMv7 inputs were SHA-256 verified.
+- MC2IL output: 48/48 selected method bodies generated;
+  empty/unavailable bodies = 0; analysis/codegen failures = 0.
+
+ENTER FRONT END CALLBACK FIX
+- Added compiler-generated closure type to the exact recovery selector:
+  COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0
+- The callback <>m__0 is now genuinely recovered, not an excluded
+  NotSupportedException stub:
+  * 184 native bytes.
+  * 9 CIL instructions.
+  * NI instructions = 0.
+  * CIL stack audit failures = 0.
+  * C# method static screen = CLEAR_STATIC_SCREEN.
+- COW.COWGameEntry::EnterFrontEndGame itself:
+  * 21 CIL instructions.
+  * NI instructions = 0.
+  * CIL stack audit failures = 0.
+  * 0 static-screen findings in its extracted C# body.
+- Decompiled callback semantics are:
+  GameStartup.instance.CloseLauncher();
+  SceneManager.UnloadSceneAsync(capturedScene);
+- The closure .ctor is a one-instruction empty method; the C# compiler's
+  implicit default constructor represents this empty constructor. Its source
+  audit reports NO_SOURCE because C# does not need to spell out an empty
+  implicit constructor.
+
+REMAINING ORIGINAL-LOBBY BLOCKER
+- The central generic GameEngine.LoadAndRun<T> wrapper still emits unsafe
+  RuntimeTypeHandle/raw pointer reconstruction:
+  * 22 CIL instructions; NI=0; CIL stack audit failures=0.
+  * Static source screen: 1 stack-category mismatch + 2 raw pointer reads.
+- Non-generic GameEngine.LoadAndRun(Type...) still has:
+  * 395 CIL instructions; NI=0; CIL stack audit failures=0.
+  * 2 stack-category mismatch comments; 5 Unsafe.Read calls; 12 raw pointer
+    dereferences.
+- These methods drive the actual scene-loading path and remain BLOCKED.
+
+CRITICAL ITERATOR STATE MACHINES — NEW RECOVERY SCOPE
+- The following four coroutine state-machine types were identified in the
+  original GameEngine decompilation and were still ExcludedByRecoveryScope:
+  1. GCommon.GameEngine+<CleanAssets>c__Iterator0
+  2. GCommon.GameEngine+<LoadLoadingScene>c__Iterator1
+  3. GCommon.GameEngine+<LoadPreloadResource>c__Iterator2
+  4. GCommon.GameEngine+<LoadGameProcess>c__Iterator3
+- Their MoveNext methods carry the actual asynchronous cleanup/loading logic;
+  the factory methods returning IEnumerator are not sufficient by themselves.
+- Updated the recovery selector to include each iterator's:
+  .ctor, MoveNext, Dispose, Reset, and both IEnumerator Current accessors.
+- Updated static auditing to inspect MoveNext/Dispose/Reset bodies and count any
+  remaining excluded method stubs inside each generated iterator class.
+- New run #3 / ID 52415973171 on commit f406addba6995d37fe7d3f4cad4c1de0101cb75b
+  was in progress at checkpoint time.
+- Run #4 / ID 52416136993 is queued behind the same workflow and contains the
+  corrected native byte-dump step.
+
+NATIVE ARMv7 BYTE DUMP TOOL FIX
+- Previous workflow incorrectly passed unsupported --metadata, --type and
+  --method options to dump_armv7_method.py, so its native evidence logs were
+  only argument errors despite the successful overall recovery job.
+- Extended Tools/RecoveryAudit/dump_armv7_method.py with repeatable
+  --range NAME:ADDRESS:LENGTH support and correct range-count reporting.
+- Updated the workflow to derive native addresses/lengths directly from
+  recovery-audit.json and extract exact executable PT_LOAD ranges for
+  recovered lobby methods and iterator state machines.
+- Tool commits:
+  * 226909f6fd52a947bc7d7eab659b91c115457357
+  * 0edfc3029d4e44eca0f2737d1ff1b78919c31501
+- Workflow correction commit: c337632be1fed947f77416a36f63b8dd0ad6d2f2.
+
+INVESTOR PREVIEW SOURCE PACKAGE
+- A separate fallback preview package is available:
+  /mnt/data/FFNOVA-InvestorLobbyPreview-Unity2018.zip
+- Its package validation workflow run #12 / ID 52414787017 completed SUCCESS.
+- This project is a local 3D lobby shell only. It is not original Free Fire
+  FrontEnd, has no Garena login, no live server and no matchmaking.
+- The ZIP was verified and is intended to open with Unity 2018.4.11f1.
+- Unity Editor compile, Android APK build, installation and device launch
+  remain NOT VERIFIED.
+
+NEXT ACTIONS
+1. Finish run #3 and inspect all four iterator state machines.
+2. Confirm zero excluded stubs remain in each iterator, and inspect NI/stack
+   counts and C# source quality for MoveNext methods.
+3. Inspect exact native ARMv7 disassemblies from run #4.
+4. Resolve the generic RuntimeTypeHandle path in LoadAndRun<T> conservatively,
+   then tackle the non-generic LoadAndRun raw class/field references.
+5. Recover the actual FrontEnd transition only after the loading engine path
+   and coroutine state machines pass semantic audits.
+6. Build/run the separate investor ZIP in Unity 2018.4.11f1 + Android Build
+   Support; do not distribute a preview APK until it is built and device-tested.
+
+RELEASE VERDICT
+- Original COWGameEntry::EnterFrontEndGame callback: RECOVERED AND STATIC-CLEAR.
+- Original GameEngine loading path: STILL BLOCKED.
+- Four GameEngine coroutine state machines: ADDED TO NEW RECOVERY RUN, RESULT PENDING.
+- Native method byte dumping: TOOL FIXED, RUN #4 PENDING.
+- Separate investor lobby project ZIP: GENERATED AND PACKAGE-VALIDATED.
+- Android APK and actual device lobby boot: NOT YET VERIFIED.
+- Original Garena login and multiplayer: NOT YET VERIFIED.
+
+END CHECKPOINT #99
+======================================================================

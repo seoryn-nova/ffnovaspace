@@ -63,18 +63,13 @@ jobs:
           from pathlib import Path
           import xml.sax.saxutils as xml
           reference_dir = Path("unity-reference-directory.txt").read_text().strip()
-          refs = [
-              "UnityEngine.dll",
-              "UnityEngine.CoreModule.dll",
-              "UnityEngine.IMGUIModule.dll",
-              "UnityEngine.TextRenderingModule.dll",
-              "UnityEngine.SharedInternalsModule.dll"
-          ]
+          ref_dir = Path(reference_dir)
+          refs = sorted(ref_dir.glob("UnityEngine*.dll"))
+          if not refs:
+              raise SystemExit("No UnityEngine reference assemblies were found.")
           rows = []
-          for name in refs:
-              path = Path(reference_dir) / name
-              if not path.is_file():
-                  raise SystemExit("Missing Unity reference: " + str(path))
+          for path in refs:
+              name = path.name
               rows.append(
                   '<Reference Include="' + xml.escape(name[:-4]) + '"><HintPath>'
                   + xml.escape(str(path.resolve())) + '</HintPath><Private>false</Private></Reference>'

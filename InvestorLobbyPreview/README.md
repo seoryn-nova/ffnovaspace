@@ -17,9 +17,9 @@ This is an investor lobby-shell preview, not the restored original Free Fire 1.6
 
 1. Open this InvestorLobbyPreview folder as a project in Unity 2018.4.11f1 with Android Build Support installed.
 2. Allow Unity to import this small project.
-3. Select FFNOVA > Investor Preview > Build Android APK.
-4. If Unity first switches to Android, run the menu item a second time after the platform switch completes.
-5. The output is Builds/FFNOVA-Investor-Lobby.apk (ARMv7, landscape).
+3. Double-click BUILD_INVESTOR_LOBBY.bat. It uses the saved Unity 2018.4.11f1 path by default; set UNITY_EDITOR if Unity is installed elsewhere.
+4. The script runs Unity twice when necessary: once to switch to Android, then again to build the APK.
+5. The output is Builds/FFNOVA-Investor-Lobby.apk (ARMv7, landscape). You can also use the FFNOVA > Investor Preview menu from inside Unity.
 
 To preview inside the Editor, select FFNOVA > Investor Preview > Prepare Preview Scene, then press Play.
 

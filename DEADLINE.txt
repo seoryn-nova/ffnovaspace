@@ -8167,3 +8167,63 @@ Next actions:
 
 END CHECKPOINT #118
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #119 — TYPED SZARRAYNEW CALL-PRODUCER MATCH; ENGINE TESTS PENDING
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+- Run #22 original-input evidence established why all eight array object-header
+  loads were rejected: the producer local v367 was defined by an ISIL Call
+  named SzArrayNew with a concrete System.String[] type operand and additional
+  ABI-only arguments, rather than an OpCode.NewArr at the point where the
+  early KeyFunctionRecovery pass runs.
+- MC2IL experiment branch remains:
+  ffnova-szarraynew-recovery-20261229.
+- Commit 5fb28b4e1f8c6e2c1eaa4c126d2413cc2d7195e5 adds an exact call-producer
+  case to ResolveExactAllocatedSzArrayType. It accepts only a known array
+  allocator function name, the exact matching result local, and a concrete
+  SzArrayTypeAnalysisContext operand. It does not accept arbitrary string[],
+  array fields, merged phi locals, or widened/covariant array values.
+- Current MC2IL CI run 52467926859:
+  https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52467926859
+  Restore and Build solution steps completed SUCCESS. The Run tests step is
+  still IN_PROGRESS at this checkpoint; no final test result is claimed.
+- FFNOVA PR #12 has NOT yet been repinned to 5fb28b4. Do not start another
+  original-game recovery until this MC2IL run completes build AND full tests.
+- If green, update both exact MC2IL SHA references in
+  .github/workflows/ffnova-investor-lobby-bootstrap-recovery.yml on PR #12,
+  then run the actual Free Fire 1.62.2 recovery workflow.
+- Acceptance requires diagnostic output showing nonzero exact array producer
+  matches and rewritten header loads (expected: eight matches/rewrites for
+  the eight Start reads), Start Unsafe.Read falling from 8 to 0 with zero
+  stack-category mismatches, and no regressions in Awake or other selected
+  methods. An engine test pass by itself is not acceptance.
+
+Current handover / investor state
+- Main DEADLINE checkpoint number is now 119.
+- Run #22 remains the latest completed original-game audit: its eight Start
+  Unsafe.Read calls remain; Awake still has 3 stack mismatches, 1
+  Unsafe.Read and 6 raw-pointer dereferences.
+- No Unity Editor compile, Play Mode, Android APK, physical device boot,
+  original FrontEnd lobby, Garena login, or real online Clash Squad session
+  is verified.
+- Critical original managed startup sources remain incomplete in Unity.
+  Preserve original scenes/assets and only gate match-entry controls for an
+  investor lobby build. Do not substitute a synthetic lobby.
+
+Next actions:
+1. Finish MC2IL run 52467926859; inspect complete test summary.
+2. If green, repin FFNOVA PR #12 to 5fb28b4 and run original-input recovery.
+3. Inspect new diagnostic and Start quality report before any further code
+   change; verify exact matches and rewritten count.
+4. Once Start's object-header reads are fixed, proceed to Awake's exact
+   native stack/pointer layout blockers, then close the remaining loading,
+   config, resources and UI dependency graph.
+5. Restore only verified managed files and GUID/meta identities; compile
+   Unity 2018.4.11f1, build Android and prove physical-device boot to original
+   FrontEnd before calling the investor build playable.
+
+END CHECKPOINT #119
+======================================================================

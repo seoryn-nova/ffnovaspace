@@ -349,41 +349,49 @@ jobs:
           binary = Path("MC2IL_Input/libil2cpp.so").read_bytes()
           if binary[:4] != b"\x7fELF" or binary[4] != 1 or binary[5] != 1:
               raise SystemExit("Expected ELF32 little-endian ARM input")
-          shoff = struct.unpack_from("<I", binary, 32)[0]
-          shentsize = struct.unpack_from("<H", binary, 46)[0]
-          shnum = struct.unpack_from("<H", binary, 48)[0]
-          shstrndx = struct.unpack_from("<H", binary, 50)[0]
-          headers = [
-              struct.unpack_from("<IIIIIIIIII", binary, shoff + i * shentsize)
-              for i in range(shnum)
-          ]
-          names_header = headers[shstrndx]
-          names = binary[names_header[4]:names_header[4] + names_header[5]]
-          sections = {}
-          for header in headers:
-              name_offset = header[0]
-              name = names[name_offset:names.find(b"\x00", name_offset)].decode("ascii", "replace")
-              sections[name] = header
-          exidx = sections.get(".ARM.exidx")
-          exidx_source = "section"
-          if exidx is not None:
-              exidx_address, exidx_offset, exidx_size = exidx[3], exidx[4], exidx[5]
-          else:
-              # Stripped Android ELF builds may expose PT_ARM_EXIDX in the
-              # program-header table without retaining a named section.
-              phoff = struct.unpack_from("<I", binary, 28)[0]
-              phentsize = struct.unpack_from("<H", binary, 42)[0]
-              phnum = struct.unpack_from("<H", binary, 44)[0]
-              arm_exidx = None
+          # Prefer PT_ARM_EXIDX, which survives in stripped Android shared libraries.
+          phoff = struct.unpack_from("<I", binary, 28)[0]
+          phentsize = struct.unpack_from("<H", binary, 42)[0]
+          phnum = struct.unpack_from("<H", binary, 44)[0]
+          arm_exidx = None
+          if phoff and phentsize >= 32:
               for index in range(phnum):
                   header = struct.unpack_from("<IIIIIIII", binary, phoff + index * phentsize)
                   if header[0] == 0x70000001:  # PT_ARM_EXIDX
                       arm_exidx = header
                       break
-              if arm_exidx is None:
-                  raise SystemExit("Original ELF has neither .ARM.exidx nor PT_ARM_EXIDX")
+          if arm_exidx is not None:
               exidx_source = "PT_ARM_EXIDX"
               exidx_offset, exidx_address, exidx_size = arm_exidx[1], arm_exidx[2], arm_exidx[4]
+          else:
+              shoff = struct.unpack_from("<I", binary, 32)[0]
+              shentsize = struct.unpack_from("<H", binary, 46)[0]
+              shnum = struct.unpack_from("<H", binary, 48)[0]
+              shstrndx = struct.unpack_from("<H", binary, 50)[0]
+              sections = {}
+              if shoff and shentsize >= 40:
+                  actual_shnum = shnum or struct.unpack_from("<I", binary, shoff + 20)[0]
+                  actual_shstrndx = shstrndx
+                  if actual_shstrndx == 0xffff:
+                      actual_shstrndx = struct.unpack_from("<I", binary, shoff + 24)[0]
+                  if actual_shnum and actual_shstrndx < actual_shnum:
+                      headers = [
+                          struct.unpack_from("<IIIIIIIIII", binary, shoff + i * shentsize)
+                          for i in range(actual_shnum)
+                      ]
+                      names_header = headers[actual_shstrndx]
+                      names = binary[names_header[4]:names_header[4] + names_header[5]]
+                      for header in headers:
+                          name_offset = header[0]
+                          name_end = names.find(b"\x00", name_offset)
+                          if name_offset < len(names) and name_end >= 0:
+                              name = names[name_offset:name_end].decode("ascii", "replace")
+                              sections[name] = header
+              exidx = sections.get(".ARM.exidx")
+              if exidx is None:
+                  raise SystemExit("Original ELF has neither PT_ARM_EXIDX nor .ARM.exidx")
+              exidx_source = "section"
+              exidx_address, exidx_offset, exidx_size = exidx[3], exidx[4], exidx[5]
           if exidx_offset + exidx_size > len(binary):
               raise SystemExit("ARM exidx range exceeds original ELF file")
           if exidx_size % 8:

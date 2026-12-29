@@ -158,7 +158,7 @@ jobs:
           move_reset = method_body(move_text, "Reset")
           loading_reset = method_body(loading_text, "Reset")
           move_reset_has_throw = bool(re.search(r"\bThrow\b", move_reset))
-          loading_reset_has_throw = bool(re.search(r"\bThrow\\b", loading_reset))
+          loading_reset_has_throw = bool(re.search(r"\bThrow\b", loading_reset))
 
           csharp_not_supported_throws = len(re.findall(
               r"throw\s+new\s+NotSupportedException\s*\(\s*\)\s*;",

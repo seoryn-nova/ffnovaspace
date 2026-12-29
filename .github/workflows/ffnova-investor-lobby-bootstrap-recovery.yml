@@ -8,6 +8,7 @@ on:
       - 'Tools/RecoveryAudit/audit_recovered_method.py'
       - 'Tools/RecoveryAudit/dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
+      - 'Tests/RecoveryAudit/test_audit_recovered_method.py'
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,7 @@ jobs:
             Tools/RecoveryAudit/audit_recovered_method.py
             Tools/RecoveryAudit/dump_armv7_method.py
             Tests/RecoveryAudit/test_dump_armv7_method.py
+            Tests/RecoveryAudit/test_audit_recovered_method.py
           sparse-checkout-cone-mode: false
 
       - name: Verify original game inputs
@@ -63,6 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s Tests/RecoveryAudit -p test_dump_armv7_method.py -v
+          python3 -m unittest discover -s Tests/RecoveryAudit -p test_audit_recovered_method.py -v
 
       - name: Recover the real lobby bootstrap dependency chain
         shell: bash
@@ -128,6 +131,20 @@ jobs:
               if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
             done
           }
+          audit_signature() {
+            local type="$1"
+            local method="$2"
+            local signature="$3"
+            local output="$4"
+            local directory="lobby-bootstrap/decompiled/${type//./_}"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory" \
+              --selector "$type::$method" \
+              --signature-contains "$signature" \
+              --output "lobby-bootstrap/$output.quality.json"
+            code=$?
+            echo "AUDIT_EXIT=$code selector=$type::$method signature=$signature"
+            if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+          }
           audit_type COW.COWGameEntry ".ctor,Awake,Start,EnterFrontEndGame,RefreshConfigData,RefreshPrezEnable" cowgameentry
           # The method body captures a compiler-generated closure type. Recover and
           # audit its constructor/callback as part of the same actual entry path.
@@ -141,10 +158,35 @@ jobs:
             echo "AUDIT_EXIT=$code selector=COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::$method"
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           done
-          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,LoadCSVNoCache,LoadCSVNoCacheCapSize,ParseCSV,ParseCSVCapSize,LoadCsvText,LineCount,GetDataItemKey,GetDataListsKey,InitCsvDecryptionCache,LoadCSV,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,GetData,LoadScriptObject" configdatamanager
+          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataItemKey,GetDataListsKey,InitCsvDecryptionCache,LoadCSV,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,GetData,LoadScriptObject" configdatamanager
           audit_type COW.COWGameBase ".ctor,OnAwake,OnDestroy,OnSceneLoaded,IsMatchGame" cowgamebase
-          audit_type GCommon.GameEngine ".ctor,.cctor,Awake,SetLoadingSceneResourceID,LoadAndRun,LoadPendingGame,LoadLoadingScene,LoadGameProcess,LoadPreloadResource,CleanAssets,AfterCleanAssets" gameengine
-          audit_type GCommon.ResourceManager "Init,GetResource,GetResourceNoCache,LauncherLoadResource" resourcemanager
+          audit_type GCommon.GameEngine ".ctor,.cctor,Awake,SetLoadingSceneResourceID,LoadPendingGame,LoadLoadingScene,LoadGameProcess,CleanAssets,AfterCleanAssets" gameengine
+          audit_type GCommon.ResourceManager "LauncherLoadResource" resourcemanager
+          # Disambiguate overloads using the exact recovered C# declaration.
+          audit_signature GCommon.ConfigDataManager LoadCSVNoCache "List<T> LoadCSVNoCache<T>(ResourceID resID)" config-loadcsvnocache-list
+          audit_signature GCommon.ConfigDataManager LoadCSVNoCache "void LoadCSVNoCache<T, P>(ResourceID resID, ICollection<P> result)" config-loadcsvnocache-collection
+          audit_signature GCommon.ConfigDataManager LoadCSVNoCache "void LoadCSVNoCache<T>(ResourceID resID, IDictionary<uint, T> result)" config-loadcsvnocache-dictionary
+          audit_signature GCommon.ConfigDataManager LoadCSVNoCacheCapSize "List<T> LoadCSVNoCacheCapSize<T>(ResourceID resID)" config-loadcsvnocachecapsize-list
+          audit_signature GCommon.ConfigDataManager LoadCSVNoCacheCapSize "void LoadCSVNoCacheCapSize<T, P>(ResourceID resID, out List<P> result)" config-loadcsvnocachecapsize-list-out
+          audit_signature GCommon.ConfigDataManager LoadCSVNoCacheCapSize "void LoadCSVNoCacheCapSize<T>(ResourceID resID, out Dictionary<uint, T> result)" config-loadcsvnocachecapsize-dictionary-out
+          audit_signature GCommon.ConfigDataManager ParseCSV "List<T> ParseCSV<T>(string csvText)" config-parsecsv-string
+          audit_signature GCommon.ConfigDataManager ParseCSV "List<T> ParseCSV<T>(TextReader csvText)" config-parsecsv-reader-list
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T, P>(TextReader csvText, out List<P> result)" config-parsecsv-list-out
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T, P>(TextReader reader, ICollection<P> result)" config-parsecsv-collection
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T>(TextReader csvText, out Dictionary<uint, T> result)" config-parsecsv-dictionary-out
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T>(TextReader reader, IDictionary<uint, T> result)" config-parsecsv-dictionary
+          audit_signature GCommon.GameEngine LoadAndRun "bool LoadAndRun(Type gameType, BaseGameContext sharedData = null, bool useAdditiveLoading = false, Action OnFinished = null)" gameengine-loadandrun-type
+          audit_signature GCommon.GameEngine LoadAndRun "void LoadAndRun<T>(BaseGameContext sharedData = null, bool useAdditiveLoading = false, Action onFinished = null)" gameengine-loadandrun-generic
+          audit_signature GCommon.GameEngine LoadPreloadResource "void LoadPreloadResource()" gameengine-loadpreloadresource-void
+          audit_signature GCommon.GameEngine LoadPreloadResource "IEnumerator LoadPreloadResource(BaseGame game)" gameengine-loadpreloadresource-iterator
+          audit_signature GCommon.ResourceManager Init "bool Init(bool useAssetBundle, string[] dontDestoryResources = null)" resourcemanager-init
+          audit_signature GCommon.ResourceManager GetResource "UnityEngine.Object GetResource(ResourceID id, bool notUsingABForcefully = false, Type type = null, bool noCache = false)" resourcemanager-getresource-resourceid
+          audit_signature GCommon.ResourceManager GetResource "UnityEngine.Object GetResource(string resPath, bool notUsingABForcefully = false, bool noCache = false)" resourcemanager-getresource-string
+          audit_signature GCommon.ResourceManager GetResource "UnityEngine.Object GetResource(string resPath, ELoadAbOption abOpt, string ab = \"\", Type type = null, bool noCache = false)" resourcemanager-getresource-ab
+          audit_signature GCommon.ResourceManager GetResource "uint GetResource(uint ticket, ResourceID id, Action<uint, bool, UnityEngine.Object> callback, bool notUsingABForcefully = false, Type type = null, bool noCache = false)" resourcemanager-getresource-async-resourceid
+          audit_signature GCommon.ResourceManager GetResource "uint GetResource(uint ticket, string resPath, Action<uint, bool, UnityEngine.Object> callback, bool notUsingABForcefully = false, bool noCache = false)" resourcemanager-getresource-async-string
+          audit_signature GCommon.ResourceManager GetResourceNoCache "UnityEngine.Object GetResourceNoCache(ResourceID id)" resourcemanager-getresource-nocache-resourceid
+          audit_signature GCommon.ResourceManager GetResourceNoCache "UnityEngine.Object GetResourceNoCache(string path, bool notUsingABForcefully = false)" resourcemanager-getresource-nocache-string
           audit_type GCommon.UIBaseScene ".ctor,Init,FindUIRoot,GetNavigationTransferMask" uibasescene
           audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide" uibasecontroller
 

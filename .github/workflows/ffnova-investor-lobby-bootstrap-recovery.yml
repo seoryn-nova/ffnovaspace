@@ -75,7 +75,7 @@ jobs:
           selector='COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,GCommon.ConfigDataManager::.ctor,GCommon.ConfigDataManager::AcquireSharedBuffer,GCommon.ConfigDataManager::GetDataDictionary,GCommon.ConfigDataManager::GetDataList,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::LineCount,GCommon.ConfigDataManager::GetDataItemKey,GCommon.ConfigDataManager::GetDataListsKey,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::OnCleanup,GCommon.ConfigDataManager::OnInit,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,GCommon.ConfigDataManager::ReleaseSharedBuffer,GCommon.ConfigDataManager::ReloadCachedConfigs,GCommon.ConfigDataManager::UnLoadCachedConfigByDataType,GCommon.ConfigDataManager::UnloadCachedConfigs,GCommon.ConfigDataManager::GetData,GCommon.ConfigDataManager::LoadScriptObject,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
           set +e
           MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
-          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET='GCommon.GameEngine::LoadPendingGame' \
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET='GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext' \
           timeout --signal=TERM --kill-after=30s 35m \
             dotnet run --no-build --configuration Release \
               --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
@@ -414,6 +414,9 @@ jobs:
               "static_init_helper_775150": 0x00775150,
               "unknown_helper_79DD8C": 0x0079DD8C,
               "exception_raise_78F670": 0x0078F670,
+              "exception_dispatch_790200": 0x00790200,
+              "exception_dispatch_7902C4": 0x007902C4,
+              "string_lookup_799470": 0x00799470,
           }
           result = {
               "source": exidx_source,
@@ -440,6 +443,44 @@ jobs:
                   extra_ranges.append(f"MoveNext-ExidxFunction-{name}:0x{start:08X}:{span}")
           Path("lobby-bootstrap/native/helper-exidx.json").write_text(
               json.dumps(result, indent=2) + "\n", encoding="utf-8")
+
+          # 79068C contains two PC-relative data references used to construct
+          # the bounds exception. Preserve their exact original file-backed bytes.
+          data_refs = {
+              "exception_type_reference_from_79068C": 0x036AE889,
+              "exception_message_reference_from_79068C": 0x036AF52A,
+          }
+          program_headers = []
+          if phoff and phentsize >= 32:
+              for index in range(phnum):
+                  program_headers.append(struct.unpack_from(
+                      "<IIIIIIII", binary, phoff + index * phentsize))
+          data_output = Path("lobby-bootstrap/native/helper-data")
+          data_output.mkdir(parents=True, exist_ok=True)
+          data_result = {}
+          for name, address in data_refs.items():
+              mapped = None
+              for header in program_headers:
+                  if header[0] != 1:  # PT_LOAD
+                      continue
+                  segment_offset, segment_address, file_size = header[1], header[2], header[4]
+                  if segment_address <= address < segment_address + file_size:
+                      mapped = segment_offset + (address - segment_address)
+                      break
+              if mapped is None:
+                  data_result[name] = {"address": address, "file_backed": False}
+                  continue
+              raw = binary[mapped:mapped + 128]
+              (data_output / (name + ".bin")).write_bytes(raw)
+              printable = "".join(chr(value) if 32 <= value < 127 else "." for value in raw)
+              utf16 = raw.decode("utf-16le", "replace").replace("\\x00", "")
+              data_result[name] = {
+                  "address": address, "file_offset": mapped, "file_backed": True,
+                  "captured_bytes": len(raw), "hex": raw.hex(),
+                  "ascii_preview": printable, "utf16le_preview": utf16[:96]
+              }
+          Path("lobby-bootstrap/native/helper-data-refs.json").write_text(
+              json.dumps(data_result, indent=2) + "\n", encoding="utf-8")
           if extra_ranges:
               with Path("lobby-bootstrap/native/ranges.txt").open("a", encoding="utf-8") as stream:
                   stream.write("\n".join(extra_ranges) + "\n")

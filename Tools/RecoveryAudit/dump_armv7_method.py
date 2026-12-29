@@ -127,6 +127,42 @@ def safe_output_stem(name: str, max_length: int = 120) -> str:
     return prefix + "-" + digest
 
 
+def build_output_stems(specs: List[Tuple[str, int, int]], max_length: int = 120) -> List[str]:
+    """Return one deterministic, collision-free filename stem per method range.
+
+    Two distinct metadata methods can share the same display selector (for
+    example, duplicate generic/context entries). Include address, length and
+    occurrence in the digest only when sanitized display names collide.
+    """
+    base_counts: Dict[str, int] = {}
+    for name, _address, _length in specs:
+        base = safe_output_stem(name, max_length=max_length)
+        base_counts[base] = base_counts.get(base, 0) + 1
+
+    seen: Dict[str, int] = {}
+    stems: List[str] = []
+    for name, address, length in specs:
+        base = safe_output_stem(name, max_length=max_length)
+        occurrence = seen.get(base, 0)
+        seen[base] = occurrence + 1
+        if base_counts[base] == 1:
+            stem = base
+        else:
+            identity = "%s\\0%08X\\0%d\\0%d" % (
+                name, address, length, occurrence
+            )
+            digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
+            suffix = "-" + digest
+            prefix_length = max_length - len(suffix)
+            prefix = base[:prefix_length].rstrip("._-")
+            stem = prefix + suffix
+        stems.append(stem)
+
+    if len(set(stems)) != len(stems):
+        raise ValueError("Could not create unique output stems for requested method ranges.")
+    return stems
+
+
 def run_objdump(objdump: str, raw_path: Path, address: int, thumb: bool) -> str:
     command = [
         objdump, "-D", "-b", "binary", "-m", "arm",
@@ -198,11 +234,11 @@ def main() -> int:
         "targets": [],
     }
 
-    for target, address, length in specs:
+    output_stems = build_output_stems(specs)
+    for (target, address, length), stem in zip(specs, output_stems):
         raw, mapping = extract_method(
             data, segments, address, length
         )
-        stem = safe_output_stem(target)
         raw_path = args.output / (stem + ".bin")
         raw_path.write_bytes(raw)
         arm_text = run_objdump(objdump, raw_path, address, thumb=False)

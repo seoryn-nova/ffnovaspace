@@ -1,5 +1,5 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Candidate engine pin: f8b721b234901b4f039b76bccc3f406a6326e0cb (PR #55 current head; adds iterator field-address Phi materialization over the prior tested recovery; full original-game validation pending)
+# Candidate engine pin: b41b4c9f96915081d10f666a6adf7aa7a7996af0 (PR #55 COW class-init guard rejection trace; exact helper fingerprint and ARMv7 cctor CFG details enabled; engine CI 589 passed, 0 failed, 1 skipped)
 
 on:
   push:
@@ -59,14 +59,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: f8b721b234901b4f039b76bccc3f406a6326e0cb
+          ref: b41b4c9f96915081d10f666a6adf7aa7a7996af0
           path: mc2il
 
       - name: Verify and build PR #55 ARMv7 iterator-Phi candidate before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "f8b721b234901b4f039b76bccc3f406a6326e0cb"
+          test "$(git -C mc2il rev-parse HEAD)" = "b41b4c9f96915081d10f666a6adf7aa7a7996af0"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

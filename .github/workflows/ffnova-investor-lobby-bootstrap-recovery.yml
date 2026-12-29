@@ -50,14 +50,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: dbd359c33a35a817f30ce8277c1d540f759298cb
+          ref: 8d8ba1bad662f16c9396ecfa96807ecc91900ce6
           path: mc2il
 
       - name: Verify and build combined ARMv7 lobby-bootstrap candidate with stable CFG iteration
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "dbd359c33a35a817f30ce8277c1d540f759298cb"
+          test "$(git -C mc2il rev-parse HEAD)" = "8d8ba1bad662f16c9396ecfa96807ecc91900ce6"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

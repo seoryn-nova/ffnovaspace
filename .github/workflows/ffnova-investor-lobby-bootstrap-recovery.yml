@@ -337,6 +337,88 @@ jobs:
           MoveNext-CallTarget-775150:0x00775150:192
           MoveNext-CallTarget-79DD8C:0x0079DD8C:192
           EOF
+          # Resolve helper function boundaries from the real ARM.exidx table.
+          # PREL31 entries are decoded from the original ELF; never infer
+          # function starts from a fixed byte window.
+          python3 - <<'PY'
+          import bisect
+          import json
+          import struct
+          from pathlib import Path
+
+          binary = Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          if binary[:4] != b"\\x7fELF" or binary[4] != 1 or binary[5] != 1:
+              raise SystemExit("Expected ELF32 little-endian ARM input")
+          shoff = struct.unpack_from("<I", binary, 32)[0]
+          shentsize = struct.unpack_from("<H", binary, 46)[0]
+          shnum = struct.unpack_from("<H", binary, 48)[0]
+          shstrndx = struct.unpack_from("<H", binary, 50)[0]
+          headers = [
+              struct.unpack_from("<IIIIIIIIII", binary, shoff + i * shentsize)
+              for i in range(shnum)
+          ]
+          names_header = headers[shstrndx]
+          names = binary[names_header[4]:names_header[4] + names_header[5]]
+          sections = {}
+          for header in headers:
+              name_offset = header[0]
+              name = names[name_offset:names.find(b"\\x00", name_offset)].decode("ascii", "replace")
+              sections[name] = header
+          exidx = sections.get(".ARM.exidx")
+          if exidx is None:
+              raise SystemExit("Original ELF has no .ARM.exidx section")
+          exidx_address, exidx_offset, exidx_size = exidx[3], exidx[4], exidx[5]
+          if exidx_size % 8:
+              raise SystemExit(f"Invalid .ARM.exidx size: {exidx_size}")
+          starts = []
+          records = []
+          for offset in range(0, exidx_size, 8):
+              place = exidx_address + offset
+              prel31, unwind = struct.unpack_from("<II", binary, exidx_offset + offset)
+              relative = prel31 & 0x7fffffff
+              if relative & 0x40000000:
+                  relative -= 0x80000000
+              function = (place + relative) & 0xffffffff
+              starts.append(function)
+              records.append({"entry_address": place, "function_start": function, "unwind_word": unwind})
+          ordered = sorted(set(starts))
+          targets = {
+              "null_or_runtime_throw_78F71C": 0x0078F71C,
+              "exception_helper_79068C": 0x0079068C,
+              "static_init_helper_775150": 0x00775150,
+              "unknown_helper_79DD8C": 0x0079DD8C,
+              "exception_raise_78F670": 0x0078F670,
+          }
+          result = {
+              "section": {"address": exidx_address, "offset": exidx_offset, "size": exidx_size, "entries": len(records)},
+              "targets": {}
+          }
+          extra_ranges = []
+          for name, target in targets.items():
+              index = bisect.bisect_right(ordered, target) - 1
+              if index < 0:
+                  result["targets"][name] = {"target": target, "found": False}
+                  continue
+              start = ordered[index]
+              end = ordered[index + 1] if index + 1 < len(ordered) else None
+              span = end - start if end is not None else None
+              exact = start == target
+              result["targets"][name] = {
+                  "target": target, "found": True, "exact_function_start": exact,
+                  "nearest_function_start": start, "next_function_start": end,
+                  "offset_into_function": target - start, "function_span": span,
+                  "exidx_record": next((r for r in records if r["function_start"] == start), None)
+              }
+              if exact and span and 0 < span <= 8192:
+                  extra_ranges.append(f"MoveNext-ExidxFunction-{target:06X}:0x{start:08X}:{span}")
+          Path("lobby-bootstrap/native/helper-exidx.json").write_text(
+              json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+          if extra_ranges:
+              with Path("lobby-bootstrap/native/ranges.txt").open("a", encoding="utf-8") as stream:
+                  stream.write("\\n".join(extra_ranges) + "\\n")
+          print(json.dumps(result, indent=2))
+          print("EXIDX_FUNCTION_RANGES", *extra_ranges, sep="\\n")
+          PY
           mapfile -t ranges < lobby-bootstrap/native/ranges.txt
           args=()
           for range in "${ranges[@]}"; do

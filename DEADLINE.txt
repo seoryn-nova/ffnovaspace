@@ -8318,3 +8318,73 @@ Investor/runtime validation status
 
 END CHECKPOINT #120
 ======================================================================
+
+======================================================================
+CHECKPOINT #121 — MC2IL TESTS CONFIRMED; ORIGINAL LOBBY RECOVERY RUN #26
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+MC2IL current candidate
+- Candidate: seoryn-nova/MC2IL-NOVA branch
+  ffnova-szarraynew-recovery-20261229,
+  commit 435e293bc4d12c34490f6a78ba4569e567b23b66.
+- The candidate's CI build and test jobs completed successfully:
+  runs 52472640189 and 52472632707. The inspected build log reports
+  Build succeeded, 0 errors; the test run reports Passed, 0 failed,
+  1 skipped (the environment-dependent ARMv7 probe).
+- The engine branch's 10 commits after the previously tested 5fb28b4
+  include the Unity 2018.4 ARMv7 halfword cctor guard recognizer,
+  bounded cctor traces for COWGameEntry.Awake/RefreshConfigData,
+  and a restricted static-field index fold for proven
+  Il2CppClass::static_fields bases.
+
+FFNOVA original-game recovery workflow
+- FFNOVA PR #12 workflow run 52473179457 failed before build because
+  the verification command still compared the checked-out 435e293 engine
+  against the stale 55e3b255 SHA. The checkout itself and original input
+  hash checks were successful; the mismatch was in the workflow assertion.
+- The branch was corrected. Current PR branch head:
+  cde53500b8fc1a99273531967014e35c5e1c5d09.
+  Both checkout ref and build-step assertion now name exactly
+  435e293bc4d12c34490f6a78ba4569e567b23b66.
+- Corrected original-game recovery Run #26:
+  52473223776 (job 162329755179), currently IN_PROGRESS at checkpoint time.
+  Checkout of the exact game inputs, both SHA-256 checks, and engine
+  checkout have completed successfully. The engine verification/build
+  step is still running; the real-game recovery and audit steps have
+  not yet completed. No Run #26 recovery result is claimed.
+
+Latest previously completed lobby evidence
+- Run #25 (52470654885), as recorded in checkpoint #120, removed 83
+  verified class-init guards from RefreshConfigData and 43 from Awake.
+  Awake remained BLOCKED at 2 stack-category mismatches, 1 unsafe read,
+  and 4 raw-pointer dereferences; RefreshConfigData remained BLOCKED
+  at 175 / 4 / 18. COWGameEntry.Start remained CLEAR_STATIC_SCREEN.
+- These are static recovery/decompilation audits, not proof of Unity
+  runtime execution or a playable lobby.
+
+Next actions
+1. Complete Run #26 engine build, exact-source recovery, independent
+   decompilation, audit, and native-byte preservation.
+2. Inspect [ARMV7_CCTOR_TRACE], [ARMV7_CCTOR_REMOVE],
+   [ARMV7_CCTOR_SKIP], [FFNOVA_FIELD_TRACE] and
+   STATIC_FIELD_INDEX_FOLD evidence, then compare Awake and
+   RefreshConfigData quality reports against Run #25.
+3. Fix only the exact native-code/metadata mapping defects confirmed
+   by the original-game trace; repeat the original-input recovery.
+4. Continue the actual Unity 2018.4.11f1 integration path only after
+   startup source recovery is sufficient: preserve GUID/meta files,
+   bind recovered scripts to original scenes/prefabs, compile, test
+   Launcher -> Loading -> original FrontEnd, then create Android APK.
+5. Keep PR #12 and PR #41 draft/unmerged; do not deploy production
+   without explicit approval.
+
+Validation boundary
+- No Unity Editor compile, Play Mode run, Android APK, physical-device
+  boot to the original FrontEnd, Garena login or online match has been
+  verified. Do not describe the investor lobby as playable yet.
+- Preserve the original 1.62.2 assets and lobby. Do not use a synthetic
+  replacement lobby.
+
+END CHECKPOINT #121
+======================================================================

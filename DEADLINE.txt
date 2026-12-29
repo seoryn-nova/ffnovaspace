@@ -9093,3 +9093,96 @@ Validation boundary
 
 END CHECKPOINT #129
 ======================================================================
+
+======================================================================
+CHECKPOINT #130 — 2026-12-29
+======================================================================
+
+LoadPendingGame ARMv7 InvalidCastException recovery — implementation
+- Original Free Fire 1.62.2 evidence from Run #41 (FFNOVA run
+  52516449299; artifact 18142204125) proved the native type hierarchy
+  guard and the converged invalid-cast helper chain in
+  GCommon.GameEngine::LoadPendingGame at native VA 0x01F640F4.
+- The guard compares the object's Il2CppClass typeHierarchyDepth at
+  +0xB8 against the requested GCommon.BaseGame depth, then reads the
+  typeHierarchy pointer at +0x64 and checks the ancestor at depth-1.
+  A mismatch reaches the same native failure path whether the depth
+  guard or the hierarchy comparison fails.
+- Native failure path uses helper calls 0x007C5514, 0x00790650,
+  0x0078F670 and 0x007CBA24/25 in sequence. The 0x00790650 factory
+  independently resolves to System.InvalidCastException. Its returned
+  object is passed directly to 0x0078F670; the same stack storage is
+  passed to the initial builder and final cleanup. The exact
+  GCommon.BaseGame target type is included in the factory arguments.
+- New strict rewrite in MC2IL-NOVA branch
+  ffnova-loadpending-cast-path-20261229:
+  2efd89072e807b9d5df9b13ae33a3a2bc9ce6ffa
+    completes the exact ARMv7 failure-path rewrite helper.
+  5d62013891abd63c7269ecadb7318f3e3674b462
+    represents the result using the existing Throw(TypeAnalysisContext)
+    semantics, which emits a parameterless constructor and CIL throw.
+  67122f51fde00934080f93fa6b5d59f0d7d7882b
+    additionally requires the native exception factory to reference
+    the exact same BaseGame target type as the hierarchy guard.
+  33a62bbc86c9576c58b5a88ab5deeba158d4fafb
+    makes removed-call warning matching compatible with netstandard2.0.
+- The rewrite is intentionally narrow: metadata 24.1, ARMv7, exact
+  original method address 0x01F640F4, converged depth/membership failure
+  block, bounded linear failure path, exactly four native helper calls,
+  InvalidCastException factory result, matching stack storage and
+  exact BaseGame argument. Any mismatch rejects the rewrite.
+- After rewriting the proven failure block to Throw(System.InvalidCastException),
+  unreachable native helper blocks are removed, and only unresolved-call
+  warnings for the four removed helper addresses are cleared.
+- MC2IL CI run 52519795705 completed SUCCESS for exact engine head
+  33a62bbc86c9576c58b5a88ab5deeba158d4fafb. Both full solution build
+  and tests passed. This is engine build/test evidence only; it does
+  not yet prove the change works on actual game recovery output.
+
+Original-game validation dispatched
+- FFNOVA main workflow commit:
+  d9bf26f2f01380bfc638e283defde83507ab602d
+  now pins engine commit 33a62bbc86c9576c58b5a88ab5deeba158d4fafb
+  for the original Free Fire 1.62.2 investor lobby bootstrap recovery.
+- Checkout step identifies the candidate as experimental and unmerged.
+- Original-game workflow runs triggered by this commit:
+  52520360404 and 52520360351.
+  Both were queued at checkpoint creation.
+- Required next evidence: exact LoadPendingGame quality JSON and C#
+  must show the native type hierarchy check recovered as isinst
+  and mismatch as throw new System.InvalidCastException();
+  no unsafe reads, raw-pointer dereferences or stack mismatches may
+  remain for this method. The other bootstrap methods must not regress.
+- The same run must confirm whether the ARMv7 LoadGameProcess iterator
+  MoveNext state switch still has the seven valid case branches and
+  selector > 6 fallback. Do not claim it fixed from CI alone.
+
+Next actions
+1. Poll original-game recovery runs 52520360404 and 52520360351.
+   Download the successful artifact and inspect LoadPendingGame,
+   LoadGameProcess::MoveNext, and every other critical startup method.
+2. If the strict cast rewrite is rejected, use the CAST_FAILURE_REJECT
+   diagnostic to identify the exact CFG/operand mismatch. Do not weaken
+   the target/method guard or clear warnings without removing the calls.
+3. If accepted, continue on the same original 1.62.2 inputs with the
+   remaining startup blockers: COWGameEntry.Awake, RefreshConfigData,
+   RefreshPrezEnable, ResourceManager.Init, UIBaseScene.Init and
+   UIBaseController lifecycle methods.
+4. Keep PR #41 and all experimental work unmerged. No production deploy.
+5. Only after coherent bootstrap recovery, integrate the original scripts
+   and bindings into preserved Unity scenes/prefabs/GUIDs, run Unity
+   2018.4.11f1 compile and Play Mode, then build Android ARMv7 and test
+   a physical device. Preserve the original lobby; no mock substitute.
+
+Validation boundary
+- Confirmed: Run #34 factory safety audit; multiple later original-game
+  static recovery/audit workflows; MC2IL solution build and tests at
+  engine commit 33a62bbc86c9576c58b5a88ab5deeba158d4fafb.
+- Pending: original-game validation of the new InvalidCastException
+  rewrite and the latest LoadPendingGame quality report.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login, online session, or match
+  is verified. No investor-ready playable build is verified.
+
+END CHECKPOINT #130
+======================================================================

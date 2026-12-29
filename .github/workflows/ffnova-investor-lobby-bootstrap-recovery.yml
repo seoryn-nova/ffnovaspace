@@ -1,5 +1,5 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Candidate engine pin: de22c0a2a1e53bd47652a84c241ab6f3a1568f81 (PR #50 adds strict ARMv7 scaled pointer-offset inference and emits safe CFG topology diagnostics for rejected cast-failure rewrites; engine CI and original-game audit pending)
+# Candidate engine pin: 962f27138e69e4e23357dcca3626bf366d907aed (PR #51 adds ARMv7 iterator this-plus-field native-address inference on top of PR #50; engine CI and original-game audit pending)
 
 on:
   push:
@@ -51,14 +51,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: de22c0a2a1e53bd47652a84c241ab6f3a1568f81
+          ref: 962f27138e69e4e23357dcca3626bf366d907aed
           path: mc2il
 
       - name: Verify and build combined ARMv7 lobby-bootstrap candidate with exception + both-polarity class-init + exact value-box helper and LoadPreload native target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "de22c0a2a1e53bd47652a84c241ab6f3a1568f81"
+          test "$(git -C mc2il rev-parse HEAD)" = "962f27138e69e4e23357dcca3626bf366d907aed"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

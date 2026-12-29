@@ -18,6 +18,10 @@ jobs:
     steps:
       - name: Checkout investor preview branch
         uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            InvestorLobbyPreview
+          sparse-checkout-cone-mode: true
 
       - name: Validate project layout, scope disclosure and startup path
         shell: bash

@@ -58,7 +58,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p lobby-bootstrap
-          selector='COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
+          selector='COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
           set +e
           timeout --signal=TERM --kill-after=30s 35m \
             dotnet run --no-build --configuration Release \
@@ -135,6 +135,62 @@ jobs:
           audit_type GCommon.ResourceManager "Init,GetResource,GetResourceNoCache,LauncherLoadResource" resourcemanager
           audit_type GCommon.UIBaseScene ".ctor,Init,FindUIRoot,GetNavigationTransferMask" uibasescene
           audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide" uibasecontroller
+
+          # Compiler-generated coroutine state machines are essential to real
+          # scene loading; audit the actual iterator bodies, not just factories.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          root = Path("lobby-bootstrap/decompiled/GCommon_GameEngine")
+          source = next(root.glob("*.cs")).read_text(encoding="utf-8", errors="replace")
+          types = [
+              "CleanAssets>c__Iterator0",
+              "LoadLoadingScene>c__Iterator1",
+              "LoadPreloadResource>c__Iterator2",
+              "LoadGameProcess>c__Iterator3",
+          ]
+          for name in types:
+              marker = "class <" + name
+              start = source.find(marker)
+              if start < 0:
+                  raise SystemExit("Missing recovered nested iterator declaration: " + name)
+              opening = source.find("{", start)
+              depth = 0
+              end = -1
+              for index in range(opening, len(source)):
+                  if source[index] == "{":
+                      depth += 1
+                  elif source[index] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = index + 1
+                          break
+              if end < 0:
+                  raise SystemExit("Unbalanced iterator class body: " + name)
+              body = source[start:end]
+              stubs = body.count('NotSupportedException("Method body excluded by --recover-only.")')
+              print("ITERATOR", name, "excluded_stubs", stubs)
+              if stubs:
+                  print("  BLOCKED: one or more iterator property/method bodies remain excluded.")
+          PY
+
+          for iterator in \
+            "<CleanAssets>c__Iterator0" \
+            "<LoadLoadingScene>c__Iterator1" \
+            "<LoadPreloadResource>c__Iterator2" \
+            "<LoadGameProcess>c__Iterator3"; do
+            for method in MoveNext Dispose Reset; do
+              name="${iterator//[^A-Za-z0-9]/-}-$method"
+              python3 Tools/RecoveryAudit/audit_recovered_method.py \
+                lobby-bootstrap/decompiled/GCommon_GameEngine \
+                --selector "GCommon.GameEngine+$iterator::$method" \
+                --output "lobby-bootstrap/iterator-$name.quality.json"
+              code=$?
+              echo "AUDIT_EXIT=$code selector=GCommon.GameEngine+$iterator::$method"
+              if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+            done
+          done
           echo "LOBBY_BOOTSTRAP_BLOCKED_METHODS=$blocked"
           python3 - <<'PY'
           import json

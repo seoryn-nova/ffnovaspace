@@ -8701,3 +8701,119 @@ Validation boundary
 
 END CHECKPOINT #125
 ======================================================================
+
+======================================================================
+CHECKPOINT #126 — 2026-12-29
+======================================================================
+
+Run #34 final evidence — original Free Fire 1.62.2 ARMv7
+- FFNOVA workflow Run #34 (52507657324) completed SUCCESS.
+- Artifact ID 18139730277; archive SHA-256:
+  df25ce222bbfd22552329cfb9ea84ff30ac583ff05ec1e24bf6c5d33d858b07b.
+- Original input checks passed for libil2cpp.so and global-metadata.dat.
+  Unity 2018.4.11f1 / metadata 24.1 / ARMv7 remained pinned.
+- Engine build, ARMv7 dump-name checks, real bootstrap recovery,
+  independent type decompilation, critical-method auditing, native byte
+  preservation and artifact upload all completed successfully.
+- Audit coverage: 86,752 / 86,752 method definitions audited; no missing
+  audit entries; 106 generated CIL bodies (73 generated without warnings,
+  32 generated with warnings); zero NotImplemented markers and zero
+  CIL stack-audit failures across the recovery metadata audit.
+- This is not 86,752 recovered bodies: CIL bodies were generated for
+  106 methods only. Metadata audit coverage must not be represented as
+  full-game C# recovery or runtime validation.
+
+Confirmed null-throw fix result
+- GCommon.GameEngine::LoadGameProcess is now CLEAR_STATIC_SCREEN.
+- Its exact quality report records zero stack mismatches, unsafe reads,
+  unsafe writes, null dereferences, raw pointer dereferences, native
+  static fallbacks, missing static placeholders, excluded bodies and
+  NotImplemented markers.
+- Generated factory body creates the iterator, assigns game and $this,
+  and returns it. The previous address-8 unsafe write is gone.
+- Therefore the old #125 note stating this factory remained blocked is
+  superseded by this Run #34 evidence.
+- Engine change used by Run #34:
+  acb6f6b7d4c90eec70a77afd0347a9aad36aa49f
+  (earliest proven null-throw resolution in merged call blocks).
+- MC2IL CI Run #52507642133 completed SUCCESS.
+
+Remaining real bootstrap blockers after Run #34
+- GameEngine+<LoadGameProcess>c__Iterator3::MoveNext remains BLOCKED
+  with one raw-pointer dereference in its switch state dispatch.
+- Exact original ARMv7 body at VA 0x01F64B20:
+  CMP r0,#6; BHI 0x1F65930; ADD r1,pc,#8; LSL r0,r0,#2;
+  LDR r0,[r0,r1]; ADD pc,r0,r1.
+- Inline table starts at 0x01F64B8C with seven 32-bit word offsets:
+  0x1C, 0x94, 0xC8, 0x124, 0x17C, 0x288, 0x470.
+  Each target is table-base + offset; the first destination is exactly
+  the address immediately after the seven-entry table (0x01F64BA8).
+- This dispatch must be lowered only after read-only ELF segment,
+  bounds-check, instruction-boundary, and in-method-target validation.
+  Do not delete the raw pointer warning without proving all seven edges.
+- Other Run #34 critical blockers:
+  COWGameEntry.Awake (1 unsafe read, 2 raw pointer dereferences);
+  RefreshConfigData (7 stack mismatches, 4 unsafe reads, 7 raw pointers);
+  RefreshPrezEnable (2 stack mismatches, 1 unsafe read);
+  GameEngine.LoadPendingGame (1 stack mismatch, 1 unsafe read, 5 raw pointers);
+  ResourceManager.Init (1 stack mismatch, 1 unsafe read, 4 raw pointers);
+  UIBaseController.Awake and UIOpen (each 1 unsafe read, 2 raw pointers);
+  UIBaseScene.Init (1 unsafe read, 2 raw pointers).
+- The original bootstrap path is still not proven runnable in Unity.
+
+Experimental ARMv7 jump-table implementation in MC2IL-NOVA
+- PR #41 remains OPEN / DRAFT / UNMERGED.
+- Branch: ffnova-szarraynew-recovery-20261229.
+- Candidate commits:
+  98e34f333571af9c1cbe1d74c905f0a386f88721
+    adds strict ARM-state word jump-table recognizer.
+  96afc5051c1668e76b8273cfa72d158c24887c60
+    emits managed conditional branches from validated table entries.
+  5f94446fcafd1450663211ef0038c0dc9a0afa36
+    snapshots selector into a separate synthetic register before LSL.
+  0f46cb97777b87627297f70c01ce8a155e7cc4bb
+    allows first branch destination at tableEnd, which is the exact
+    first case target in the original MoveNext body.
+- Latest source implementation uses only read-only ELF scalar reads,
+  exact CMP/BHI/ADD-PC/LSL/LDR/ADD-PC instruction sequence, a distinct
+  selector snapshot, and decoded in-method branch targets. It is a
+  candidate, not yet confirmed by the original-game audit.
+- MC2IL CI run 52509709092 was queued/in progress at this checkpoint.
+  Latest source head is 0f46cb97777b87627297f70c01ce8a155e7cc4bb.
+- FFNOVA original-game recovery was started against that exact engine
+  head by main commit e000515c3c61d8985ed6bfdf4e847d94199cd738.
+  Runs 52509799696 and 52509799646 were queued at this checkpoint.
+- Do not claim MoveNext is fixed until a fresh actual-game run proves
+  raw_pointer_dereferences=0 and generated switch logic represents
+  the seven original targets; also verify no critical-method regressions.
+
+Next actions
+1. Poll MC2IL CI for head 0f46cb97777b87627297f70c01ce8a155e7cc4bb.
+   Fix build or test failures narrowly; keep PR #41 draft/unmerged.
+2. Poll the FFNOVA original-game recovery runs 52509799696 and
+   52509799646. Inspect MoveNext quality JSON and generated C#.
+   Confirm seven switch destinations, no raw pointer dereference,
+   correct fallback edge for selector > 6, and no regressions.
+3. Continue with the remaining startup blockers from actual native
+   ARM evidence, prioritizing COWGameEntry.Awake/RefreshConfigData,
+   GameEngine.LoadPendingGame, ResourceManager.Init and UIBaseScene /
+   UIBaseController lifecycle methods.
+4. Only after coherent original bootstrap output, integrate original
+   scripts and bindings into preserved Unity scenes/prefabs/GUIDs;
+   compile in Unity 2018.4.11f1, run Play Mode, build Android ARMv7,
+   then verify on a physical device.
+5. No mock lobby. No claim of original lobby boot, investor playable
+   build, Garena login, online service, Clash Squad or multiplayer until
+   individually tested. Keep PR #12 and PR #41 unmerged; do not deploy.
+
+Validation boundary
+- Run #34 is a successful source recovery/audit workflow, not a Unity
+  runtime test.
+- No Unity Editor compile, Play Mode, Android APK, physical device boot
+  to original FrontEnd/lobby, Garena login or online match is verified.
+- No investor-ready playable build is currently verified.
+- Keep the next delivery focused on authentic 1.62.2 startup and lobby,
+  without introducing later-version systems or fake gameplay.
+
+END CHECKPOINT #126
+======================================================================

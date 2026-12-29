@@ -7158,3 +7158,121 @@ Unity/runtime status:
 END CHECKPOINT #104
 ======================================================================
 
+======================================================================
+CHECKPOINT #105 — STABLE MC2IL BASELINE RETEST AND METHOD-LEVEL BLOCKERS
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Baseline / repository:
+- Main HEAD at this checkpoint: 3cc1fd31ce35c80e07c86a56c73b233ee331ecaf.
+- Root handover file before this append had blob SHA:
+  c284f5305c4633ee160b7b0c1f7152512d0d5415.
+- Original Free Fire 1.62.2 ARMv7 input hashes remain unchanged:
+  libil2cpp.so SHA256 A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2
+  global-metadata.dat SHA256 072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69
+- Unity target remains 2018.4.11f1.
+- Stable MC2IL pin is 4f248e493bee8c49e55ad7aea10b9c2d84a43012.
+- The 7c1851b candidate pin was rejected in checkpoint #104 after regressions
+  on the actual original game inputs. During this turn, a temporary one-workflow
+  update to 7c1851b was immediately cancelled before its job started, then
+  restored in commit 3cc1fd31... to the known-good 4f248e4 pin. The temporary
+  candidate run 52421407542 was cancelled and produced no artifact.
+- Repository Integrity run 52421473814 on the restored main commit completed
+  SUCCESS.
+
+Latest stable-pin recovery retest on commit 135e6c4328b75d93a17104ab0c977749b38dde62:
+1) Lobby bootstrap run 52421206510 completed SUCCESS.
+   Artifact ID 18101878443, SHA256
+   b2e66ffba3cec36b2ef1da42d6c274af811e89eb588c7fb25b52adc145cd1de5.
+   Audit:
+   - 86,752 / 86,752 metadata methods audited; no missing or unexpected entries.
+   - 106 selected CIL bodies; 68 Generated, 37 GeneratedWithWarnings,
+     1 FrameworkPropertyGetter.
+   - 0 NotImplemented instructions; 0 CIL stack audit failures.
+   - 37 methods still carry analysis warnings. Important blocked screens include
+     COWGameEntry Awake/Start/RefreshConfigData/RefreshPrezEnable,
+     GameEngine LoadPendingGame and LoadPreloadResource iterator,
+     ConfigDataManager LoadCSV paths, ResourceManager Init/GetResource,
+     UIBaseScene Init and UIBaseController lifecycle methods.
+   - Generated body counts and the zero NI count are scoped to the selected
+     bootstrap chain only, not full Assembly-CSharp or runtime readiness.
+2) COWGameEntry full-class run 52421206513 completed with recovery artifact
+   18103380588 (SHA256
+   131b1c78e59f7562c2ba251b3bc1103406d827e86389ef86021af3515456c889),
+   then FAILED its static quality gate:
+   - 14 Generated, 7 GeneratedWithWarnings, 0 NotImplemented instructions,
+     0 CIL stack-audit failures in the recovered selected class set.
+   - Awake: 3 stack-category mismatches, 1 Unsafe.Read, 6 raw pointer dereferences.
+   - Start: 4 stack-category mismatches, 8 Unsafe.Read, 8 raw pointer dereferences.
+   - RefreshConfigData: 175 stack-category mismatches, 4 Unsafe.Read,
+     18 raw pointer dereferences.
+   - RefreshPrezEnable: 2 stack-category mismatches and 1 Unsafe.Read.
+   - EnterFrontEndGame passes the conservative static screen, but that does not
+     establish that the complete entry path is runnable.
+3) UILauncherController run 52421206502 failed its static quality gate and
+   uploaded artifact 18101204144 (SHA256
+   dfe6fb75c78ad49973de794b45f541c65da7c39deda4fc3624a90dd7d97d33d1).
+   - 60 selected generated CIL bodies: 36 Generated, 23 GeneratedWithWarnings,
+     1 FrameworkPropertyGetter; 0 NI and 0 stack-audit failures.
+   - CheckVersion, RetrieveVerInfo, OnUIOpen and Update remain blocked by
+     stack-category/pointer/static fallback risks.
+   - StartCheckVersion, StartHotUpdating, StartLaunchGame and StartLocDownload
+     iterator MoveNext methods still have unresolved stack-category mismatches.
+4) UIBaseController run 52421206478 failed its static quality gate and
+   uploaded artifact 18103345621 (SHA256
+   73fa75581de2049915e7482c248edef230a9fdc0bb83f885798589ea697c1854).
+   - 50 selected generated CIL bodies: 44 Generated, 5 GeneratedWithWarnings,
+     1 FrameworkPropertyGetter; 0 NI and 0 stack-audit failures.
+   - Awake, Close, CreateView, Destroy, RefreshVisibility and UIOpen remain
+     blocked by raw pointer/Unsafe.Read usage; Close also has one stack mismatch.
+5) UIBaseScene lifecycle run 52421206528 completed SUCCESS and uploaded
+   artifact 18102572672 (SHA256
+   3c8f2458768978c74f8751aaff349926708d5396e60e83b6914968499f72bab4).
+   - 9 selected CIL bodies: 8 Generated and 1 FrameworkPropertyGetter;
+     0 NI, 0 analysis warnings, 0 stack-audit failures.
+   - Constructor, IsDuringSceneDestroy, OnDestory, OnInit and RemoveRootController
+     pass the conservative static screen.
+   - Init remains blocked by 3 Unsafe.Read calls and 4 raw pointer dereferences;
+     Destory remains blocked by 1 Unsafe.Read and 1 raw pointer dereference.
+- A new lobby bootstrap run on restored main commit 3cc1fd31... was started:
+  run 52421473899; last observed in progress at engine build step 5.
+  Its final recovery/audit result was not yet available when this checkpoint
+  was written. Do not claim its completion until the run and artifact are read.
+
+Source integration / Unity runtime:
+- Assets/Scenes/Launcher.unity and Assets/Scenes/Game/FrontEnd.unity remain
+  original project scenes with existing scene references and build settings.
+- Assets/Scripts/COW/GameStartup.cs remains the manually reconstructed Launcher
+  entry source; its core COWGameEntry, UILauncherController and associated
+  startup/runtime types are not yet all integrated as full safe source classes.
+- No recovered full set of COWGameEntry, UILauncherController, GameEngine,
+  ResourceManager, UIBaseScene or UIBaseController methods has yet been proven
+  integrated into Assets/Scripts and compiled inside Unity 2018.4.11f1.
+- Unity project structure/MonoScript GUID check passed in prior runs, but this
+  is not an Editor import/compile or scene object binding proof.
+- Unity Editor compile, Play Mode, Android APK build, real-device
+  Launcher -> Loading -> FrontEnd boot, and native authentication are still
+  NOT VERIFIED. No investor-ready original-game lobby APK is delivered.
+- Preserve the investor target: original Launcher -> Loading -> FrontEnd,
+  with match-entry controls/actions gated off and original gameplay code/assets,
+  scenes and systems retained. Do not substitute the rejected synthetic preview.
+
+Immediate next actions:
+1. Inspect run 52421473899 after it completes; download and compare its artifact
+   against stable baseline run 52421206510 and checkpoint #103.
+2. Resolve high-value exact 1.62.2 ARMv7 metadata/static-field/call-target
+   blockers in COWGameEntry Awake/Start and GameEngine LoadPendingGame/
+   LoadPreloadResource; keep conservative audits failing until evidence supports
+   clearing them.
+3. Resolve exact overload/nested iterator identities and recover missing
+   ConfigDataManager/ResourceManager dependency methods; do not accept ambiguous
+   source-screen matches.
+4. Restore/implement complete runtime source with original Unity GUIDs only
+   after method bodies, dependencies and IL2CPP layouts are validated; run
+   Unity 2018.4.11f1 import/compile and Play Mode, then produce APK and device
+   boot evidence.
+5. Keep original scenes, prefabs, assets and gameplay systems intact; implement
+   investor match-entry gating separately and non-destructively.
+
+END CHECKPOINT #105
+======================================================================

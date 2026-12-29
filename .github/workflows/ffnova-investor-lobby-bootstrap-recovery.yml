@@ -46,18 +46,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Test the isolated metadata 24.1 ARMv7 class-hierarchy rewrite against the original 1.62.2 game.
-      - name: Checkout MC2IL candidate with native cast-helper probe (ARMv7; unmerged)
+      - name: Checkout MC2IL candidate with strict ARMv7 InvalidCastException recovery (unmerged)
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 2c8bbbac86a76fc9d9ae7e563c59d54e11c800d1
+          ref: 33a62bbc86c9576c58b5a88ab5deeba158d4fafb
           path: mc2il
 
-      - name: Verify and build cast-helper probe engine candidate
+      - name: Verify and build strict ARMv7 cast-recovery engine candidate
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "2c8bbbac86a76fc9d9ae7e563c59d54e11c800d1"
+          test "$(git -C mc2il rev-parse HEAD)" = "33a62bbc86c9576c58b5a88ab5deeba158d4fafb"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

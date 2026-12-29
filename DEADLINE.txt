@@ -10286,3 +10286,118 @@ Validation boundary
 
 END CHECKPOINT #140
 ======================================================================
+\n
+======================================================================
+CHECKPOINT #141 — 2026-12-29
+======================================================================
+
+Run #53 original-game findings reconfirmed from downloaded artifact
+- Actual original Free Fire 1.62.2 recovery run: 52530796704.
+- Workflow commit: 13dd13d831fe7fcc2b146fec85b67c3b0d4e3808.
+- Artifact ID: 18148552414.
+- Artifact SHA-256:
+  25374c2ad9a9572208c843a6eb624c95d5a706f74191c8779d42768a63070b80.
+- Engine revision used by the workflow: 240beee8eec16b35a0eb14ecd9f2bc766d7be4e1.
+- Original inputs were hash-verified; engine build, dump filename test,
+  original-game recovery, independent decompilation, critical audit,
+  native-byte preservation and artifact upload all passed.
+- Run #53 independently reconfirms LoadPendingGame is
+  CLEAR_STATIC_SCREEN with zero stack mismatches, unsafe reads/writes,
+  null dereferences and raw pointer dereferences.
+- The generated LoadPendingGame body preserves Activator.CreateInstance,
+  null handling, BaseGame cast, InvalidCastException, current-game
+  assignment, Cleanup, logging and StartCoroutine.
+
+MoveNext state dispatch remains solved, body remains blocked
+- Seven real read-only ARMv7 jump-table offsets and in-method targets
+  remain validated, with >6 fallback at 0x01F65930.
+- Full MoveNext quality remains BLOCKED:
+  stack_category_mismatches=20, unsafe_read_calls=9,
+  unsafe_write_calls=1, raw_pointer_dereferences=56.
+- Generated state selection has cases 0 through 6 plus the fallback.
+  This is not a clean or deliverable coroutine body.
+
+Native helper investigation
+- Run #53 preserved the following 192-byte target windows:
+  0x0078F71C, 0x0079068C, 0x00775150, 0x0079DD8C.
+  The earlier LoadPendingGame helper dump at 0x0078F670 is also present.
+- Initial ARM/Thumb disassembly of 0x0078F71C, 0x00775150 and
+  0x0079DD8C does not look like ordinary linear ARM/Thumb function
+  prologues. Do not assign helper semantics from those byte windows.
+- 0x0079068C does contain structured ARM code and nested calls,
+  but its complete role and caller contract are not yet established.
+- Exact caller context in MoveNext includes repeated direct ARM BL
+  calls to 0x0078F71C and 0x00775150; calls to 0x0079068C are followed
+  by setup of r1/r2 and a call to 0x0078F670; 0x0079DD8C is called
+  with r0 plus a stack address in r1. These are observations, not
+  proven managed signatures.
+
+New original ELF .ARM.exidx boundary audit
+- FFNOVA workflow commit:
+  0f0934c0409393d2ceee0a19c5ca8a41ed8d468e added a standard-library
+  ELF32 little-endian parser to decode PREL31 .ARM.exidx entries.
+- Follow-up commit:
+  1d1f76ce98fe271276f9f7dc80ee4279cdcfe28f corrected Python byte
+  literal escapes for ELF magic and string-table terminators.
+- Latest commit:
+  a09f2be3e7c314f43fea70663568dbf3b80f3dfa extends the diagnostic to
+  dump each helper's full containing exidx-bounded function when its
+  span is nonzero and at most 8192 bytes.
+- Targets mapped by the script:
+  0x0078F71C, 0x0079068C, 0x00775150, 0x0079DD8C, 0x0078F670.
+- The script records exact/nearest function start, next function start,
+  offset into function, span, and raw exidx unwind word in
+  lobby-bootstrap/native/helper-exidx.json; full bounded function
+  ranges are added to ranges.txt and dumped with the existing tool.
+- Python syntax was checked locally. Actual ELF-derived results are
+  pending the latest workflow run and must be inspected before any
+  helper interpretation.
+
+Current workflow runs
+- Run #55: 52545886488, commit
+  1d1f76ce98fe271276f9f7dc80ee4279cdcfe28f; cancelled as a superseded
+  run. Its sibling recovery run 52545837196 was still in progress at
+  the last poll and uses an earlier diagnostic revision.
+- Run #56: 52545986247, commit
+  a09f2be3e7c314f43fea70663568dbf3b80f3dfa; pending at checkpoint
+  creation. This is the run to inspect for the new helper-exidx.json
+  and full function dumps.
+- A sibling Unity structure validation run 52545986313 is separate
+  from original-game recovery and must not be treated as recovery proof.
+- No helper semantics or MoveNext improvement are claimed from these
+  pending runs.
+
+Next actions
+1. Poll Run #56 52545986247. Download its original-game artifact and
+   inspect helper-exidx.json, exact function ranges, ARM/Thumb disassembly,
+   raw bytes and each MoveNext callsite. If targets are not exidx starts,
+   inspect the containing function and control-flow path before naming it.
+2. Use exact helper prologues, unwind boundaries, callsite register
+   values, stack arguments and return behavior to identify only proven
+   helper semantics. Never replace native calls with guessed stubs.
+3. Return to MoveNext's 20 stack mismatches, 9 unsafe reads, 1 unsafe
+   write and 56 raw pointers. Validate iterator field offsets against
+   metadata 24.1 and actual ARM instructions. Preserve the seven switch
+   destinations and fallback already proven.
+4. Keep LoadPendingGame clean in every future real-game recovery.
+5. Then continue LoadPreloadResource::MoveNext and the remaining
+   COWGameEntry, ConfigDataManager, ResourceManager, UIBaseScene and
+   UIBaseController startup blockers from actual native evidence.
+6. Preserve original Unity scenes/prefabs/GUIDs. Later validate Unity
+   2018.4.11f1 compile, Play Mode, Android ARMv7 APK and physical-device
+   boot to original FrontEnd/lobby. No mock lobby.
+7. Keep PR #41 draft/unmerged; do not merge or deploy production.
+
+Validation boundary
+- Confirmed: Run #53 original 1.62.2 source recovery/audit completed.
+- Confirmed: LoadPendingGame is statically clean.
+- Confirmed: MoveNext's seven-entry dispatch and >6 fallback are
+  validated from original ELF bytes and decoded in-method targets.
+- Not confirmed: complete safe MoveNext body; it remains BLOCKED.
+- Not confirmed: helper signatures/semantics; exidx audit is pending.
+- No Unity Editor compile, Play Mode, Android APK, physical-device
+  original lobby boot, Garena login, online session or multiplayer
+  is verified. No investor-ready playable build is verified.
+
+END CHECKPOINT #141
+======================================================================

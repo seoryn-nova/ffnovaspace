@@ -328,6 +328,15 @@ jobs:
           LoadPendingGame-ExceptionDispatch-7902C4:0x007902C4:192
           LoadPendingGame-StringLookup-799470:0x00799470:192
           EOF
+          # Unresolved ARMv7 helper targets seen in the real
+          # LoadGameProcess::MoveNext ISIL audit. Preserve native code so
+          # signatures and return semantics can be established from bytes.
+          cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
+          MoveNext-CallTarget-78F71C:0x0078F71C:192
+          MoveNext-CallTarget-79068C:0x0079068C:192
+          MoveNext-CallTarget-775150:0x00775150:192
+          MoveNext-CallTarget-79DD8C:0x0079DD8C:192
+          EOF
           mapfile -t ranges < lobby-bootstrap/native/ranges.txt
           args=()
           for range in "${ranges[@]}"; do

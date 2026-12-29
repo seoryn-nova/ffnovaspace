@@ -6911,3 +6911,68 @@ RELEASE VERDICT
 
 END CHECKPOINT #100
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #102 — RUN #6 EVIDENCE INSPECTED; DUMP COLLISION + CONFIG CHAIN
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+- Main commit tested: 02dff549d75c6d0130fbd6e558dbc46b3b985d87.
+- GitHub Actions recovery Run #6: 52418421396 — COMPLETED / SUCCESS.
+- Job: recover-lobby-bootstrap (162148218271) — all 11 substantive steps
+  completed successfully, including:
+    * exact 1.62.2 ARMv7 input SHA verification;
+    * MC2IL build;
+    * filename regression tests;
+    * targeted lobby dependency recovery;
+    * independent ILSpy decompilation and static audits;
+    * native method range preservation and artifact upload.
+- Evidence artifact:
+    * ID: 18100294986
+    * Name: ffnova-investor-lobby-bootstrap-1-62-2
+    * SHA256: 0b6b748c34d65cc5b1940534a7266835216806f870fe913c044338e733f34fc2
+    * Downloaded locally as ffnova-investor-lobby-bootstrap-run6.zip.
+- Recovery audit (run #6):
+    * 86,752 / 86,752 metadata method definitions audited; 0 missing entries.
+    * 73 targeted generated CIL bodies (54 without warnings, 18 with analysis
+      warnings, 1 framework property getter); 0 NotImplemented instructions.
+    * 0 CIL stack-audit failures; 18 methods with analysis warnings.
+    * These counts describe the selected startup/lobby scope only. 70,777
+      method definitions were deliberately excluded by --recover-only; this is
+      not whole-game recovery or a runtime-success claim.
+- Native dump:
+    * Exit code 0; manifest records 281 native ranges; all raw files exist.
+    * Inspection found only 280 unique filenames because two distinct
+      UIBaseScene.CloseAllPopups entries (0x01E579B8 / 280 bytes and
+      0x01E85684 / 220 bytes) reused the same output name, silently overwriting
+      one range. The successful exit code therefore did not prove unique
+      preservation of all 281 ranges.
+- Static blocker review:
+    * COWGameEntry::EnterFrontEndGame is clear in the method-scoped static
+      screen (21 CIL instructions, no listed analysis warnings).
+    * COWGameEntry::Awake / Start / RefreshConfigData / RefreshPrezEnable,
+      GameEngine::LoadAndRun(Type), and loading iterator bodies still contain
+      unresolved calls, stack-category comments, unsafe reads or raw-pointer
+      operations. In particular Start contains placeholder-looking null/unsafe
+      operations after scheduling EnterFrontEndGame; do not treat it as runnable.
+    * ConfigDataManager::LoadCSV and LoadCSVNoCache are direct unresolved
+      targets in RefreshConfigData and were excluded from the previous selector.
+- Follow-up branch created: lobby-recovery-run6-followup-20261229.
+- Follow-up edits staged on that branch:
+    * Dumper now allocates deterministic distinct stems when sanitized display
+      names collide, using address, byte length and occurrence identity.
+    * Regression tests reproduce the two CloseAllPopups ranges and a
+      sanitized-name collision.
+    * Recovery selector/decompile/audit/native-dump scope expanded to
+      GCommon.ConfigDataManager and its loading/decryption/CSV methods.
+- Main branch has not yet received these follow-up edits at this checkpoint.
+  They must pass the next workflow and the new artifact must be inspected.
+- Unity import/compile, scene binding, original FrontEnd Play Mode, Android APK,
+  real-device lobby boot, and native authentication remain NOT VERIFIED.
+- The investor deliverable remains the real original Launcher -> Loading ->
+  FrontEnd path, with mode-entry gated off and original assets/systems retained.
+  No synthetic preview is an acceptable substitute.
+
+END CHECKPOINT #102
+======================================================================

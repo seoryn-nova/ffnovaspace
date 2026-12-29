@@ -6773,3 +6773,141 @@ RELEASE VERDICT
 
 END CHECKPOINT #99
 ======================================================================
+
+======================================================================
+CHECKPOINT #100 — ORIGINAL FREE FIRE LOBBY-ONLY DELIVERABLE CONFIRMED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+USER SCOPE CORRECTION
+- The investor deliverable is the real Free Fire 1.62.2 project/runtime,
+  not a synthetic or separately modelled lobby shell.
+- Required first visible flow: original Launcher -> original Loading ->
+  original FrontEnd lobby.
+- Preserve the original game's assets, scenes, prefabs, characters,
+  UI/NGUI, UMA, resource system, profile/loadout and all other non-match
+  lobby systems required by the real FrontEnd.
+- Only entry into gameplay modes/matches is excluded from this investor
+  milestone. Do not delete gameplay assets or replace original systems
+  with placeholders; gate mode-entry controls/actions instead.
+- The isolated InvestorLobbyPreview/ project is NOT the required deliverable.
+  Keep it only as a separately labelled fallback experiment. Do not merge
+  it into the original runtime or represent it as Free Fire.
+- No fabricated account data, login, online status or matchmaking success.
+
+ORIGINAL BOOTSTRAP RECOVERY — LATEST VERIFIED EVIDENCE
+- Repository: seoryn-nova/ffnovaspace.
+- Main checkpoint before this update: #99.
+- Original FrontEnd scene is present at Assets/Scenes/Game/FrontEnd.unity.
+  EditorBuildSettings includes Launcher.unity, Loading.unity and FrontEnd.unity.
+  The FrontEnd scene contains its original 3D/UI/UMA structure; this is
+  source-structure evidence, not proof that Unity loaded it at runtime.
+- Bootstrap recovery workflow run #3 / ID 52415973171: COMPLETED SUCCESS.
+  72/72 selected method bodies generated; empty/unavailable bodies = 0;
+  analysis/codegen failures = 0.
+- Corrected native byte-dump workflow run #4 / ID 52416136993:
+  recovery and CIL generation completed; exit-code.txt for recovery = 0.
+  Recovery audit reports:
+    GeneratedCilBodies = 73
+    MethodsWithNotImplementedInstructions = 0
+    TotalNotImplementedInstructions = 0
+    MethodsWithCilStackAuditFailures = 0
+    MethodsWithAnalysisWarnings = 18
+  These counts describe the selected recovery output, not the whole game.
+- COW.COWGameEntry::EnterFrontEndGame:
+    21 CIL instructions; NI = 0; CIL stack audit failures = 0;
+    static C# source screen had 0 findings.
+- COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0:
+    9 CIL instructions; NI = 0; CIL stack audit failures = 0;
+    static C# source screen had 0 findings.
+  Recovered callback semantics close the Launcher controller and unload the
+  captured scene. This proves the callback body only; it does NOT prove that
+  the loading engine or FrontEnd runtime path now works.
+- Remaining core source blockers from the same targeted recovery:
+    * COWGameEntry.Awake: 3 stack-category comments, 1 Unsafe.Read,
+      6 raw pointer dereferences in generated C#.
+    * COWGameEntry.Start: 4 stack-category comments, 8 Unsafe.Read,
+      8 raw pointer dereferences.
+    * COWGameEntry.RefreshConfigData: 175 stack-category comments,
+      4 Unsafe.Read, 18 raw pointer dereferences.
+    * COWGameEntry.RefreshPrezEnable: 2 stack-category comments,
+      1 Unsafe.Read.
+    * GameEngine.LoadAndRun(Type): 2 stack-category comments,
+      5 Unsafe.Read, 12 raw pointer dereferences.
+    * GameEngine.LoadAndRun<T>: 1 stack-category comment,
+      2 raw pointer dereferences.
+- Four coroutine MoveNext methods were inspected using exact nested-class
+  scoping (the earlier quality JSON matched all four MoveNext methods for each
+  selector because the run used a stale nested-type audit implementation):
+    * <CleanAssets>c__Iterator0: 4 stack-category comments, 2 Unsafe.Read,
+      4 raw pointer dereferences.
+    * <LoadLoadingScene>c__Iterator1: 0 stack-category comments,
+      0 Unsafe.Read, 2 raw pointer dereferences.
+    * <LoadPreloadResource>c__Iterator2: 30 stack-category comments,
+      10 Unsafe.Read, 30 raw pointer dereferences.
+    * <LoadGameProcess>c__Iterator3: 0 stack-category comments,
+      0 Unsafe.Read, 1 raw pointer dereference.
+  A zero NotImplemented count does not clear these source-quality blockers.
+- Native byte-dump step #4 did not exit cleanly: one long
+  GCommon.ResourceManager.ResAsyncRequest/PoolGetRequest selector exceeded
+  the filesystem filename component limit (Errno 36). Do not mark the complete
+  native dump as passed.
+
+CURRENT ISOLATED ENGINEERING BRANCH
+- Branch: investor-original-lobby-20261229
+- Base: main commit dfb98275680e6b8fd6e4736bf8ead70102297e8e.
+- Tool fix commit 40a7098a0391f9756697465ada3737e130f0db6b:
+  added deterministic SHA-256-suffixed bounded artifact filenames to
+  dump_armv7_method.py.
+- Test commit 8f0c704fee195bf3f80d160dd4a4f63ff8a77b35:
+  added tests for short-name preservation, long-name bounds/determinism,
+  and distinct long selectors.
+- Workflow commit de271ecde33a22ffbfada78fd034049e0b6cfca1:
+  configured the original-lobby recovery workflow for this isolated branch
+  and added the filename tests before recovery.
+- No successful CI result for these new branch commits is recorded yet.
+  The branch is not merged. Do not claim the corrected dump has run until
+  a workflow result and artifact are inspected.
+- Main's audit script now contains the corrected nested-class regex.
+  The previous run #4 quality reports are retained as historical evidence;
+  future iterator audits must use the current scoped implementation.
+
+REMAINING ORIGINAL-LOBBY GATES
+1. Run the isolated recovery workflow and inspect every native method dump,
+   including the formerly overlong ResourceManager selector.
+2. Re-run method-scoped source audits for each iterator and overload using
+   the current audit script; do not accept ambiguous class/method matches.
+3. Resolve exact semantics/layout for COWGameEntry Awake/Start and the
+   GameEngine LoadAndRun + loading coroutine dependency chain. Do not replace
+   unresolved operations with default values or empty stubs.
+4. Restore only verified source implementations with the correct original
+   Unity MonoScript GUIDs and serialized field layouts.
+5. Validate the original Launcher, Loading and FrontEnd scene/prefab dependency
+   closure, including NGUI, UMA, UI controller lifecycles, resource IDs,
+   execution order and events.
+6. Run Unity 2018.4.11f1 batch import/compile, then the original scene-open
+   smoke test and Play Mode transition through the real FrontEnd.
+7. Build Android ARMv7 using the original project, install on a real device,
+   and record a boot-to-original-lobby run. Gameplay mode entry must remain
+   unavailable in this build.
+8. Verify required login/session behavior honestly. The custom FFNOVA TCP
+   guest-session handshake is not proof of native Garena authentication.
+9. Do not publish or claim investor-ready until the original assets and UI
+   are visible in a real device build and the disclosed lobby-only scope is
+   accurate.
+
+RELEASE VERDICT
+- Original entry callback: RECOVERED / STATIC-CLEAR.
+- Original GameEngine scene-loading path: STILL BLOCKED.
+- Original FrontEnd runtime boot: NOT VERIFIED.
+- Original game assets/scenes: PRESENT IN REPOSITORY; runtime integration
+  remains unverified.
+- Unity Editor compile / Play Mode: NOT VERIFIED.
+- Android APK: NOT BUILT / NOT VERIFIED.
+- Real device boot to original Free Fire lobby: NOT VERIFIED.
+- Login/authentication and online services: NOT VERIFIED.
+- Gameplay modes: explicitly out of scope for the investor lobby-only build,
+  but their source/assets are to be preserved.
+
+END CHECKPOINT #100
+======================================================================

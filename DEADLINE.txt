@@ -7673,3 +7673,70 @@ Next actions:
 
 END CHECKPOINT #112
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #113 — RUN 16 AUDIT; ARRAY ELEMENT TYPE PROVENANCE FOR ISINST
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #16 — experiment using the first Object.IsInst opcode rewrite
+- FFNOVA workflow run 52427278049 completed SUCCESS and uploaded artifact
+  ID 18105462038 (7,088,170 bytes), downloaded locally as
+  `/mnt/data/ffnova-investor-lobby-bootstrap-run16-isinst.zip`.
+- The original Free Fire 1.62.2 input hashes again passed exact verification.
+- Audit totals are unchanged from Run #15: 86,752/86,752 method definitions
+  audited; 106 targeted generated CIL bodies; 0 NotImplemented instructions;
+  0 CIL stack-audit failures; 36 methods with analysis warnings; 0 missing
+  method audit entries. Native method dump exited 0.
+- The confirmed 0x007A3B9C SZArrayNew recovery remains correct: Start emits
+  `new string[8]`, and no 0x007A3B9C unresolved target remains.
+- The initial `il2cpp_vm_object_is_inst` rewrite was insufficient. Run #16
+  still reports 18 unresolved calls to that key function (8 in COWGameEntry.Start).
+  Do not claim that the first IsInstance patch fixed the issue.
+- Direct native and ISIL evidence identifies the precise target argument flow
+  in COWGameEntry.Start: an array object yields its runtime class pointer;
+  `Il2CppClass<System.String[]>` is loaded, then its `element_class` pointer is
+  read from offset 0x20; that class pointer is passed to 0x0079E0CC. The
+  ISIL call's first real argument is the candidate object/string and its
+  second is the raw element-class local.
+
+New type-provenance follow-up
+- MC2IL experiment branch remains
+  `ffnova-szarraynew-recovery-20261229` and draft PR #41 remains unmerged:
+  https://github.com/seoryn-nova/MC2IL-NOVA/pull/41.
+- Commit `0a7caee985029ff0dfe978eaeb44d753892ed490` changes IsInstance lowering
+  to trace the target class local back to a `Move` from `RuntimeClassType`
+  array metadata at offset 0x20; it then derives the array's ElementType and
+  emits the existing typed CIL `isinst`. It does not hard-code a managed type.
+- CI for this engine head completed successfully on Run 52427791763:
+  build succeeded; 555 tests passed; 0 failed; 1 skipped (556 total).
+- FFNOVA draft PR #12 was updated to pin the new engine SHA in both checkout
+  and guard. Latest PR commit:
+  `e25c08a8f027cb3a1ec31c14866cc81fc6e73250`.
+- Real-game workflow Run #17 is queued as FFNOVA Actions run 52428310226.
+  No result from that run is claimed here.
+
+Remaining state
+- COWGameEntry.Start remains statically blocked by the four CIL stack-category
+  mismatches and eight Unsafe.Read/raw-pointer paths identified in Run #15/16.
+- Additional unresolved startup helper calls remain, including 0x0078F670,
+  0x0078F71C, 0x0079068C, 0x00790DD8, 0x0075B2C8 and other native targets.
+- No Unity Editor compile, PlayMode run, Android APK, device boot, native
+  authentication, or original FrontEnd lobby has been verified.
+
+Next actions:
+1. Inspect Run #17 and its real-game artifact; require the 18 unresolved
+   `il2cpp_vm_object_is_inst` warnings to fall appropriately and verify each
+   translated call emits a correct typed `isinst`, especially in COWGameEntry.Start.
+2. If the target type still does not resolve, add a narrowly scoped diagnostic
+   for the target-class SSA producer and operand type; do not replace it with
+   `System.Object` or any guessed type.
+3. Re-audit Start's stack mismatches and Unsafe.Read calls after successful
+   isinst conversion. Then address the next highest-impact exact native targets
+   shared by COWGameEntry, ConfigDataManager and GameEngine.LoadAndRun.
+4. Keep both experimental PRs draft/unmerged until original-game evidence
+   validates the changes. Preserve original scenes/assets and gate only match entry.
+
+END CHECKPOINT #113
+======================================================================

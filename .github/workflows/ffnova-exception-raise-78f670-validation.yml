@@ -152,20 +152,20 @@ jobs:
               start = text.find(marker)
               if start < 0:
                   return ""
-              end = text.find("\\nMethod:", start + len(marker))
+              end = text.find("\nMethod:", start + len(marker))
               return text[start:] if end < 0 else text[start:end]
 
           move_reset = method_body(move_text, "Reset")
           loading_reset = method_body(loading_text, "Reset")
-          move_reset_has_throw = bool(re.search(r"\\bThrow\\b", move_reset))
-          loading_reset_has_throw = bool(re.search(r"\\bThrow\\b", loading_reset))
+          move_reset_has_throw = bool(re.search(r"\bThrow\\b", move_reset))
+          loading_reset_has_throw = bool(re.search(r"\bThrow\\b", loading_reset))
 
           csharp_not_supported_throws = len(re.findall(
-              r"throw\\s+new\\s+NotSupportedException\\s*\\(\\s*\\)\\s*;",
+              r"throw\s+new\s+NotSupportedException\s*\(\s*\)\s*;",
               game_cs
           ))
           csharp_index_throws = len(re.findall(
-              r"throw\\s+new\\s+IndexOutOfRangeException\\s*\\(",
+              r"throw\s+new\\s+IndexOutOfRangeException\s*\(",
               game_cs
           ))
 
@@ -181,7 +181,7 @@ jobs:
               "csharp_index_out_of_range_throws": csharp_index_throws
           }
           (root / "exception-raise-validation.json").write_text(
-              json.dumps(summary, indent=2) + "\\n", encoding="utf-8")
+              json.dumps(summary, indent=2) + "\n", encoding="utf-8")
           print(json.dumps(summary, indent=2))
 
           if index_exception_count < 6:

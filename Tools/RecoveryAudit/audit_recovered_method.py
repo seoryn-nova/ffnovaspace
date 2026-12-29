@@ -188,7 +188,12 @@ def scope_to_nested_type(source: str, full_type_name: str) -> str:
     return scoped
 
 
-def audit(root: Path, selector: str) -> dict:
+def normalize_signature(signature: str) -> str:
+    """Normalize whitespace for exact signature-substring matching."""
+    return " ".join(signature.split())
+
+
+def audit(root: Path, selector: str, signature_contains: str | None = None) -> dict:
     if "::" not in selector:
         raise ValueError("Selector must use Namespace.Type::MethodName")
     type_name, method_name = selector.split("::", 1)
@@ -213,6 +218,30 @@ def audit(root: Path, selector: str) -> dict:
             if constructor_kind == ".cctor" and not re.search(r"\bstatic\b", signature):
                 continue
             extracted.append((path, signature, body))
+
+    candidate_signatures = [signature for _, signature, _ in extracted]
+    candidate_method_match_count = len(extracted)
+    if signature_contains:
+        needle = normalize_signature(signature_contains)
+        extracted = [
+            row for row in extracted
+            if needle in normalize_signature(row[1])
+        ]
+        if not extracted:
+            return {
+                "selector": selector,
+                "quality": "NO_SIGNATURE_MATCH",
+                "file_count": len(files),
+                "method_match_count": 0,
+                "candidate_method_match_count": candidate_method_match_count,
+                "signature_filter": signature_contains,
+                "candidate_signatures": candidate_signatures,
+                "counts": {},
+                "blocking_reasons": [
+                    "Method name was found, but no recovered declaration matched --signature-contains."
+                ],
+                "limitations": "Static screening only; no Unity compilation or runtime equivalence is implied.",
+            }
 
     if not extracted:
         return {
@@ -264,6 +293,9 @@ def audit(root: Path, selector: str) -> dict:
         "quality": "BLOCKED" if blocking_reasons else "CLEAR_STATIC_SCREEN",
         "file_count": len(files),
         "method_match_count": len(extracted),
+        "candidate_method_match_count": candidate_method_match_count,
+        "signature_filter": signature_contains,
+        "candidate_signatures": candidate_signatures if signature_contains else [],
         "counts": all_rows[0]["counts"] if len(all_rows) == 1 else {},
         "blocking_reasons": sorted(blocking_reasons),
         "methods": all_rows,
@@ -275,10 +307,15 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("source_dir", type=Path)
     parser.add_argument("--selector", required=True, help="Namespace.Type::MethodName")
+    parser.add_argument(
+        "--signature-contains",
+        default=None,
+        help="Optional normalized C# declaration substring to select one overload.",
+    )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
-    report = audit(args.source_dir, args.selector)
+    report = audit(args.source_dir, args.selector, args.signature_contains)
     payload = json.dumps(report, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -8542,3 +8542,74 @@ Validation boundary
 
 END CHECKPOINT #123
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #124 — ORIGINAL RUN #32: START CLEAR; AWAKE / CONFIG RECOVERY IMPROVED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Completed original-game evidence
+- FFNOVA original Free Fire 1.62.2 recovery Run #32:
+  52479157104 completed SUCCESS on branch
+  ffnova-szarraynew-engine-test-20261229, commit
+  5ca1bf18a727d29046a8ce8f88fb230befee3a1f.
+- Artifact ID 18126643058; SHA-256 digest:
+  6c1ad80a39c244420c703e16a7868255feffd6dff6446c686b357f314c85b994.
+- Original libil2cpp.so and global-metadata.dat checks, MC2IL build,
+  exact ARMv7 filename tests, original-game recovery, independent
+  decompilation, critical method audit, native-byte preservation and
+  artifact upload all completed successfully.
+- Engine candidate was MC2IL-NOVA commit
+  21c6b23c25cb9228b356e2757fea202c032b7cf9 (PR #41 head).
+
+Measured recovery improvements against Run #23
+- COWGameEntry.Start changed from BLOCKED with 8 unsafe reads to
+  CLEAR_STATIC_SCREEN with zero reported stack mismatches, unsafe reads,
+  unsafe writes, null dereferences or raw-pointer dereferences.
+- COWGameEntry.Awake stack-category mismatches improved 3 -> 0;
+  raw-pointer dereferences improved 6 -> 2. It remains BLOCKED by
+  1 Unsafe.Read<object> and 2 raw-pointer dereferences.
+- COWGameEntry.RefreshConfigData stack mismatches improved 175 -> 7;
+  raw-pointer dereferences improved 18 -> 7. It remains BLOCKED;
+  unsafe reads remain 4.
+- COWGameEntry.RefreshPrezEnable remains BLOCKED with 2 stack
+  mismatches and 1 unsafe read.
+- GameEngine.Awake is CLEAR_STATIC_SCREEN.
+- Other key blockers remain: GameEngine.LoadPendingGame
+  (1 stack mismatch, 1 unsafe read, 5 raw-pointer dereferences),
+  GameEngine.LoadGameProcess (1 unsafe write), ResourceManager.Init
+  (1 stack mismatch, 1 unsafe read, 4 raw-pointer dereferences),
+  UIBaseController.Awake and UIOpen (each 1 unsafe read, 2 raw-pointer
+  dereferences).
+- Run #32 produced 91 method-quality reports: 41 CLEAR_STATIC_SCREEN,
+  46 BLOCKED, and 4 NO_SOURCE. CLEAR_STATIC_SCREEN is static audit
+  evidence only, not runtime validation.
+
+Next actions
+1. Inspect and fix the remaining Awake object-header/vtable read using
+   original ARMv7 instructions and validated metadata; do not erase the
+   remaining unsafe access by weakening the audit.
+2. Continue from RefreshConfigData's 7 exact stack mismatches and 7
+   raw-pointer dereferences, preserving all native bytes and comparing
+   the same real-game audit after each engine change.
+3. Trace iterator allocation/field stores in GameEngine.LoadGameProcess
+   and its generated iterator; resolve the exact receiver/type rather
+   than accepting Unsafe.Write as harmless.
+4. Work through RefreshPrezEnable, LoadPendingGame, ResourceManager.Init
+   and UIBaseController startup methods in dependency order.
+5. Only after the bootstrap chain is coherent, integrate recovered C#
+   into the original Unity 2018.4.11f1 project with original GUID/meta
+   references, compile, Play Mode, then build and test Android.
+6. Keep PR #12 and PR #41 draft/unmerged; do not deploy production
+   without explicit approval.
+
+Validation boundary
+- No Unity Editor compile, Play Mode run, Android APK, physical-device
+  boot to the original FrontEnd/lobby, Garena login or online match is
+  verified.
+- Investor lobby is not yet demonstrated as playable. Keep the original
+  Free Fire 1.62.2 lobby and assets; do not substitute a mock lobby.
+
+END CHECKPOINT #124
+======================================================================

@@ -318,6 +318,14 @@ jobs:
           print("Native method ranges prepared:", len(interesting))
           print(output.read_text(encoding="utf-8"))
           PY
+          # Exact native helper targets used only on the rejected BaseGame cast path.
+          # Preserve both ARM/Thumb decodes; target low-bit mode is not inferred here.
+          cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
+          LoadPendingGame-CastHelper-7C5514:0x007C5514:192
+          LoadPendingGame-ExceptionFactory-790650:0x00790650:192
+          LoadPendingGame-ExceptionRaise-78F670:0x0078F670:192
+          LoadPendingGame-CastHelperTail-7CBA24:0x007CBA24:192
+          EOF
           mapfile -t ranges < lobby-bootstrap/native/ranges.txt
           args=()
           for range in "${ranges[@]}"; do

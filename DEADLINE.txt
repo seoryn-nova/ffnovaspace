@@ -6997,3 +6997,87 @@ Date: 2026-12-29 (Africa/Algiers)
 
 END CHECKPOINT #102
 ======================================================================
+
+======================================================================
+CHECKPOINT #103 — FULL BOOTSTRAP AUDIT AND NEW MC2IL REVISION SELECTED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Baseline:
+- FFNOVA main commit: 46fb82ee7fe3fde45360c97cc34ca7b775f10d61.
+- Recovery input remained the exact Free Fire 1.62.2 ARMv7 pair:
+  libil2cpp.so SHA256 A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2
+  global-metadata.dat SHA256 072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69
+- Unity target is 2018.4.11f1.
+
+Run #7 — lobby bootstrap, pinned MC2IL 4f248e493bee8c49e55ad7aea10b9c2d84a43012:
+- Workflow run 52419788294 completed SUCCESS.
+- Artifact ID 18101519031; SHA256 3da9c73cb3360ffe75bab47e650b2f41cc9839b4f6de4780a6987c06dff06939.
+- Recovery audit covered 86,752/86,752 metadata methods; 0 missing entries.
+- 106 selected generated CIL bodies: 68 Generated, 37 GeneratedWithWarnings,
+  and 1 FrameworkPropertyGetter; 0 NotImplemented instructions and 0 CIL
+  stack-audit failures.
+- 70,744 methods were intentionally outside this --recover-only scope,
+  13,315 framework stubs and 2,624 methods without managed bodies remain.
+  This is targeted startup/lobby coverage, not full-game recovery.
+- Audited metadata counts for selected types: COWGameEntry 19/19,
+  ConfigDataManager 33/33, GameEngine 23/23, ResourceManager 109/109,
+  UIBaseScene 52/52, UIBaseController 49/49, COWGameBase 5/5.
+- Method-level screens still block Start/Awake/RefreshConfigData/
+  RefreshPrezEnable and multiple ConfigDataManager/ResourceManager/
+  GameEngine/UIBaseController methods due to stack-category mismatches,
+  raw pointer operations, overload ambiguity or unresolved native calls.
+- The ConfigDataManager expansion is now in the artifact, but several C# source
+  audits match multiple overload bodies (e.g. LoadCSVNoCache and ParseCSV).
+  Do not mistake the recovered CIL bodies for clean method-level source screens.
+
+Parallel startup validation on commit 46fb82ee7fe3fde45360c97cc34ca7b775f10d61:
+- UIBaseScene lifecycle workflow 52419788257 completed SUCCESS and uploaded
+  artifact 18103115227.
+- Unity project structure workflow 52419788345 completed SUCCESS. It verified
+  restored Launcher MonoScript GUID mappings and ProjectSettings metadata only.
+- ARMv7 COWGameEntry method-byte/TypeInfo workflow 52419788240 completed
+  SUCCESS; artifacts 18100764049 and 18102975685. Native method byte extraction
+  passed, but TypeInfo/static-field candidate mappings were not uniquely resolved.
+- Full COWGameEntry recovery workflow 52419788533 uploaded artifact
+  18100354386, then FAILED its static quality gate: 14 methods clean and
+  7 GeneratedWithWarnings; high-risk Awake, Start and RefreshConfigData
+  remain blocked.
+- UILauncherController startup workflow 52419788256 uploaded artifact
+  18102347098, then FAILED its static quality gate. Summary: 36 Generated,
+  23 GeneratedWithWarnings, 9 ExcludedByRecoveryScope, 4 NoManagedBody;
+  zero NotImplemented instructions and zero CIL stack audit failures. Critical
+  RetrieveVerInfo, OnUIOpen, CheckVersion and Update remain blocked by pointer
+  and stack issues; iterator MoveNext methods contain unresolved categories.
+- UIBaseController recovery workflow 52419788306 uploaded artifact
+  18102316779, then FAILED its static quality gate; some key lifecycle methods
+  still depend on raw pointers and unsafe reads.
+- Deadline handover artifact workflow 52419788298 completed SUCCESS.
+
+New engine candidate:
+- MC2IL-NOVA branch ffnova-recovery-1.62.2 head:
+  7c1851b1775716909391bd261ee2676a373ca447
+- This revision has 15 commits beyond the pinned 4f248e493bee8c49e55ad7aea10b9c2d84a43012 baseline and includes ARMv7 VFP push/pop / block-transfer lifting, register/list fixes, and generic type recursion guards.
+- Its own MC2IL CI run 52186177379 completed SUCCESS, including solution build and test steps.
+- The current FFNOVA lobby/launcher recovery workflows still used the older pin at this checkpoint.
+- Follow-up branch lobby-bootstrap-latest-mc2il-20261229 updates five startup workflows
+  (lobby bootstrap, COWGameEntry, UIBaseController, UIBaseScene lifecycle,
+  UILauncherController) to the CI-green 7c1851b1775716909391bd261ee2676a373ca447 revision.
+- This is a controlled real-input re-test; improvements are not claimed until
+  the new FFNOVA recovery artifacts and per-method audits are inspected.
+
+Unity/runtime release gates:
+- Original Launcher, Loading and FrontEnd remain enabled in build settings.
+- Unity structure/MonoScript GUID validation passed; Unity Editor import/compile,
+  Play Mode, scene object binding, Android APK, real-device lobby boot, and
+  original online authentication remain NOT VERIFIED.
+- Recovered classes such as COWGameEntry, UILauncherController, GameEngine,
+  ResourceManager and ConfigDataManager have not yet been proven fully
+  integrated as compilable Unity source in Assets/Scripts.
+- The required investor target remains the original Launcher -> Loading ->
+  FrontEnd lobby, with match entry disabled and original source/assets retained.
+  No synthetic lobby preview is an acceptable substitute.
+
+END CHECKPOINT #103
+======================================================================
+

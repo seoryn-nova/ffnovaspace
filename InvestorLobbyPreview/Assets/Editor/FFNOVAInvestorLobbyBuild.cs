@@ -21,6 +21,7 @@ public static class FFNOVAInvestorLobbyBuild
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.ambientLight = new Color(0.18f, 0.19f, 0.22f);
         EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.Refresh();
         Debug.Log("FFNOVA Investor Lobby Preview scene prepared. Press Play to run the local lobby shell.");
     }
 
@@ -40,6 +41,7 @@ public static class FFNOVAInvestorLobbyBuild
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.ambientLight = new Color(0.18f, 0.19f, 0.22f);
         EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.Refresh();
 
         string oldProductName = PlayerSettings.productName;
         string oldIdentifier = PlayerSettings.applicationIdentifier;
@@ -69,7 +71,8 @@ public static class FFNOVAInvestorLobbyBuild
                 throw new IOException("Unity reported no error but did not create " + OutputPath);
 
             Debug.Log("FFNOVA INVESTOR LOBBY APK CREATED: " + Path.GetFullPath(OutputPath));
-            EditorUtility.RevealInFinder(OutputPath);
+            if (!Application.isBatchMode)
+                EditorUtility.RevealInFinder(OutputPath);
         }
         finally
         {

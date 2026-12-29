@@ -9186,3 +9186,103 @@ Validation boundary
 
 END CHECKPOINT #130
 ======================================================================
+
+======================================================================
+CHECKPOINT #131 — 2026-12-29
+======================================================================
+
+Run #48 — strict ARMv7 LoadPendingGame candidate on original game
+- FFNOVA run 52520360351 completed SUCCESS using engine head
+  33a62bbc86c9576c58b5a88ab5deeba158d4fafb.
+- Artifact ID 18144122123; digest:
+  sha256:87c16053a2c3f97269a16fa76eb16b038987532991e2f40b086a0d46e9bf22fb.
+- Engine build, original 1.62.2 input hash checks, ARMv7 dump-name test,
+  full bootstrap recovery, independent decompilation, audit and native
+  byte preservation all completed.
+- The new InvalidCastException rewrite did not apply. Exact trace:
+  MEMBERSHIP_ACCEPT, followed by
+  CAST_FAILURE_REJECT: depth and hierarchy failures do not converge
+  on one native failure block directly.
+- LoadPendingGame remains BLOCKED in Run #48:
+  stack_category_mismatches=1, unsafe_read_calls=1,
+  raw_pointer_dereferences=5, unsafe_write_calls=0,
+  NotImplemented markers=0.
+- This is not evidence of a bad exception type or helper signature yet;
+  the first unresolved issue is CFG topology. The previous gate required
+  the depth-failure and membership-failure successor blocks to be the
+  same block object. Run #48 proves they enter different blocks before
+  the cast-failure path is joined.
+- The branch diagnostic now logs both block IDs, predecessor/successor
+  IDs and instructions to identify their shared failure continuation.
+
+ARMv7 MoveNext diagnostic correction
+- Run #48's MoveNext quality report showed CLEAR_STATIC_SCREEN but
+  generated C# contained a thrown diagnostic exception:
+  Capstone ArmOperand.ShiftValue was read when ShiftOperation was Invalid.
+  This was a false quality pass, not a recovered switch.
+- Commit cb946857973af6a00c0c56f5f47498c4e0e5d455 removes ShiftValue
+  access from diagnostic operand formatting. Strict LSL #2 matching
+  remains guarded by an explicit ShiftOperation == LSL pattern.
+- MC2IL CI for cb946857 (run 52521218857) passed solution build and
+  tests. Post-job cleanup was completing at checkpoint creation.
+- Commit 0c527d832147760566288d5fcd8f70ac03713acd adds exact
+  depth/membership failure CFG topology diagnostics. Its MC2IL CI
+  run 52521572468 was in progress at checkpoint creation.
+- Do not trust MoveNext CLEAR_STATIC_SCREEN until generated C# is
+  inspected and the seven real switch states plus >6 fallback are
+  represented. The fixed diagnostic getter must first survive real
+  original-game recovery.
+
+Current FFNOVA original-game state
+- Main workflow still uses engine 33a62bbc86c9576c58b5a88ab5deeba158d4fafb.
+- Next required experiment is to pin 0c527d832147760566288d5fcd8f70ac03713acd
+  after full CI passes, then rerun original Free Fire 1.62.2 recovery.
+- Inspect CAST_FAILURE_TOPOLOGY from LoadPendingGame. If the two failed
+  branches enter separate simple blocks before one common helper block,
+  only accept a rewrite after proving both prefixes contain no side
+  effects and the common failure continuation contains the exact
+  four-call InvalidCastException chain. Rewrite the common failure
+  continuation so both failure routes throw; preserve the successful
+  BaseGame cast path.
+- Confirm MoveNext generated source has all seven switch cases and
+  original selector fallback; no false CLEAR_STATIC_SCREEN acceptance.
+- Run #48 other bootstrap statuses are the latest baseline:
+  COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+  RefreshConfigData: 7 stack mismatches, 4 unsafe reads, 7 raw pointers.
+  RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+  LoadPreloadResource iterator MoveNext: 30 stack mismatches,
+  6 unsafe reads, 26 raw pointers.
+  UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+  UIBaseController.CreateView: 1 unsafe read, 2 raw pointers, 1 null deref.
+  UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+  UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+  GameEngine::LoadGameProcess factory and its iterator MoveNext remain
+  CLEAR_STATIC_SCREEN with all audited safety counters zero in Run #48.
+- These remain static recovery/audit results, not Unity or device proof.
+
+Next actions
+1. Poll CI run 52521572468; require complete build and tests success.
+2. Pin commit 0c527d832147760566288d5fcd8f70ac03713acd in the FFNOVA
+   original-game workflow; run actual 1.62.2 recovery and inspect the
+   exact failure topology diagnostics.
+3. Correct the class hierarchy cast rewrite only against observed CFG.
+   Do not force depthFailure == miss; require a proven common failure
+   path, preserve the successful branch, and keep the full type/factory/
+   exception/cleanup evidence checks.
+4. Re-run actual original-game recovery and verify LoadPendingGame
+   loses its unsafe read, raw pointers and stack mismatch. Verify
+   MoveNext source separately after the Capstone diagnostic correction.
+5. Continue remaining genuine startup blockers from native evidence.
+6. No merge, no production deployment, no mock lobby, no claim of
+   original lobby runtime until Unity/device validation is complete.
+
+Validation boundary
+- Run #48 confirms a successful static recovery workflow but does not
+  validate the intended cast-failure rewrite; it was explicitly rejected.
+- cb946857 CI build/tests succeeded; 0c527d832 CI was still running.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online match is verified.
+- Investor-ready playable build is not yet verified.
+
+END CHECKPOINT #131
+======================================================================

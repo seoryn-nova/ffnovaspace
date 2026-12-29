@@ -1,0 +1,165 @@
+name: FFNOVA Investor Lobby Bootstrap Recovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-investor-lobby-bootstrap-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffnova-investor-lobby-bootstrap-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover-lobby-bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Checkout exact Free Fire 1.62.2 ARMv7 inputs and audit tools
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          filter: blob:none
+          sparse-checkout: |
+            MC2IL_Input/libil2cpp.so
+            MC2IL_Input/global-metadata.dat
+            Tools/RecoveryAudit/audit_recovered_method.py
+            Tools/RecoveryAudit/dump_armv7_method.py
+          sparse-checkout-cone-mode: false
+
+      - name: Verify original game inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
+          echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
+
+      - name: Checkout CI-green MC2IL engine
+        uses: actions/checkout@v4
+        with:
+          repository: seoryn-nova/MC2IL-NOVA
+          ref: 4f248e493bee8c49e55ad7aea10b9c2d84a43012
+          path: mc2il
+
+      - name: Verify and build engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C mc2il rev-parse HEAD)" = "4f248e493bee8c49e55ad7aea10b9c2d84a43012"
+          dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Recover the real lobby bootstrap dependency chain
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p lobby-bootstrap
+          selector='COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
+          set +e
+          timeout --signal=TERM --kill-after=30s 35m \
+            dotnet run --no-build --configuration Release \
+              --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
+              --low-memory-mode --verbose \
+              --force-binary-path MC2IL_Input/libil2cpp.so \
+              --force-metadata-path MC2IL_Input/global-metadata.dat \
+              --force-unity-version 2018.4.11f1 \
+              --output-as dll_il_recovery \
+              --recover-only "$selector" \
+              --output-to lobby-bootstrap/source \
+              > lobby-bootstrap/recovery.run.log 2>&1
+          code=$?
+          set -e
+          echo "$code" > lobby-bootstrap/exit-code.txt
+          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
+          test -s lobby-bootstrap/source/Assembly-CSharp.dll
+          test -s lobby-bootstrap/source/recovery-audit.json
+
+      - name: Independently decompile exact bootstrap types
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+          mkdir -p lobby-bootstrap/decompiled
+          for type in COW.COWGameEntry COW.COWGameBase GCommon.GameEngine GCommon.ResourceManager GCommon.UIBaseScene GCommon.UIBaseController; do
+            safe="${type//./_}"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --no-dead-code --type "$type" --languageversion CSharp7_3 \
+              --outputdir "lobby-bootstrap/decompiled/$safe" \
+              lobby-bootstrap/source/Assembly-CSharp.dll \
+              > "lobby-bootstrap/$safe.ilspy.stdout.log" \
+              2> "lobby-bootstrap/$safe.ilspy.stderr.log"
+          done
+          find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
+
+      - name: Audit every critical lobby bootstrap method
+        shell: bash
+        run: |
+          set +e
+          set -uo pipefail
+          blocked=0
+          audit_type() {
+            local type="$1"
+            local methods="$2"
+            local output="$3"
+            local directory="lobby-bootstrap/decompiled/${type//./_}"
+            IFS=',' read -ra entries <<< "$methods"
+            for method in "${entries[@]}"; do
+              local name="${method//[^A-Za-z0-9]/-}"
+              python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory" \
+                --selector "$type::$method" \
+                --output "lobby-bootstrap/$output-$name.quality.json"
+              code=$?
+              echo "AUDIT_EXIT=$code selector=$type::$method"
+              if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+            done
+          }
+          audit_type COW.COWGameEntry ".ctor,Awake,Start,EnterFrontEndGame,RefreshConfigData,RefreshPrezEnable" cowgameentry
+          audit_type COW.COWGameBase ".ctor,OnAwake,OnDestroy,OnSceneLoaded,IsMatchGame" cowgamebase
+          audit_type GCommon.GameEngine ".ctor,.cctor,Awake,SetLoadingSceneResourceID,LoadAndRun,LoadPendingGame,LoadLoadingScene,LoadGameProcess,LoadPreloadResource,CleanAssets,AfterCleanAssets" gameengine
+          audit_type GCommon.ResourceManager "Init,GetResource,GetResourceNoCache,LauncherLoadResource" resourcemanager
+          audit_type GCommon.UIBaseScene ".ctor,Init,FindUIRoot,GetNavigationTransferMask" uibasescene
+          audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide" uibasecontroller
+          echo "LOBBY_BOOTSTRAP_BLOCKED_METHODS=$blocked"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path("lobby-bootstrap/source/recovery-audit.json").read_text(encoding="utf-8"))
+          types=("COW.COWGameEntry","COW.COWGameBase","GCommon.GameEngine","GCommon.ResourceManager","GCommon.UIBaseScene","GCommon.UIBaseController")
+          for t in types:
+              rows=[m for m in data.get("Methods",[]) if m.get("Type")==t]
+              print("TYPE",t,"RECOVERED",len(rows))
+              for m in rows:
+                  print("METHOD",m.get("Method"),"STATUS",m.get("Status"),"CIL",m.get("CilInstructionCount"),"NI",m.get("NotImplementedInstructionCount"),"STACK_FAIL",m.get("CilStackAuditFailed"),"WARNINGS",len(m.get("AnalysisWarnings",[])))
+          PY
+
+      - name: Preserve exact native bytes for entry and load-run blockers
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          mkdir -p lobby-bootstrap/native
+          python3 -m pip install --quiet pyelftools
+          python3 Tools/RecoveryAudit/dump_armv7_method.py --help > lobby-bootstrap/native/dump-help.txt 2>&1
+          for row in "COW.COWGameEntry Awake" "GCommon.GameEngine LoadAndRun" "GCommon.ResourceManager Init" "GCommon.UIBaseScene Init"; do
+            set -- $row
+            python3 Tools/RecoveryAudit/dump_armv7_method.py \
+              --binary MC2IL_Input/libil2cpp.so \
+              --metadata MC2IL_Input/global-metadata.dat \
+              --type "$1" --method "$2" \
+              --output "lobby-bootstrap/native/$1-$2" \
+              > "lobby-bootstrap/native/$1-$2.log" 2>&1
+          done
+          exit 0
+
+      - name: Upload complete lobby bootstrap recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffnova-investor-lobby-bootstrap-1-62-2
+          path: lobby-bootstrap/**
+          if-no-files-found: warn
+          retention-days: 30

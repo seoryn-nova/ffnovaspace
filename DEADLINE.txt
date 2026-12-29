@@ -6479,3 +6479,105 @@ RELEASE / UNITY STATUS
 
 END CHECKPOINT #96
 ======================================================================
+
+======================================================================
+CHECKPOINT #97 — ISOLATED INVESTOR LOBBY PREVIEW PROJECT ADDED
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+USER PRIORITY CHANGE
+- Investor demonstration priority was narrowed to a build that visibly
+  launches into a lobby, rather than waiting for the full online game.
+- This is now tracked as a separate investor preview deliverable.
+- Do not describe a lobby-shell preview as the original Free Fire 1.62.2
+  runtime or as a working online game.
+
+ISOLATED PROJECT
+- Repository: seoryn-nova/ffnovaspace
+- Branch: investor-lobby-preview-20261229
+- Branch head at validation start: 0d47e25359433223843614d65a5892bec6b51379
+- Project directory: InvestorLobbyPreview/
+- Unity version: 2018.4.11f1.
+- Runtime file:
+  InvestorLobbyPreview/Assets/Scripts/FFNOVAInvestorLobbyPreview.cs
+- Editor build helper:
+  InvestorLobbyPreview/Assets/Editor/FFNOVAInvestorLobbyBuild.cs
+- Windows one-click build:
+  InvestorLobbyPreview/BUILD_INVESTOR_LOBBY.bat
+- Project instructions:
+  InvestorLobbyPreview/README.md
+
+PREVIEW BEHAVIOR
+- A self-contained runtime bootstrap creates a lightweight 3D lobby shell:
+  camera, lighting, character stand-in, platform, background architecture,
+  rotating avatar, guest/demo profile, lobby status, navigation and mode UI.
+- It does not require COWGameEntry, UILauncherController, the broken original
+  FrontEnd dependency chain, GarenaMSDKMgr, or NetworkInitializer.
+- UI visibly states LOCAL PREVIEW, MATCHMAKING OFF, NO GARENA LOGIN,
+  and NO LIVE MATCH SERVER.
+- Buttons do not fake matchmaking or login; they disclose the missing services.
+- This is an investor-facing startup/UI proof only. It is not a port of the
+  original Free Fire FrontEnd scene and it does not enter a real account lobby.
+
+APK BUILD PATH
+- Editor menu:
+  FFNOVA > Investor Preview > Prepare Preview Scene
+  FFNOVA > Investor Preview > Build Android APK
+- Windows:
+  double-click BUILD_INVESTOR_LOBBY.bat.
+- The build helper switches to Android when needed, creates a one-scene
+  preview build, targets ARMv7 and Mono, landscape orientation and Android
+  API 21 minimum, and restores the previous PlayerSettings/BuildSettings
+  after the build attempt.
+- Intended output:
+  InvestorLobbyPreview/Builds/FFNOVA-Investor-Lobby.apk
+- Unity 2018.4.11f1 with Android Build Support, SDK and JDK must be installed
+  on the machine performing the actual APK build.
+
+VALIDATION WORKFLOW
+- Added .github/workflows/ffnova-investor-lobby-preview-validation.yml.
+- Workflow uses a real Unity 2018.4.11 reference assembly set exported by
+  FFNOVA COWGameEntry recovery run #10 / ID 52246589728, artifact
+  18031240183.
+- First validation attempts exposed and corrected two problems in the
+  validation harness:
+  * artifact DLLs were nested, not at the download root;
+  * the Unity UI/text assembly references were incomplete.
+- Latest validation run #7 / ID 52413647285 checks out the preview branch,
+  downloads the reference archive and passed project-version / isolation
+  checks before starting runtime C# compilation against the complete set of
+  UnityEngine assemblies.
+- At this checkpoint, run #7 is still IN PROGRESS. Do not mark compile as
+  passed until its final result is available.
+- Run #6 / ID 52413583462 on the preceding commit failed at the runtime
+  compile stage due to unresolved TextAnchor; the workflow was subsequently
+  changed to include every UnityEngine*.dll module for compilation.
+
+WHAT IS NOT DONE
+- No Android APK has been built in this environment.
+- No Android device/emulator launch or screenshot has been verified.
+- The preview project is not the original FrontEnd scene, not a Garena login,
+  and not a multiplayer match.
+- Actual Free Fire lobby integration remains blocked by missing/unsafe
+  startup controller C# reconstruction and FrontEnd script dependencies.
+
+NEXT ACTIONS
+1. Finish run #7 and fix any remaining compile errors.
+2. Download and inspect the uploaded preview-project ZIP from a passing run.
+3. Ensure editor build helper compiles against Unity 2018.4 APIs.
+4. Build the Android ARMv7 APK using Unity 2018.4.11f1 + Android Build Support.
+5. Install and launch it on a device; verify the first visible screen is the
+   FFNOVA investor lobby preview, then capture an honest recording/screenshots.
+6. Separately resume the original Free Fire FrontEnd startup integration.
+
+RELEASE VERDICT
+- Investor preview shell: IMPLEMENTED IN A SEPARATE BRANCH.
+- Unity runtime C# compile: PENDING final run #7 result.
+- Android APK: NOT BUILT / NOT VERIFIED.
+- Original Free Fire lobby entry: NOT YET ACHIEVED.
+- Garena login / live services / matchmaking: NOT CONNECTED.
+- Do not claim investor-ready playability until the APK has been launched
+  successfully and the preview scope is explicitly disclosed.
+
+END CHECKPOINT #97
+======================================================================

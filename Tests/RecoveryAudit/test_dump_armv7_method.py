@@ -60,6 +60,26 @@ class ArmV7DumpTests(unittest.TestCase):
         self.assertLessEqual(len(first), 120)
         self.assertLessEqual(len(second), 120)
 
+    def test_duplicate_selector_ranges_get_distinct_output_stems(self):
+        name = "GCommon.UIBaseScene-System.Void-GCommon.UIBaseScene-CloseAllPopups"
+        specs = [
+            (name, 0x01E579B8, 280),
+            (name, 0x01E85684, 220),
+        ]
+        stems = MODULE.build_output_stems(specs)
+        self.assertEqual(len(stems), 2)
+        self.assertEqual(len(set(stems)), 2)
+        self.assertTrue(all(len(stem) <= 120 for stem in stems))
+        self.assertEqual(stems, MODULE.build_output_stems(specs))
+
+    def test_sanitized_name_collisions_get_distinct_output_stems(self):
+        specs = [
+            ("Type::A/B", 0x1000, 64),
+            ("Type::A?B", 0x1100, 80),
+        ]
+        stems = MODULE.build_output_stems(specs)
+        self.assertEqual(len(set(stems)), 2)
+
     def test_rejects_non_arm_elf(self):
         binary = bytearray(make_elf32_arm())
         struct.pack_into("<H", binary, 18, 3)  # EM_386

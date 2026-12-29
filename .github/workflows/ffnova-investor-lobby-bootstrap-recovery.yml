@@ -54,14 +54,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 0a7caee985029ff0dfe978eaeb44d753892ed490
+          ref: 0f23cbed6b7d2a8c63c17cdf5e0924d45f405540
           path: mc2il
 
       - name: Verify and build engine
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "0a7caee985029ff0dfe978eaeb44d753892ed490"
+          test "$(git -C mc2il rev-parse HEAD)" = "0f23cbed6b7d2a8c63c17cdf5e0924d45f405540"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

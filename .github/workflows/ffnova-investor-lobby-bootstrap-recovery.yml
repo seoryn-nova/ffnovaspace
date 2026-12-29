@@ -50,14 +50,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 0c0984afcf2e959cb98ae099dceceea31ef0e9e3
+          ref: 24ec06dcba460cfb888378ad095ca8bb35df3d87
           path: mc2il
 
       - name: Verify and build combined ARMv7 lobby-bootstrap candidate with exception + both-polarity class-init + exact value-box helper and LoadPreload native target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "0c0984afcf2e959cb98ae099dceceea31ef0e9e3"
+          test "$(git -C mc2il rev-parse HEAD)" = "24ec06dcba460cfb888378ad095ca8bb35df3d87"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling
@@ -273,6 +273,94 @@ jobs:
           mkdir -p lobby-bootstrap/native
           sudo apt-get update
           sudo apt-get install -y binutils-arm-linux-gnueabihf
+          arm-linux-gnueabihf-readelf -rW MC2IL_Input/libil2cpp.so > lobby-bootstrap/native/armv7-dynamic-relocations.txt
+          python3 - <<'PY'
+          import json
+          import re
+          import struct
+          from pathlib import Path
+
+          binary = Path("MC2IL_Input/libil2cpp.so").read_bytes()
+          base = 0x0057F0DC
+          words = struct.unpack_from("<III", binary, 0) if False else None
+
+          # Decode the exact three-instruction ARM PLT veneer:
+          #   add ip, pc, #imm1
+          #   add ip, ip, #imm2
+          #   ldr pc, [ip, #imm3]!
+          # The relocation address is derived from the instruction words,
+          # not copied as an assumed constant.
+          def ror32(value, shift):
+              shift &= 31
+              return ((value >> shift) | (value << (32 - shift))) & 0xFFFFFFFF if shift else value
+
+          def arm_imm(word):
+              imm8 = word & 0xFF
+              rotate = ((word >> 8) & 0xF) * 2
+              return ror32(imm8, rotate)
+
+          def map_vaddr_to_file(elf, address):
+              phoff = struct.unpack_from("<I", elf, 28)[0]
+              phentsize = struct.unpack_from("<H", elf, 42)[0]
+              phnum = struct.unpack_from("<H", elf, 44)[0]
+              for i in range(phnum):
+                  p_type, p_offset, p_vaddr, _, p_filesz, _, _, _ = struct.unpack_from(
+                      "<IIIIIIII", elf, phoff + i * phentsize)
+                  if p_type == 1 and p_vaddr <= address < p_vaddr + p_filesz:
+                      return p_offset + address - p_vaddr
+              raise ValueError(f"VA 0x{address:08X} is not file-backed")
+
+          off = map_vaddr_to_file(binary, base)
+          w0, w1, w2 = struct.unpack_from("<III", binary, off)
+          if (w0 & 0xFFFF0000) != 0xE28F0000 or (w0 & 0xF000) != 0xC000:
+              raise SystemExit(f"Unexpected first PLT instruction: 0x{w0:08X}")
+          if (w1 & 0xFFFF0000) != 0xE28C0000 or (w1 & 0xF000) != 0xC000:
+              raise SystemExit(f"Unexpected second PLT instruction: 0x{w1:08X}")
+          if (w2 & 0x0F7F0000) != 0x057C0000 or ((w2 >> 12) & 0xF) != 15:
+              raise SystemExit(f"Unexpected third PLT instruction: 0x{w2:08X}")
+
+          pc = base + 8
+          ip = pc + arm_imm(w0)
+          ip += arm_imm(w1)
+          ldr_offset = w2 & 0xFFF
+          add_offset = bool(w2 & (1 << 23))
+          got_address = (ip + ldr_offset if add_offset else ip - ldr_offset) & 0xFFFFFFFF
+          if not (w2 & (1 << 24)) or not (w2 & (1 << 21)):
+              raise SystemExit("PLT LDR is not pre-indexed with writeback as expected")
+
+          relocation_text = Path("lobby-bootstrap/native/armv7-dynamic-relocations.txt").read_text(
+              encoding="utf-8", errors="replace")
+          parsed = []
+          for line in relocation_text.splitlines():
+              match = re.match(r"^\\s*([0-9a-fA-F]{8,16})\\s+.*?\\b(R_ARM_[A-Z0-9_]+)\\b\\s+(.*)$", line)
+              if not match:
+                  continue
+              address = int(match.group(1), 16)
+              if got_address - 0x20 <= address <= got_address + 0x20:
+                  parsed.append({
+                      "offset": f"0x{address:08X}",
+                      "type": match.group(2),
+                      "symbol_and_addend": match.group(3).strip(),
+                      "exact_target": address == got_address
+                  })
+
+          result = {
+              "target_plt_address": f"0x{base:08X}",
+              "instructions": [f"0x{w:08X}" for w in (w0, w1, w2)],
+              "first_pc": f"0x{pc:08X}",
+              "imm1": f"0x{arm_imm(w0):X}",
+              "imm2": f"0x{arm_imm(w1):X}",
+              "ldr_offset": f"0x{ldr_offset:X}",
+              "computed_got_relocation_address": f"0x{got_address:08X}",
+              "relocations_near_target": parsed,
+              "exact_relocation_found": any(item["exact_target"] for item in parsed)
+          }
+          Path("lobby-bootstrap/native/LoadPreloadResource-57F0DC-relocation.json").write_text(
+              json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+          print("LOAD_PRELOAD_PLT_RELOCATION", json.dumps(result, sort_keys=True))
+          if not result["exact_relocation_found"]:
+              print("WARNING: no exact relocation row found; keep the target unresolved.")
+          PY
           python3 - <<'PY'
           import json
           import re

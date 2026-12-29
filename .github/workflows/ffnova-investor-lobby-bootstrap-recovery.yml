@@ -124,6 +124,14 @@ jobs:
               > "lobby-bootstrap/$safe.ilspy.stdout.log" \
               2> "lobby-bootstrap/$safe.ilspy.stderr.log"
           done
+          # Preserve raw IL alongside the C# reconstruction for exact stack-category
+          # diagnosis. The quality audit reports IL offsets; raw IL shows the producer
+          # and consumer opcodes at those offsets without inferring from decompiled C#.
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --ilcode --type COW.COWGameEntry \
+            lobby-bootstrap/source/Assembly-CSharp.dll \
+            > lobby-bootstrap/COW.COWGameEntry.raw.il \
+            2> lobby-bootstrap/COW.COWGameEntry.raw-ilspy.stderr.log
           find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
 
       - name: Audit every critical lobby bootstrap method

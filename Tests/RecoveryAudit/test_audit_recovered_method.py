@@ -74,6 +74,58 @@ namespace COW
 
 
 
+class OverloadSignatureSelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.ResourceManager.decompiled.cs"
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class ResourceManager
+    {
+        public unsafe bool Init(bool useAssetBundle, string[] dontDestoryResources = null)
+        {
+            return true;
+        }
+
+        private void Init(string path, int option)
+        {
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_signature_filter_selects_the_requested_overload(self):
+        report = audit(
+            self.source_dir,
+            "GCommon.ResourceManager::Init",
+            "bool Init(bool useAssetBundle, string[] dontDestoryResources = null)",
+        )
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"], repr(report))
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual(2, report["candidate_method_match_count"])
+        self.assertIn("bool Init(bool useAssetBundle", report["methods"][0]["signature"])
+
+    def test_signature_filter_reports_no_match_instead_of_ambiguous_pass(self):
+        report = audit(
+            self.source_dir,
+            "GCommon.ResourceManager::Init",
+            "Init(float missing)",
+        )
+        self.assertEqual("NO_SIGNATURE_MATCH", report["quality"])
+        self.assertEqual(0, report["method_match_count"])
+        self.assertEqual(2, report["candidate_method_match_count"])
+        self.assertEqual(2, len(report["candidate_signatures"]))
+
+
 class ConstructorNameMappingTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

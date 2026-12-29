@@ -58,7 +58,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p lobby-bootstrap
-          selector='COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
+          selector='COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
           set +e
           timeout --signal=TERM --kill-after=30s 35m \
             dotnet run --no-build --configuration Release \
@@ -118,6 +118,18 @@ jobs:
             done
           }
           audit_type COW.COWGameEntry ".ctor,Awake,Start,EnterFrontEndGame,RefreshConfigData,RefreshPrezEnable" cowgameentry
+          # The method body captures a compiler-generated closure type. Recover and
+          # audit its constructor/callback as part of the same actual entry path.
+          for method in ".ctor" "<>m__0"; do
+            name="${method//[^A-Za-z0-9]/-}"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py \
+              lobby-bootstrap/decompiled/COW_COWGameEntry \
+              --selector "COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::$method" \
+              --output "lobby-bootstrap/cowgameentry-closure-$name.quality.json"
+            code=$?
+            echo "AUDIT_EXIT=$code selector=COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::$method"
+            if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+          done
           audit_type COW.COWGameBase ".ctor,OnAwake,OnDestroy,OnSceneLoaded,IsMatchGame" cowgamebase
           audit_type GCommon.GameEngine ".ctor,.cctor,Awake,SetLoadingSceneResourceID,LoadAndRun,LoadPendingGame,LoadLoadingScene,LoadGameProcess,LoadPreloadResource,CleanAssets,AfterCleanAssets" gameengine
           audit_type GCommon.ResourceManager "Init,GetResource,GetResourceNoCache,LauncherLoadResource" resourcemanager

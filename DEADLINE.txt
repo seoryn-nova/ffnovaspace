@@ -7081,3 +7081,80 @@ Unity/runtime release gates:
 END CHECKPOINT #103
 ======================================================================
 
+======================================================================
+CHECKPOINT #104 — REJECT NEW MC2IL PIN AFTER ORIGINAL-GAME REGRESSION TEST
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Baseline:
+- FFNOVA main commit tested: 75c5a7af271cb610f5c138e8afbd4108d6d29990.
+- Exact original Free Fire 1.62.2 ARMv7 binary and metadata hashes remained
+  unchanged; Unity target remained 2018.4.11f1.
+- The five startup workflows had been switched by PR #5 to MC2IL 7c1851b1775716909391bd261ee2676a373ca447.
+  Its upstream MC2IL CI was green, so the purpose was to determine whether its
+  ARMv7 VFP/block-transfer changes improved the actual game recovery.
+
+New-revision real-input results:
+- Lobby bootstrap run 52420708276 completed SUCCESS as an extraction workflow.
+  Artifact ID 18102542111; SHA256 c53f6d0b3443f2db70870988d9ef743d02e715b8bdc3cfae8f7a81719784e05b.
+  The audit still covered 86,752/86,752 metadata methods and generated 106
+  selected CIL bodies, but the result changed to 89 Generated,
+  11 GeneratedWithWarnings, 5 GeneratedWithNotImplemented, plus one framework
+  property getter: 6 total NotImplemented instructions and 11 methods with
+  analysis warnings. The previous stable baseline had 0 NotImplemented
+  instructions for the same 106 selected bodies.
+- COWGameEntry full-class run 52420708257 uploaded artifact 18103056299
+  and failed its static quality gate. It produced 14 Generated and
+  7 GeneratedWithWarnings, same broad count as the previous full-class run,
+  but key method-level screens regressed:
+    * Awake: stack mismatches 3 -> 17; Unsafe.Read 1 -> 15;
+      raw pointer dereferences 6 -> 346; native static fallbacks 0 -> 92.
+    * Start: stack mismatches 4 -> 8; Unsafe.Read 8 -> 16;
+      raw pointer dereferences 8 -> 108; native static fallbacks 0 -> 27.
+    * RefreshConfigData: stack mismatches 175 -> 373; Unsafe.Read 4 -> 80;
+      raw pointer dereferences 18 -> 391; native static fallbacks 0 -> 104.
+    * Restart raw pointer dereferences 1 -> 24; native static fallbacks 0 -> 8.
+- UILauncherController run 52420708263 uploaded artifact 18102386990
+  and failed the static quality gate. Audit totals: 60 generated bodies,
+  14 NotImplemented instructions, 7 methods containing NotImplemented, and
+  10 analysis-warning methods. Previously the stable run had 0
+  NotImplemented instructions. RetrieveVerInfo/OnUIOpen/Update still had
+  severe pointer/stack blockers.
+- UIBaseController run 52420708219 uploaded artifact 18101478202 and failed
+  the static quality gate. It now has 2 NotImplemented instructions and
+  increased raw pointer/static fallback use in critical lifecycle methods.
+  Previous stable run had 0 NotImplemented instructions.
+- UIBaseScene lifecycle run 52420708239 completed SUCCESS as a process and
+  generated 9 bodies, but method-level risk increased substantially:
+    * Init raw pointer dereferences 4 -> 66 and Unsafe.Read 3 -> 7,
+      with 4 unsafe writes and 18 native static fallbacks.
+    * Constructor changed from CLEAR_STATIC_SCREEN to BLOCKED with
+      5 Unsafe.Read, 6 null-pointer patterns, 11 raw pointer dereferences,
+      and 9 native static fallbacks.
+    * Destroy and RemoveRoot also became blocked by pointer/null patterns.
+- Repository integrity run 52420708249 completed SUCCESS. It does not negate
+  the method-level regressions above.
+
+Decision:
+- MC2IL 7c1851b1775716909391bd261ee2676a373ca447 is rejected as the FFNOVA startup recovery pin for now,
+  despite its upstream unit/build CI success. Its output on the actual original
+  Free Fire binary is less safe and contains newly introduced NotImplemented
+  instructions.
+- Follow-up branch restore-known-good-mc2il-pin-20261229 restores the five startup recovery workflows to
+  the previously tested MC2IL revision 4f248e493bee8c49e55ad7aea10b9c2d84a43012.
+- The newer MC2IL branch remains available for future isolated diagnostics,
+  but is not used as the current FFNOVA baseline.
+- This rollback is not a claim that the old engine is runtime-ready. The old
+  baseline still has unsafe pointer/layout and unresolved-call blockers.
+
+Unity/runtime status:
+- No Unity Editor import/compile, Play Mode lobby boot, Android APK build,
+  device boot, or original online authentication is verified.
+- Original Launcher -> Loading -> FrontEnd scenes remain enabled; game/match
+  entry is still intended to be gated without removing assets or systems.
+- A working original lobby is not yet delivered; no synthetic preview is used
+  as a substitute.
+
+END CHECKPOINT #104
+======================================================================
+

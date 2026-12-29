@@ -8974,3 +8974,122 @@ Validation boundary
 
 END CHECKPOINT #128
 ======================================================================
+
+======================================================================
+CHECKPOINT #129 — 2026-12-29
+======================================================================
+
+Run #38 — diagnostics from exact original Free Fire 1.62.2
+- FFNOVA workflow run 52512110684 completed SUCCESS.
+- Artifact 18141870180; digest:
+  89f6af288a7387c311b753a12a0595f2c776a757827eb3aa2e72fee8eb35b634.
+- It used engine commit e78dc6d1c202213111b41248d8b8e02c3117d65b.
+- The run completed original input verification, engine build, exact
+  ARMv7 filename test, dependency-chain recovery, independent type
+  decompilation, critical method audits, native-byte preservation,
+  and artifact upload.
+- MC2IL CI run 52512092555 for engine 0c98d1e14f1380dcd476103c2cd95fed0cb060ee
+  completed SUCCESS (build and tests).
+
+Confirmed ARMv7 jump-table root cause
+- Exact native code in GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext
+  at VA 0x01F64B74:
+  CMP r0,#6; BHI 0x1F65930; ADD r1,pc,#8; LSL r0,r0,#2;
+  LDR r0,[r0,r1]; ADD pc,r0,r1.
+- Table base 0x01F64B8C, seven 32-bit offsets:
+  0x1C, 0x94, 0xC8, 0x124, 0x17C, 0x288, 0x470.
+- Run #38 diagnostic traced Capstone's exact operands. It found the
+  six instructions contiguous and confirmed the expected IDs/registers,
+  but the detector rejected LSL because it expected a third immediate
+  operand. Capstone actually reports only the two register operands;
+  the encoded immediate is carried in the second operand's
+  ShiftOperation/ShiftValue metadata.
+- No jump table was lowered in Run #38. The quality report therefore
+  still shows MoveNext BLOCKED with raw_pointer_dereferences=1.
+- This is now an evidence-based, narrow mismatch, not an unknown binary
+  layout issue. Candidate fix changes matching to require the second
+  register operand's ShiftOperation=ARM_SFT_LSL and ShiftValue=2, and
+  adds shift metadata to diagnostics.
+- Candidate commit:
+  d696e5d3054377f476f1af5798431174e4bd9158.
+- This change also retains strict read-only ELF table reads, seven
+  in-method instruction-boundary destinations, selector snapshot, and
+  the original BHI fallback.
+
+Confirmed ARMv7 class-hierarchy pattern mismatch
+- Run #37 using class hierarchy candidate did not change LoadPendingGame:
+  still one stack mismatch, one unsafe read, and five raw-pointer reads.
+- Exact original 1.62.2 ISIL sequence showed:
+  object class load; target class load; targetDepth load from
+  targetClass+0xB8; objectDepth load from objectClass+0xB8; unsigned
+  compare objectDepth against targetDepth; failure branch.
+- The previous matcher expected objectDepth before targetDepth, the
+  reverse of the actual native sequence, so it failed strict matching.
+- Corrected ARMv7 matcher now expects:
+  objectClassLoad, targetClassLoad, targetDepthLoad, objectDepthLoad,
+  depthComparison, depthBranch; validates targetDepth from targetClass
+  and objectDepth from objectClass.
+- Commit carrying the depth-order correction and the diagnostic jump
+  table implementation before LSL metadata correction:
+  32605f786ba3d4ca726cfc39b9df8b739479fffb.
+- That exact version completed the engine build in MC2IL CI run
+  52512598490; its tests were still running at checkpoint creation.
+- FFNOVA original-game recovery run 52512606047 had completed build
+  and filename checks and was in the real recovery stage. Await its
+  audit artifact to see if LoadPendingGame improves.
+
+Latest combined candidate and active validation
+- Latest MC2IL candidate branch:
+  ffnova-szarraynew-recovery-20261229.
+- Latest combined candidate commit:
+  d696e5d3054377f476f1af5798431174e4bd9158.
+- This candidate includes:
+  1. prior LoadGameProcess proven-null receiver fix (already verified
+     in Run #34 as CLEAR_STATIC_SCREEN with all quality counters zero);
+  2. null AppContext guard for isolated synthetic ARMv7 tests;
+  3. ARMv7 jump-table diagnostics and Capstone shift-metadata matcher;
+  4. ARMv7 class hierarchy target/object depth load-order correction;
+  5. the earlier metadata-24.1 ARMv7 class hierarchy lowering.
+- PR #41 remains draft/open/unmerged. No merge/deploy was performed.
+- Main FFNOVA recovery workflow was pinned to d696e5d3054377f476f1af5798431174e4bd9158
+  via main commit 356d2854ef904241ec286106c9efe363be08f483.
+- FFNOVA workflow run 52512851116 was pending at checkpoint creation.
+- MC2IL CI runs 52512830355 (push) and 52512839562 (PR) were in progress.
+- Older Run #39 / workflow 52512606047 is still independently running
+  the 32605 depth-order candidate; preserve its result as a separate
+  diagnostic point if it finishes.
+- Do not claim the new jump-table or class-hierarchy changes work until
+  the actual original-game quality JSONs and generated C# prove it.
+
+Next actions
+1. Poll FFNOVA Run #39 (52512606047): inspect LoadPendingGame counters
+   and output; this isolates the targetDepth/objectDepth ordering fix.
+2. Poll MC2IL CI runs 52512830355 and 52512839562 for d696. Require
+   solution build and full test step to pass.
+3. Poll FFNOVA run 52512851116 (d696). Inspect recovery.run.log for
+   ARMV7_WORD_JUMPTABLE_TABLE_VALID. Verify exactly seven target VA
+   entries against the original table and no raw pointer in MoveNext.
+4. Inspect LoadPendingGame. Require removal of unsafe class-hierarchy
+   dereferences and no regressions before accepting the lowering.
+5. Continue the other original blockers only from their actual native
+   bodies, starting with Awake/RefreshConfigData/RefreshPrezEnable,
+   ResourceManager.Init, and UI lifecycle methods.
+6. Unity integration remains separate: original scenes/prefabs/GUIDs,
+   correct MonoBehaviour bindings, Unity 2018.4.11f1 compile, Play Mode,
+   Android ARMv7 build, and physical device boot to original lobby.
+
+Validation boundary
+- Run #38 confirms static recovery/audit and provides exact diagnostics,
+  not original game runtime.
+- Run #34 remains the evidence that GameEngine::LoadGameProcess factory
+  is clear and safe per its static audit.
+- The MoveNext switch is not yet recovered; latest Run #38 shows one
+  raw pointer dereference.
+- The LoadPendingGame hierarchy code is not yet recovered; Run #37
+  still had one unsafe read and five raw-pointer dereferences.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login, online session, or match
+  is verified. No investor-ready playable build is verified.
+
+END CHECKPOINT #129
+======================================================================

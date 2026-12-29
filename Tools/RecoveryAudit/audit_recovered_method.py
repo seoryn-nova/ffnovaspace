@@ -219,6 +219,17 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
                 continue
             extracted.append((path, signature, body))
 
+    if not extracted:
+        return {
+            "selector": selector,
+            "quality": "NO_SOURCE",
+            "file_count": len(files),
+            "method_match_count": 0,
+            "counts": {},
+            "blocking_reasons": ["Requested method declaration/body was not found in recovered C# source."],
+            "limitations": "Static screening only; no Unity compilation or runtime equivalence is implied.",
+        }
+
     candidate_signatures = [signature for _, signature, _ in extracted]
     candidate_method_match_count = len(extracted)
     if signature_contains:
@@ -242,17 +253,6 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
                 ],
                 "limitations": "Static screening only; no Unity compilation or runtime equivalence is implied.",
             }
-
-    if not extracted:
-        return {
-            "selector": selector,
-            "quality": "NO_SOURCE",
-            "file_count": len(files),
-            "method_match_count": 0,
-            "counts": {},
-            "blocking_reasons": ["Requested method declaration/body was not found in recovered C# source."],
-            "limitations": "Static screening only; no Unity compilation or runtime equivalence is implied.",
-        }
 
     all_rows = []
     blocking_reasons = set()

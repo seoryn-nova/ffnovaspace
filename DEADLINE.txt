@@ -7324,3 +7324,32 @@ Validation gates:
 END CHECKPOINT #106
 ======================================================================
 
+======================================================================
+CHECKPOINT #107 — DISTINGUISH MISSING METHODS FROM OVERLOAD MISMATCHES
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+- Main base commit: eccf1825c9dd53627a452d8cfd0319a8ff5c5d24.
+- Follow-up branch: method-overload-audit-missing-method-guard-20261229.
+- During review of the new overload-aware auditor in PR #7, identified a
+  reporting edge case: applying --signature-contains before the no-source
+  check could classify a completely missing method as NO_SIGNATURE_MATCH.
+- Moved the NO_SOURCE check before signature filtering. The auditor now reports:
+    * NO_SOURCE when no method declaration/body exists at all;
+    * NO_SIGNATURE_MATCH when the method name exists but no candidate
+      declaration matches the requested signature substring;
+    * the normal exact-one or ambiguous report when one or multiple declarations
+      match.
+- Added a regression test for a missing method with a signature filter.
+- This is a source-audit correctness fix only; no runtime code changed.
+- PR #7 overload filtering has been merged, and the main CI recovery run is
+  still validating its test and exact-signature audit steps. The follow-up
+  must pass its own CI before it can be merged.
+- Current game status remains unchanged: stable lobby extraction is 106 selected
+  CIL bodies with zero NI, but 37 analysis-warning methods remain. COWGameEntry,
+  UILauncherController and UIBaseController source gates still fail. Unity build,
+  Play Mode, APK, and device lobby boot remain NOT VERIFIED.
+
+END CHECKPOINT #107
+======================================================================
+

@@ -473,7 +473,7 @@ jobs:
               raw = binary[mapped:mapped + 128]
               (data_output / (name + ".bin")).write_bytes(raw)
               printable = "".join(chr(value) if 32 <= value < 127 else "." for value in raw)
-              utf16 = raw.decode("utf-16le", "replace").replace("\\x00", "")
+              utf16 = raw.decode("utf-16le", "replace").replace(chr(0), "")
               data_result[name] = {
                   "address": address, "file_offset": mapped, "file_backed": True,
                   "captured_bytes": len(raw), "hex": raw.hex(),

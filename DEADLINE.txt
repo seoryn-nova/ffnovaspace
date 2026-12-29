@@ -9800,3 +9800,119 @@ Validation boundary
 
 END CHECKPOINT #136
 ======================================================================
+
+======================================================================
+CHECKPOINT #137 — 2026-12-29
+======================================================================
+
+Safe Capstone diagnostic fix validated in combined PR candidate
+- Combined MC2IL candidate commit:
+  45303b93a1ad9410910a5a42358a198abecd3a5c
+- PR #41 full CI run 52526836293 completed SUCCESS:
+  solution build and complete test suite passed.
+- The candidate includes:
+  * ARMv7 seven-entry word-offset jump table scanner/lowering;
+  * the strict ARMv7 LoadPendingGame type-cast recovery;
+  * verified InvalidCastException on the two original type-check
+    failure edges before the native helper/cleanup chain;
+  * safe Capstone operand diagnostics.
+- Exact MoveNext diagnostic issue found in Run #51:
+  ArmV7WordJumpTable.DescribeOperand read ArmOperand.ShiftValue for
+  a register whose ShiftOperation was Invalid. Capstone throws
+  InvalidOperationException for that combination; this caused the
+  method to be replaced by an exception stub during recovery.
+- Commit 45303 removes ShiftValue from diagnostic formatting for
+  unshifted/Invalid operands. The strict switch pattern still reads
+  ShiftValue only after ShiftOperation is proven LSL, so the actual
+  instruction semantics remain constrained.
+- Earlier commit 26c42468c7d7e4ca15639c0ab3d24c8718ecde41, which
+  introduced early Throw on proven failure edges, independently passed
+  full CI run 52525440384.
+- PR #41 is still OPEN / DRAFT / UNMERGED.
+
+Run #51 findings — actual Free Fire 1.62.2
+- Run 52525976308 completed SUCCESS and uploaded artifact
+  18147525942. SHA-256:
+  2fb1f8ff0e730b9f7c9b68afa17ece10497dfda1bac39856a8815721c1183ee8.
+- LoadPendingGame is genuinely CLEAR_STATIC_SCREEN:
+  all audited stack, unsafe read/write, null pointer and raw pointer
+  counters are zero. Generated C# preserves Activator null path,
+  successful BaseGame cast and throws InvalidCastException on cast
+  failure. Recovery trace proves original helper chain 7C5514 /
+  790650 / 78F670 / 7CBA24 and exact exception factory data flow.
+- MoveNext is not yet recovered in Run #51. The quality tool labelled
+  it CLEAR_STATIC_SCREEN, but the body was only an exception stub due
+  the unsafe diagnostic getter. Treat that label as a false positive.
+- Native ARM dump confirms the original sequence at 0x01F64B74:
+  CMP r0,#6; BHI 0x1F65930; ADD r1,pc,#8;
+  LSL r0,r0,#2; LDR r0,[r0,r1]; ADD pc,r0,r1.
+- Seven inline word offsets are at 0x01F64B8C:
+  0x1C, 0x94, 0xC8, 0x124, 0x17C, 0x288, 0x470.
+- Required fallback for selector >6 remains 0x01F65930.
+- Artifact includes original machine-code ranges and the exact
+  LoadGameProcess MoveNext .arm.asm for future analysis.
+
+New original-game validation run — Run #52
+- FFNOVA main workflow commit:
+  123a14c94a702c8e937060711f95ca8ee64dc14b.
+- Workflow now pins MC2IL candidate
+  45303b93a1ad9410910a5a42358a198abecd3a5c in both engine checkout
+  and exact SHA verification.
+- Original Free Fire 1.62.2 recovery Run #52:
+  52527587696 — in progress at checkpoint creation.
+- Sibling Unity project-structure validation:
+  52527587854 — a separate job; do not mistake it for the game recovery.
+- Run #52 must inspect both LoadPendingGame and MoveNext. Required:
+  * LoadPendingGame remains CLEAR_STATIC_SCREEN and generated C# still
+    shows the actual BaseGame success/failure/null semantics.
+  * MoveNext diagnostic no longer throws. Scanner must either report
+    a clear, exact rejection reason or validate the seven table entries
+    from read-only ELF data and their in-method instruction targets.
+  * Generated MoveNext source must contain all seven state targets and
+    BHI fallback 0x1F65930. Quality counters must be zero before it can
+    be called recovered.
+- Do not report MoveNext fixed merely because diagnostics no longer
+  throw or because the audit label is CLEAR_STATIC_SCREEN.
+
+Next actions
+1. Poll Run #52 52527587696 to completion and download its artifact.
+2. Inspect ARMV7_WORD_JUMPTABLE_TRACE, decoded operands,
+   candidate/reject/table-valid diagnostics, generated MoveNext C# and
+   quality JSON. Validate all seven destinations and fallback.
+3. Preserve LoadPendingGame success/null/failure semantics and recheck
+   its zero safety counters on the same run.
+4. If the switch candidate rejects, fix only the proven operand/layout
+   mismatch, rerun full CI, then start a fresh original-game recovery.
+5. Continue remaining blockers after MoveNext:
+   COWGameEntry.Awake/RefreshConfigData/RefreshPrezEnable,
+   LoadPreloadResource::MoveNext, ResourceManager.Init,
+   UIBaseScene.Init, UIBaseController.Awake/CreateView/UIOpen.
+6. Preserve original Unity scenes/prefabs/GUIDs; then compile in Unity
+   2018.4.11f1, Play Mode, build Android ARMv7, test on a physical
+   device. No fake lobby.
+7. Keep PR #41 draft/unmerged, no production deployment.
+
+Latest remaining startup blockers — Run #51
+- COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+- RefreshConfigData: 7 stack mismatches, 4 unsafe reads, 7 raw pointers.
+- RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+- LoadPreloadResource iterator MoveNext: 30 stack mismatches,
+  6 unsafe reads, 26 raw pointers.
+- ResourceManager.Init: 1 stack mismatch, 1 unsafe read, 4 raw pointers.
+- UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+- UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+- UIBaseController.CreateView: 1 unsafe read, 2 raw pointers,
+  1 null dereference.
+- UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+
+Validation boundary
+- Confirmed: Run #51 LoadPendingGame static recovery is clean.
+- Confirmed: PR #41 CI build/tests pass for 45303b93.
+- Pending: Run #52 original-game validation of the ShiftValue-safe
+  ARMv7 switch diagnostics and real MoveNext body.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online session is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #137
+======================================================================

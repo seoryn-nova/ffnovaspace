@@ -282,7 +282,6 @@ jobs:
 
           binary = Path("MC2IL_Input/libil2cpp.so").read_bytes()
           base = 0x0057F0DC
-          words = struct.unpack_from("<III", binary, 0) if False else None
 
           # Decode the exact three-instruction ARM PLT veneer:
           #   add ip, pc, #imm1
@@ -322,7 +321,6 @@ jobs:
               or ((w2 >> 20) & 1) != 1 or ((w2 >> 16) & 0xF) != 12
               or ((w2 >> 12) & 0xF) != 15):
               raise SystemExit(f"Unexpected third LDR pc,[ip,#imm]! instruction: 0x{w2:08X}")
-              raise SystemExit(f"Unexpected third PLT instruction: 0x{w2:08X}")
 
           pc = base + 8
           ip = pc + arm_imm(w0)
@@ -361,7 +359,7 @@ jobs:
               "exact_relocation_found": any(item["exact_target"] for item in parsed)
           }
           Path("lobby-bootstrap/native/LoadPreloadResource-57F0DC-relocation.json").write_text(
-              json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+              json.dumps(result, indent=2) + "\n", encoding="utf-8")
           print("LOAD_PRELOAD_PLT_RELOCATION", json.dumps(result, sort_keys=True))
           if not result["exact_relocation_found"]:
               print("WARNING: no exact relocation row found; keep the target unresolved.")

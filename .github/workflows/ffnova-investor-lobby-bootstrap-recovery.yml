@@ -46,18 +46,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Test the isolated metadata 24.1 ARMv7 class-hierarchy rewrite against the original 1.62.2 game.
-      - name: Checkout combined MC2IL candidate with ARMv7 cast CFG diagnostics for exact LoadPendingGame 0x01F640F4 (draft PR #46)
+      - name: Checkout combined MC2IL candidate with ARMv7 cast CFG diagnostics for exact LoadPendingGame 0x01F640F4 (draft PR #47 (Class::Init fast-path))
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: f3659208d18b87b1d3fe3d1fb4052152719a6731
+          ref: 3c75af4eebda990a45822c24b70be98c11aad6c7
           path: mc2il
 
       - name: Verify and build combined ARMv7 lobby-bootstrap candidate with exception + both-polarity class-init + exact value-box helper and LoadPreload native target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "f3659208d18b87b1d3fe3d1fb4052152719a6731"
+          test "$(git -C mc2il rev-parse HEAD)" = "3c75af4eebda990a45822c24b70be98c11aad6c7"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

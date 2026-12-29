@@ -347,6 +347,45 @@ jobs:
                       "exact_target": address == got_address
                   })
 
+          exact_relocation = next((item for item in parsed if item["exact_target"]), None)
+          got_file_offset = None
+          got_word = None
+          resolved_target = None
+          executable_segment = None
+          resolution_reason = "exact relocation missing"
+
+          if exact_relocation is not None:
+              got_file_offset = map_vaddr_to_file(binary, got_address)
+              got_word = struct.unpack_from("<I", binary, got_file_offset)[0]
+              # R_ARM_RELATIVE uses the word already stored at the relocation
+              # slot as its implicit addend. In this ET_DYN image it is the
+              # link-time VA plus the ARM/Thumb state bit.
+              if exact_relocation["type"] != "R_ARM_RELATIVE":
+                  resolution_reason = "relocation is not R_ARM_RELATIVE; do not infer the target"
+              else:
+                  candidate = got_word & ~1
+                  phoff = struct.unpack_from("<I", binary, 28)[0]
+                  phentsize = struct.unpack_from("<H", binary, 42)[0]
+                  phnum = struct.unpack_from("<H", binary, 44)[0]
+                  for index in range(phnum):
+                      header = struct.unpack_from("<IIIIIIII", binary, phoff + index * phentsize)
+                      p_type, p_offset, p_vaddr, _, p_filesz, p_memsz, p_flags, _ = header
+                      if (p_type == 1 and (p_flags & 1)
+                          and p_vaddr <= candidate < p_vaddr + p_filesz):
+                          executable_segment = {
+                              "index": index,
+                              "virtual_address": f"0x{p_vaddr:08X}",
+                              "file_offset": f"0x{p_offset:08X}",
+                              "file_size": p_filesz,
+                              "memory_size": p_memsz,
+                              "flags": f"0x{p_flags:X}"
+                          }
+                          resolved_target = candidate
+                          resolution_reason = "R_ARM_RELATIVE implicit addend points into executable PT_LOAD"
+                          break
+                  if resolved_target is None:
+                      resolution_reason = "R_ARM_RELATIVE addend is not inside a file-backed executable PT_LOAD"
+
           result = {
               "target_plt_address": f"0x{base:08X}",
               "instructions": [f"0x{w:08X}" for w in (w0, w1, w2)],
@@ -356,13 +395,23 @@ jobs:
               "ldr_offset": f"0x{ldr_offset:X}",
               "computed_got_relocation_address": f"0x{got_address:08X}",
               "relocations_near_target": parsed,
-              "exact_relocation_found": any(item["exact_target"] for item in parsed)
+              "exact_relocation_found": exact_relocation is not None,
+              "got_file_offset": None if got_file_offset is None else f"0x{got_file_offset:08X}",
+              "got_implicit_addend_raw_word": None if got_word is None else f"0x{got_word:08X}",
+              "got_thumb_state_bit": None if got_word is None else bool(got_word & 1),
+              "resolved_executable_target": None if resolved_target is None else f"0x{resolved_target:08X}",
+              "executable_segment": executable_segment,
+              "resolution_reason": resolution_reason
           }
           Path("lobby-bootstrap/native/LoadPreloadResource-57F0DC-relocation.json").write_text(
               json.dumps(result, indent=2) + "\n", encoding="utf-8")
           print("LOAD_PRELOAD_PLT_RELOCATION", json.dumps(result, sort_keys=True))
-          if not result["exact_relocation_found"]:
-              print("WARNING: no exact relocation row found; keep the target unresolved.")
+          if resolved_target is None:
+              print("WARNING: PLT target remains unresolved; keep the helper signature unknown.")
+          else:
+              print(f"LOAD_PRELOAD_PLT_RESOLVED_TARGET=0x{resolved_target:08X}")
+              with Path("lobby-bootstrap/native/load-preload-resolved-target.txt").open("w", encoding="ascii") as stream:
+                  stream.write(f"0x{resolved_target:08X}\n")
           PY
           python3 - <<'PY'
           import json
@@ -523,6 +572,15 @@ jobs:
               "79dd8c_copy_or_access_57F238": 0x0057F238,
               "load_preload_helper_57F0DC": 0x0057F0DC,
           }
+          # Include the actual function pointer discovered from the original
+          # 0x0057F0DC PLT GOT slot, but only after the relocation script proved
+          # an exact R_ARM_RELATIVE slot and executable PT_LOAD destination.
+          plt_report_path = Path("lobby-bootstrap/native/LoadPreloadResource-57F0DC-relocation.json")
+          if plt_report_path.exists():
+              plt_report = json.loads(plt_report_path.read_text(encoding="utf-8"))
+              resolved_text = plt_report.get("resolved_executable_target")
+              if resolved_text:
+                  targets["load_preload_resolved_got_target"] = int(resolved_text, 16)
           result = {
               "source": exidx_source,
               "section": {"address": exidx_address, "offset": exidx_offset, "size": exidx_size, "entries": len(records)},

@@ -114,6 +114,15 @@ class OverloadSignatureSelectionTests(unittest.TestCase):
         self.assertEqual(2, report["candidate_method_match_count"])
         self.assertIn("bool Init(bool useAssetBundle", report["methods"][0]["signature"])
 
+    def test_signature_filter_does_not_hide_missing_method(self):
+        report = audit(
+            self.source_dir,
+            "GCommon.ResourceManager::MissingMethod",
+            "MissingMethod(bool useAssetBundle)",
+        )
+        self.assertEqual("NO_SOURCE", report["quality"])
+        self.assertEqual(0, report["method_match_count"])
+
     def test_signature_filter_reports_no_match_instead_of_ambiguous_pass(self):
         report = audit(
             self.source_dir,

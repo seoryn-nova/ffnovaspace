@@ -9916,3 +9916,117 @@ Validation boundary
 
 END CHECKPOINT #137
 ======================================================================
+
+======================================================================
+CHECKPOINT #138 — 2026-12-29
+======================================================================
+
+Run #52 — corrected diagnostic result and remaining CFG mutation issue
+- FFNOVA original-game Run 52527587696 completed SUCCESS using
+  engine commit 45303b93a1ad9410910a5a42358a198abecd3a5c.
+- Artifact ID 18148500144; SHA-256:
+  e89238887d4700b307307914010c2d9b3066ebef63cf8e713ac82d24d44d3e4f.
+- The original ARMv7 switch scanner now reaches the real LoadGameProcess
+  MoveNext body; the prior ShiftValue diagnostic stub is gone.
+- Exact original native dispatch was recognized and the seven read-only
+  table entries were proven:
+  base 0x01F64B8C, offsets 0x1C,0x94,0xC8,0x124,0x17C,0x288,0x470;
+  destinations 0x01F64BA8,0x01F64C20,0x01F64C54,0x01F64CB0,
+  0x01F64D08,0x01F64E14,0x01F64FFC;
+  BHI fallback 0x01F65930.
+- MoveNext remains BLOCKED despite the recovered diagnostic:
+  20 stack mismatches, 9 unsafe reads, 1 unsafe write,
+  56 raw pointer dereferences. The switch table is located and
+  validated, but the rest of its method body is not safely recovered.
+- LoadPendingGame cast-failure proof executed again and logged:
+  CAST_FAILURE_REWRITE rewrote failure edge block(s) [32,31] (8)
+  to throw System.InvalidCastException before the native helper chain.
+- However LoadPendingGame decompilation then failed with:
+  "Collection was modified; enumeration operation may not execute."
+  The ARMv7 class hierarchy pass mutates graph.Blocks by removing
+  unreachable blocks while the Run() method was foreach-enumerating
+  that same collection. Therefore the Run #52 LoadPendingGame quality
+  label is a false positive exception stub, not a valid recovered body.
+- Run #52 is not an investor playable build or lobby boot.
+
+Stable CFG iteration fix
+- MC2IL commit 240beee8eec16b35a0eb14ecd9f2bc766d7be4e1 changes
+  ClassHierarchyTestRecovery.Run to iterate over graph.Blocks.ToArray()
+  and skip blocks no longer present in graph.Blocks. This prevents
+  Collection modified exceptions when a proven rewrite removes dead
+  blocks during the pass.
+- Full MC2IL CI build/tests passed for this exact commit:
+  PR event run 52528622615 SUCCESS; push event run 52528616820 SUCCESS.
+- This is still pending original-game validation.
+
+Run #53 — original game validation using stable CFG iteration
+- FFNOVA workflow commit:
+  39199549278ad3a6cc432182130715bcdad650aa.
+- Engine checkout and exact SHA assertion now pin:
+  240beee8eec16b35a0eb14ecd9f2bc766d7be4e1.
+- Original Free Fire 1.62.2 recovery Run #53:
+  52529259955 — in progress at checkpoint creation.
+- Sibling Unity project-structure validation:
+  52529260089 — separate workflow; never use it as evidence of game recovery.
+- Run #53 must show LoadPendingGame no longer throws the collection
+  mutation exception and produces a real decompiled body with zero
+  stack/unsafe/raw-pointer counters. It must still preserve the
+  null-Activator path, BaseGame successful cast, and
+  InvalidCastException failed cast.
+- MoveNext must still report the validated 7-case table and fallback.
+  It remains BLOCKED until stack mismatches, unsafe reads/writes and
+  raw pointers are eliminated from the rest of the state-machine body.
+
+PR #41 latest state
+- PR #41 OPEN / DRAFT / UNMERGED.
+- Branch: ffnova-szarraynew-recovery-20261229.
+- Head commit: 240beee8eec16b35a0eb14ecd9f2bc766d7be4e1.
+- Full build/test CI passed for the stable CFG snapshot change.
+- No merge or deployment performed.
+
+Next actions
+1. Poll Run #53 52529259955 only for original-game evidence; separately
+   note Unity structure run 52529260089 if useful.
+2. Inspect LoadPendingGame quality JSON/source for a real body, not an
+   exception stub. Require all safety counters zero; verify
+   Activator null, successful BaseGame cast and failed-cast Throw.
+3. Inspect MoveNext diagnostic and C# source. Verify seven validated
+   state branches and >6 fallback 0x01F65930, then fix the remaining
+   20 stack mismatches / 9 unsafe reads / 1 unsafe write /
+   56 raw pointers using the exact native method evidence.
+4. Continue remaining bootstrap blockers after both methods are stable:
+   COWGameEntry.Awake/config methods, LoadPreloadResource::MoveNext,
+   ResourceManager.Init, UIBaseScene.Init and UIBaseController methods.
+5. Preserve original scenes/prefabs/GUIDs, then compile in Unity
+   2018.4.11f1, run Play Mode, build Android ARMv7 and test a physical
+   device boot to authentic FrontEnd/lobby.
+6. Keep PR #41 draft/unmerged; no production deploy; no mock lobby.
+
+Latest Run #52 remaining startup blockers
+- MoveNext: 20 stack mismatches, 9 unsafe reads, 1 unsafe write,
+  56 raw pointer dereferences.
+- LoadPendingGame: collection mutation exception after its cast failure
+  rewrite; wait for Run #53 to validate the stable CFG fix.
+- COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+- RefreshConfigData: 7 stack mismatches, 4 unsafe reads, 7 raw pointers.
+- RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+- LoadPreloadResource iterator MoveNext: 30 stack mismatches,
+  6 unsafe reads, 26 raw pointers.
+- UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+- UIBaseController.CreateView: 1 unsafe read, 2 raw pointers,
+  1 null dereference.
+- UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+- UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+
+Validation boundary
+- Confirmed: MC2IL full CI passed for commit 240beee.
+- Confirmed: Run #52 located and validated all seven original ARMv7
+  jump-table destinations and the >6 fallback in the real game binary.
+- Not confirmed: a safe reconstructed MoveNext body.
+- Not confirmed: a safe LoadPendingGame body after the stable CFG fix.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online match is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #138
+======================================================================

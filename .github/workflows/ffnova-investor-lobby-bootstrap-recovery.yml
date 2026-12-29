@@ -132,6 +132,11 @@ jobs:
             lobby-bootstrap/source/Assembly-CSharp.dll \
             > lobby-bootstrap/COW.COWGameEntry.raw.il \
             2> lobby-bootstrap/COW.COWGameEntry.raw-ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --ilcode --type GCommon.GameEngine \
+            lobby-bootstrap/source/Assembly-CSharp.dll \
+            > lobby-bootstrap/GCommon.GameEngine.raw.il \
+            2> lobby-bootstrap/GCommon.GameEngine.raw-ilspy.stderr.log
           find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
 
       - name: Audit every critical lobby bootstrap method

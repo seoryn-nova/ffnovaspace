@@ -9679,3 +9679,124 @@ Validation boundary
 
 END CHECKPOINT #135
 ======================================================================
+
+======================================================================
+CHECKPOINT #136 — 2026-12-29
+======================================================================
+
+Run #51 — original-game evidence
+- FFNOVA original Free Fire 1.62.2 recovery Run 52525976308 completed
+  SUCCESS using engine 65fa049dd5dc0b5bfac94fe34b85ca8703a19f47.
+- Original game input hash checks, engine build, exact ARMv7 filename
+  tests, real-game recovery, independent decompilation, critical-method
+  audit, native byte preservation and artifact upload all completed.
+- Artifact ID 18147525942; SHA-256:
+  2fb1f8ff0e730b9f7c9b68afa17ece10497dfda1bac39856a8815721c1183ee8.
+- Downloaded evidence archive:
+  ffnova-investor-lobby-bootstrap-run51.zip.
+
+Confirmed LoadPendingGame improvement
+- GCommon.GameEngine::LoadPendingGame quality:
+  CLEAR_STATIC_SCREEN; zero stack mismatches, unsafe reads, unsafe writes,
+  null pointer dereferences, raw pointer dereferences, native static
+  fallbacks, missing static placeholders, excluded bodies and
+  NotImplemented markers.
+- Decompiled body now preserves the Activator null path, checks
+  obj is BaseGame, throws new InvalidCastException() on cast failure,
+  assigns the successful object to the game reference, then continues
+  to Cleanup/StartCoroutine.
+- recovery.run.log confirms:
+  CAST_FAILURE_REWRITE rewrote the shared native cast-failure
+  continuation block 8 from the proven 7C5514/790650/78F670/7CBA24
+  helper chain to throw System.InvalidCastException.
+- This improvement is validated on original Free Fire 1.62.2 source
+  recovery/audit. It is not yet Unity runtime proof.
+
+MoveNext remains unresolved in Run #51
+- The quality report is deceptively CLEAR_STATIC_SCREEN because the
+  generated body is an exception stub, not recovered code.
+- Its body excerpt contains an exception:
+  System.InvalidOperationException: A value (ShiftValue) is invalid
+  when the type is (Invalid), raised inside
+  ArmV7WordJumpTable.DescribeOperand.
+- recovery.run.log:
+  method native pointer 0x01F64B20, ARM state, 1057 decoded instructions;
+  decompilation fails inside ArmV7WordJumpTable.DescribeOperand because
+  it reads ArmOperand.ShiftValue even when ShiftOperation is Invalid.
+- This is a diagnostic failure. It is not a proven invalid native
+  instruction or a valid switch recovery result.
+- The original method bytes remain available in the Run #51 artifact:
+  GCommon.GameEngine-LoadGameProcess-c__Iterator3-System.Boolean-
+  GCommon.GameEngine-LoadGameProcess-c__Iterator3-MoveNext.arm.asm.
+- Native sequence at 0x01F64B74–0x01F64B88:
+  CMP r0,#6; BHI 0x1F65930; ADD r1,pc,#8;
+  LSL r0,r0,#2; LDR r0,[r0,r1]; ADD pc,r0,r1.
+- Inline table starts 0x01F64B8C and contains seven 32-bit word
+  offsets: 0x1C, 0x94, 0xC8, 0x124, 0x17C, 0x288, 0x470.
+- The selector fallback for values >6 must remain 0x01F65930.
+- Do not treat the current MoveNext quality label as recovered CIL.
+
+Latest combined experimental PR #41 candidate
+- PR #41 remains OPEN / DRAFT / UNMERGED.
+- Branch: ffnova-szarraynew-recovery-20261229.
+- Commit 04430470660eac9ca40f9d32e7ffcdbd0e5dd330 transplanted
+  validated failure-edge Throw logic from branch commit
+  26c42468c7d7e4ca15639c0ab3d24c8718ecde41. It throws directly
+  from the two proven type-check failure edges before the helper/
+  shared cleanup continuation, preserving unrelated successors.
+- Commit 45303b93a1ad9410910a5a42358a198abecd3a5c additionally removes
+  the unsafe ArmOperand.ShiftValue read from DescribeOperand when
+  Capstone reports ShiftOperation.Invalid.
+- Full MC2IL CI runs for commit 45303b93 were queued at this checkpoint:
+  push run 52526827240 and PR run 52526836293.
+- Earlier standalone commit 26c42468 CI run 52525440384 completed
+  SUCCESS (build and tests) on branch ffnova-loadpending-cast-path-20261229.
+- Do not change FFNOVA main workflow pin until the combined PR branch
+  build and tests pass for 45303b93.
+
+Next actions
+1. Poll CI runs 52526827240 and 52526836293. Require full build/tests
+   SUCCESS for combined source 45303b93a1ad9410910a5a42358a198abecd3a5c.
+2. If CI passes, update the FFNOVA original-game workflow to pin that
+   exact commit, then run a new original Free Fire 1.62.2 recovery.
+3. Inspect MoveNext trace. Ensure DescribeOperand no longer throws;
+   verify the scanner's exact candidate/rejection reason for the
+   CMP/BHI/ADD-PC/LSL/LDR/ADD-PC sequence; validate all seven read-only
+   table offsets and in-method targets; preserve BHI fallback 0x1F65930.
+4. Require generated MoveNext C# and quality report to be a real body
+   with zero stack mismatches, unsafe reads/writes and raw pointers.
+5. Preserve and re-audit the LoadPendingGame improvement on the same
+   new run. Then continue remaining original bootstrap blockers:
+   COWGameEntry.Awake/config methods, LoadPreloadResource::MoveNext,
+   ResourceManager.Init, UIBaseScene.Init and UIBaseController methods.
+6. Keep PR #41 draft/unmerged; no merge/deploy. No mock lobby.
+   Continue Unity 2018.4.11f1 integration, Play Mode, Android ARMv7
+   build and physical-device original FrontEnd/lobby test only after
+   static bootstrap recovery is coherent.
+
+Latest Run #51 remaining blockers
+- COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+- RefreshConfigData: 7 stack mismatches, 4 unsafe reads, 7 raw pointers.
+- RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+- LoadPreloadResource iterator MoveNext: 30 stack mismatches,
+  6 unsafe reads, 26 raw pointers.
+- UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+- UIBaseController.CreateView: 1 unsafe read, 2 raw pointers,
+  1 null dereference.
+- UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+- UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+- These remain the latest inventory until superseded by a newer original
+  game run.
+
+Validation boundary
+- Confirmed: Run #51 original 1.62.2 recovery workflow completed.
+- Confirmed: LoadPendingGame static body is now safe under the audit,
+  including a managed InvalidCastException failure path.
+- Not confirmed: LoadGameProcess::MoveNext; its apparent clear quality
+  is a false positive caused by the exception stub from diagnostics.
+- No Unity Editor compile, Play Mode, Android APK, physical-device
+  original lobby boot, Garena login or online match is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #136
+======================================================================

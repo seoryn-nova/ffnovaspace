@@ -50,14 +50,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: b0095d7712cda796206cbf0ea1b94174345b3e06
+          ref: 5b274f276d71ba066b8ab1177c144721fef977ef
           path: mc2il
 
       - name: Verify and build combined ARMv7 lobby-bootstrap candidate with exception + both-polarity class-init + exact value-box helper and LoadPreload native target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "b0095d7712cda796206cbf0ea1b94174345b3e06"
+          test "$(git -C mc2il rev-parse HEAD)" = "5b274f276d71ba066b8ab1177c144721fef977ef"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

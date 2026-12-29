@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ffnova-investor-lobby-bootstrap-recovery.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_method.py'
+      - 'Tools/RecoveryAudit/dump_armv7_method.py'
+      - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
   workflow_dispatch:
 
 permissions:
@@ -30,6 +33,7 @@ jobs:
             MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_method.py
             Tools/RecoveryAudit/dump_armv7_method.py
+            Tests/RecoveryAudit/test_dump_armv7_method.py
           sparse-checkout-cone-mode: false
 
       - name: Verify original game inputs
@@ -52,6 +56,12 @@ jobs:
           set -euo pipefail
           test "$(git -C mc2il rev-parse HEAD)" = "4f248e493bee8c49e55ad7aea10b9c2d84a43012"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
+
+      - name: Test exact ARMv7 dump filename handling
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s Tests/RecoveryAudit -p test_dump_armv7_method.py -v
 
       - name: Recover the real lobby bootstrap dependency chain
         shell: bash

@@ -7998,3 +7998,85 @@ Next actions:
 
 END CHECKPOINT #116
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #117 — RUN 21 DID NOT REDUCE START HEADER READS; DIAGNOSTIC PATCH
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #21 — original Free Fire 1.62.2 test of the exact array-header rewrite
+- FFNOVA Actions run 52465762597 completed SUCCESS:
+  https://github.com/seoryn-nova/ffnovaspace/actions/runs/52465762597
+- Artifact ID 18122370201:
+  ffnova-investor-lobby-bootstrap-1-62-2
+  SHA256 8b221fab894d119c40f8623434837345ee6f938ec8a899e10af9fd048ddc5dc1.
+- Exact original libil2cpp.so and global-metadata.dat input hash checks passed.
+- MC2IL engine commit 71a92d022443acec8349d0870154c59f34cba253 built
+  successfully and its full test suite passed (559 passed, 0 failed, 1 skipped).
+- Run #21 generated the expected typed NewArr for System.String[8] and
+  retained zero CIL stack-category mismatches in COWGameEntry.Start.
+  However, the exact object-header rewrite did NOT apply to the eight loads.
+- Start quality comparison is unchanged from Run #20:
+    stack_category_mismatches = 0
+    unsafe_read_calls = 8
+    raw_pointer_dereferences = 0
+    status = BLOCKED
+- Awake remains unchanged and blocked:
+    stack_category_mismatches = 3
+    unsafe_read_calls = 1
+    raw_pointer_dereferences = 6
+- Key startup source gates remain unchanged; EnterFrontEndGame has a clear
+  static source screen only, not a successful runtime launch.
+- Full targeted run summary remains 86,752/86,752 metadata method entries,
+  106 selected CIL bodies, 0 NotImplemented markers, 0 CIL stack-audit
+  failures and 35 methods with analysis warnings. This is not full game
+  recovery and is not a Unity/device boot.
+
+Diagnostic follow-up on MC2IL
+- Engine branch: ffnova-szarraynew-recovery-20261229.
+- Commit 968bca5fde4050d229c81fab035e2ac0f76383ce first allowed an
+  unknown lifted memory-width only when the exact SZARRAY NewArr producer
+  and zero-offset object-header source were independently proven. It also
+  added per-method diagnostics for candidate loads, exact producers and
+  rewrites, including rejected source definitions in COWGameEntry.Start.
+- That diagnostic build failed only because the new Logger calls lacked
+  using MC2IL.Core.Logging; the missing namespace was added immediately.
+- Current commit is 32ac1893148dbe87ba80dc626323d929bd800015.
+- MC2IL CI run 52466748665:
+  https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52466748665
+  Build step completed SUCCESS; the full test step is still IN_PROGRESS at
+  this checkpoint. No final test result is claimed.
+- Do not update FFNOVA's engine pin or start another original-game recovery
+  until this current MC2IL build AND tests complete successfully.
+- Once green, update FFNOVA PR #12's exact engine checkout and SHA guard to
+  32ac189..., run the original 1.62.2 recovery again, and inspect the new
+  [FFNOVA_ARRAY_CLASS_HEADER] diagnostic lines. They must identify why the
+  eight offset-zero array object reads were not matched. Require nonzero
+  exact producer matches before counting any header-load rewrite.
+
+Scope and release status
+- MC2IL PR #41 and FFNOVA PR #12 remain draft/unmerged.
+- There is still no Unity 2018.4.11f1 Editor compile, Play Mode, Android APK,
+  actual device boot to Launcher -> Loading -> original FrontEnd, Garena
+  authentication, or two-client online Clash Squad match.
+- The project source tree still lacks integrated managed source for critical
+  startup classes including COWGameEntry, GameEngine, ConfigDataManager,
+  ResourceManager, UIBaseScene and UIBaseController. Keep these source and
+  dependency gates explicit.
+- Preserve original game scenes/assets. Investor demo must boot the original
+  FrontEnd and gate only match-entry actions; no synthetic lobby substitute.
+
+Next actions:
+1. Finish MC2IL CI run 52466748665 and require build plus all tests green.
+2. Pin 32ac189... in FFNOVA PR #12 and run the real original-input recovery.
+3. Inspect diagnostic counts/producer identities for all Start array-header
+   candidate loads; correct the exact SSA definition-chain mismatch rather
+   than broadening the transformation to arbitrary arrays.
+4. Re-run the original-game audit and compare Start/Awake and the full selected
+   method matrix before moving to Awake's native-layout and stack blockers.
+5. Continue dependency closure and verified Unity integration; do not claim
+   lobby readiness without actual Unity and Android runtime evidence.
+
+END CHECKPOINT #117
+======================================================================

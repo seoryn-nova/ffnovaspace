@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 0bf2043c1fd664806cba7e34803e7981b7d51718
+          ref: f00eeba22e83f9491e8813944ebdd8462404d999
           path: mc2il
 
       - name: Verify and build the exact MC2IL candidate
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C mc2il rev-parse HEAD)"
-          expected="0bf2043c1fd664806cba7e34803e7981b7d51718"
+          expected="f00eeba22e83f9491e8813944ebdd8462404d999"
           test "$actual" = "$expected"
           dotnet --info
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
@@ -170,7 +170,7 @@ jobs:
           ))
 
           summary = {
-              "engine_commit": "0bf2043c1fd664806cba7e34803e7981b7d51718",
+              "engine_commit": "f00eeba22e83f9491e8813944ebdd8462404d999",
               "game_binary_sha256": "A7ADEBB15848DA7FCB90F8A5AE758FB6DED58772A126C3B1A0B10458CB6921B2",
               "metadata_sha256": "072B7CE38B12A6D6F5AFD6CCCA0CC7740C565EE3CF3172DB9FDB9C34571BFD69",
               "move_next_index_out_of_range_mentions": index_exception_count,

@@ -10030,3 +10030,133 @@ Validation boundary
 
 END CHECKPOINT #138
 ======================================================================
+
+======================================================================
+CHECKPOINT #139 — 2026-12-29
+======================================================================
+
+Run #53 — stable CFG iteration validated on original Free Fire 1.62.2
+- FFNOVA original-game recovery Run 52529259955 completed SUCCESS.
+- Workflow commit: 39199549278ad3a6cc432182130715bcdad650aa.
+- Engine commit checked out and asserted:
+  240beee8eec16b35a0eb14ecd9f2bc766d7be4e1.
+- Artifact ID 18146519259; SHA-256:
+  2b0bbcda691148d1470129df086137a83f4d6c1aea706c8eb764a26240425e1e.
+- Downloaded evidence archive:
+  ffnova-investor-lobby-bootstrap-run53.zip.
+- Original Free Fire 1.62.2 input hash validation, engine build,
+  ARMv7 dump filename tests, game recovery, independent type
+  decompilation, critical-method audit, native byte preservation and
+  artifact upload all completed SUCCESS.
+
+LoadPendingGame — now genuinely recovered
+- Quality report:
+  CLEAR_STATIC_SCREEN; stack_category_mismatches=0,
+  unsafe_read_calls=0, unsafe_write_calls=0,
+  null_pointer_dereferences=0, raw_pointer_dereferences=0,
+  native_static_fallbacks=0, missing static placeholders=0,
+  excluded bodies=0, NotImplemented markers=0.
+- Generated C# body is a real implementation:
+  reset loading progress; fetch pendingGameType; mark loading;
+  Activator.CreateInstance; preserve null result; validate obj is BaseGame;
+  throw new InvalidCastException() when the cast fails; assign the
+  successful BaseGame; Cleanup; log; StartCoroutine(LoadGameProcess).
+- Therefore the prior Run #52 "Collection was modified" exception stub
+  is resolved by iterating over graph.Blocks.ToArray() and skipping
+  blocks removed during the ARMv7 class-hierarchy pass.
+- The managed cast-failure path and null-Activator path both remain.
+- This is static source-recovery/audit proof, not yet a Unity runtime test.
+
+MoveNext — jump table proven, full body still blocked
+- Quality report for
+  GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext:
+  BLOCKED; stack_category_mismatches=20, unsafe_read_calls=9,
+  unsafe_write_calls=1, raw_pointer_dereferences=56,
+  null_pointer_dereferences=0.
+- No NotImplemented markers, but the raw pointer and stack findings
+  remain and make this coroutine method unsafe for delivery.
+- The original ARMv7 sequence and bounds check were recognized from the
+  actual ELF file, not inferred from generated C#:
+  CMP r0,#6 at 0x01F64B74;
+  BHI 0x01F65930 at 0x01F64B78;
+  ADD r1,pc,#8 at 0x01F64B7C;
+  LSL r0,r0,#2 at 0x01F64B80;
+  LDR r0,[r0,r1] at 0x01F64B84;
+  ADD pc,r0,r1 at 0x01F64B88.
+- Seven inline read-only 32-bit offsets at 0x01F64B8C:
+  0x1C, 0x94, 0xC8, 0x124, 0x17C, 0x288, 0x470.
+- Independently validated in-method branch destinations:
+  0x01F64BA8, 0x01F64C20, 0x01F64C54, 0x01F64CB0,
+  0x01F64D08, 0x01F64E14, 0x01F64FFC.
+- The >6 fallback remains 0x01F65930.
+- The generated state dispatch contains paths for 0–6 and the >6
+  fallback. However, that only verifies the switch control flow;
+  the rest of the coroutine body still includes raw pointer access,
+  unsafe memory operations and stack category mismatches.
+- Do not mark MoveNext recovered or use it in a playable build until
+  all its quality counters are zero and the managed body is equivalent
+  to the original native behavior.
+
+Stable CFG iteration engine change
+- MC2IL-NOVA candidate commit:
+  240beee8eec16b35a0eb14ecd9f2bc766d7be4e1.
+- ClassHierarchyTestRecovery.Run now iterates over a stable snapshot
+  (graph.Blocks.ToArray()) and skips blocks removed by earlier rewrites.
+  This prevents the collection-mutation exception triggered by
+  RemoveUnreachableBlocks during the pass.
+- Full MC2IL CI push and PR runs for this commit passed:
+  52528616820 and 52528622615.
+- PR #41 remains OPEN / DRAFT / UNMERGED.
+
+Remaining actual startup blockers — Run #53 inventory
+- COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+- COWGameEntry.RefreshConfigData: 7 stack mismatches, 4 unsafe reads,
+  7 raw pointers.
+- COWGameEntry.RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+- LoadGameProcess MoveNext: 20 stack mismatches, 9 unsafe reads,
+  1 unsafe write, 56 raw pointers.
+- LoadPreloadResource MoveNext: 30 stack mismatches, 6 unsafe reads,
+  26 raw pointers.
+- ResourceManager.Init: 1 stack mismatch, 1 unsafe read, 4 raw pointers.
+- UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+- UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+- UIBaseController.CreateView: 1 unsafe read, 2 raw pointers,
+  1 null dereference.
+- UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+- Additional configuration/data methods remain blocked, including
+  ParseCSV overloads, LoadCsvText, ReloadCachedConfigs, GetData and
+  LoadScriptObject; see individual quality JSONs in Run #53 artifact.
+
+Next actions
+1. Continue MoveNext from the actual original ARM evidence. Prioritize
+   the 20 stack mismatches and 56 raw pointer dereferences; the seven
+   switch targets and fallback are already validated and must not be
+   re-broken. Inspect field accesses against metadata-24.1 iterator
+   layout and trace each Unsafe.Read/raw pointer source to its exact
+   ARM instruction sequence. Do not bulk-suppress findings.
+2. Recover LoadPreloadResource::MoveNext next, because it is called
+   directly in the current lobby loading path. Apply the same
+   strict managed-field and stack-category rules.
+3. Then resolve COWGameEntry.Awake/configuration, ResourceManager.Init,
+   UIBaseScene.Init and UIBaseController Awake/CreateView/UIOpen.
+4. Integrate recovered original methods into preserved Unity scenes/
+   prefabs/GUIDs; compile under Unity 2018.4.11f1, Play Mode, build
+   Android ARMv7 and verify a physical-device boot to the authentic
+   FrontEnd/lobby. Do not replace it with a mock scene.
+5. Keep PR #41 draft/unmerged; no deployment, no investor-ready
+   playable-build claim until the Unity/device validation is complete.
+
+Validation boundary
+- Confirmed: Run #53 original Free Fire 1.62.2 recovery workflow and
+  static audit completed successfully.
+- Confirmed: LoadPendingGame has a real generated body with zero
+  stack/unsafe/raw-pointer counters.
+- Confirmed: MoveNext's original seven-entry jump table and >6 fallback
+  are validated from read-only ELF bytes and decoded in-method targets.
+- Not confirmed: a safe fully recovered MoveNext body.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online session is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #139
+======================================================================

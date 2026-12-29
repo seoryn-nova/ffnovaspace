@@ -45,15 +45,15 @@ jobs:
           echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
-      - name: Checkout exact tested MC2IL PR #34 head
+      - name: Checkout CI-green MC2IL-NOVA engine for investor lobby recovery
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 6256392cc0a3da2c14ff3d87a1ebba420fcf8daf
+          ref: 4f248e493bee8c49e55ad7aea10b9c2d84a43012
           path: mc2il
 
       - name: Verify MC2IL revision
-        run: test "$(git -C mc2il rev-parse HEAD)" = "6256392cc0a3da2c14ff3d87a1ebba420fcf8daf"
+        run: test "$(git -C mc2il rev-parse HEAD)" = "4f248e493bee8c49e55ad7aea10b9c2d84a43012"
 
       - name: Set up Python and .NET
         uses: actions/setup-python@v5

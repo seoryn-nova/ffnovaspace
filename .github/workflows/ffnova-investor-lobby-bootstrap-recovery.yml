@@ -81,8 +81,8 @@ jobs:
               --force-binary-path MC2IL_Input/libil2cpp.so \
               --force-metadata-path MC2IL_Input/global-metadata.dat \
               --force-unity-version 2018.4.11f1 \
-              --output-as isil \
               --output-as dll_il_recovery \
+              --output-as isil \
               --recover-only "$selector" \
               --output-to lobby-bootstrap/source \
               > lobby-bootstrap/recovery.run.log 2>&1

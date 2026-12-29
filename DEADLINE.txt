@@ -7514,3 +7514,36 @@ Date: 2026-12-29 (Africa/Algiers)
 END CHECKPOINT #109
 ======================================================================
 
+======================================================================
+CHECKPOINT #110 — KEEP DLL RECOVERY AUDIT SINGLE-PASS BEFORE ISIL DUMP
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+- Base main commit: 608021221cd29c8d866aaa2ad6e04cefd098a19e.
+- PR #10 merged the dual-output workflow, but a source review identified a
+  subtle ordering issue before interpreting its first run:
+    * IsilDumpOutputFormat calls method.Analyze(), prints the output, then
+      calls method.ReleaseAnalysisData().
+    * ReleaseAnalysisData clears ConvertedIsil, ControlFlowGraph and
+      DominatorInfo, but DOES NOT clear MethodAnalysisContext.AnalysisWarnings.
+    * Program.cs iterates selected output formats in command-line order.
+    * Therefore ISIL-first followed by DLL recovery would re-run Analyze and
+      append warnings to the existing warning list before the DLL audit captures
+      it. This could duplicate warning entries/counts and distort the recovery
+      audit, even though the emitted IL itself is re-analyzed.
+- Corrected workflow output order on branch lobby-isil-export-order-audit-safe-20261229:
+    1) dll_il_recovery first, preserving the previously single-pass CIL audit;
+    2) isil second, for raw ARM disassembly and ISIL evidence.
+- The ISIL output is the final format, so its repeated analysis cannot change
+  the already-written DLL recovery audit.
+- This correction changes output ordering only; it does not alter game logic,
+  helper mappings or the stable MC2IL pin.
+- The prior active run 52424150524 was started with ISIL-first order; its audit
+  warning counts must be treated as potentially duplicated if it completes.
+  The next run after this correction is the acceptance run.
+- Still unverified: Unity Editor import/compile, Play Mode, Android APK and
+  device boot to original FrontEnd.
+
+END CHECKPOINT #110
+======================================================================
+

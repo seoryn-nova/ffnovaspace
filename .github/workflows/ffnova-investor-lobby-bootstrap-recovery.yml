@@ -61,7 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "55e3b25535d2aa8494894a5c54decd623116c8d9"
+          test "$(git -C mc2il rev-parse HEAD)" = "435e293bc4d12c34490f6a78ba4569e567b23b66"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

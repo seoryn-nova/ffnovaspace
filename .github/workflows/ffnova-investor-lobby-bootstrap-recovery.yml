@@ -43,18 +43,19 @@ jobs:
           echo "a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2  MC2IL_Input/libil2cpp.so" | sha256sum -c -
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
+      # PR #34 is the latest CI-validated ARMv7 engine revision: 365 passed, 0 failed, 1 skipped.
       - name: Checkout CI-green MC2IL engine
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 4f248e493bee8c49e55ad7aea10b9c2d84a43012
+          ref: 7c1851b1775716909391bd261ee2676a373ca447
           path: mc2il
 
       - name: Verify and build engine
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "4f248e493bee8c49e55ad7aea10b9c2d84a43012"
+          test "$(git -C mc2il rev-parse HEAD)" = "7c1851b1775716909391bd261ee2676a373ca447"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

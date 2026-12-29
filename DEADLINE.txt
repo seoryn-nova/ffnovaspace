@@ -8817,3 +8817,72 @@ Validation boundary
 
 END CHECKPOINT #126
 ======================================================================
+
+======================================================================
+CHECKPOINT #127 — 2026-12-29
+======================================================================
+
+ARMv7 jump-table compatibility build correction
+- First candidate CI against 0f46cb97777b87627297f70c01ce8a155e7cc4bb
+  failed during MC2IL.Core build. Exact compiler error:
+  ArmV7InstructionSet.cs:337 — IEnumerable<long>.ToHashSet() unavailable
+  when targeting netstandard2.0.
+- The failure was a framework API compatibility issue, not a runtime
+  test failure. The CI build did compile MC2IL.Core for net8.0, net9.0,
+  net10.0 before the netstandard2.0 error stopped the solution build.
+- Corrected the code to construct new HashSet<long>(enumerable), which
+  is available on netstandard2.0.
+- Latest engine candidate commit:
+  d250182a54dec79067295cd5fbc06b8947f1e068
+- The candidate includes the separate selector snapshot and allows the
+  first jump-table case to target tableEnd (0x01F64BA8), as the original
+  binary proves.
+
+Current validation after compatibility fix
+- MC2IL CI run 52510195292 (PR event) and run 52510203992 (push event)
+  are building commit d250182a54dec79067295cd5fbc06b8947f1e068.
+- FFNOVA original-game recovery run 52510221758 is checking out the
+  exact original Free Fire 1.62.2 ARMv7 inputs and building the same
+  engine commit before its recovery stage.
+- These runs were in progress at checkpoint creation. No successful
+  build or new-game recovery result is claimed for d250182 yet.
+- The earlier FFNOVA run pinned to 0f46cb97777b87627297f70c01ce8a155e7cc4bb
+  is stale and must not be used as evidence for the corrected code.
+- PR #41 remains draft and unmerged. Main workflow currently pins
+  the candidate commit for the explicit recovery experiment only.
+  No merge or production deployment was performed.
+
+Next actions
+1. Poll CI runs 52510195292 and 52510203992. Confirm full solution
+   build and complete tests pass for d250182. If a new build error
+   appears, inspect decoded logs and fix only that exact cause.
+2. Poll FFNOVA recovery run 52510221758. Require engine build and
+   actual original-game recovery before inspecting the MoveNext report.
+3. Inspect the new iterator--LoadGameProcess-c--Iterator3-MoveNext
+   quality JSON and decompiled body. Required evidence:
+   raw_pointer_dereferences=0; no unsafe table dereference; seven
+   validated state branches; index > 6 still takes original fallback;
+   no regressions in other bootstrap methods.
+4. If table recognition fails, inspect the exact decoded instruction
+   operands and original ELF table bytes. Do not remove warnings by
+   broad suppression or synthetic test substitutes.
+5. Continue the remaining original bootstrap blockers only after this
+   method's result is known. Current Run #34 blocker inventory remains
+   authoritative until the new real-game audit supersedes it.
+6. Keep Unity integration/device validation as a distinct phase:
+   original scenes/prefabs/GUIDs, script/component bindings, Unity
+   2018.4.11f1 compile, Play Mode, Android ARMv7 APK, physical-device
+   boot to original FrontEnd/lobby.
+
+Validation boundary
+- The Run #34 factory improvement remains confirmed:
+  GCommon.GameEngine::LoadGameProcess = CLEAR_STATIC_SCREEN with all
+  recorded safety counters zero.
+- The ARMv7 switch rewrite remains experimental until a fresh
+  real-game recovery audit confirms all seven targets and removes the
+  raw-pointer finding from MoveNext.
+- No original lobby boot, investor playable APK, Unity runtime,
+  Garena login, online session or multiplayer has been verified.
+
+END CHECKPOINT #127
+======================================================================

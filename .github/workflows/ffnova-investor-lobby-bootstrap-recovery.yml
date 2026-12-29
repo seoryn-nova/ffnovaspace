@@ -50,14 +50,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 26e996be1194ed410ccda15c9b8e0d259946674f
+          ref: 269593f7ea61f49d3a6218811850fde318fd9e25
           path: mc2il
 
-      - name: Verify and build combined ARMv7 lobby-bootstrap candidate with exception + class-init + exact value-box helper
+      - name: Verify and build combined ARMv7 lobby-bootstrap candidate with exception + both-polarity class-init + exact value-box helper and LoadPreload native target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "26e996be1194ed410ccda15c9b8e0d259946674f"
+          test "$(git -C mc2il rev-parse HEAD)" = "269593f7ea61f49d3a6218811850fde318fd9e25"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling
@@ -342,6 +342,7 @@ jobs:
           MoveNext-79DD8C-field-check-7593B8:0x007593B8:192
           MoveNext-79DD8C-post-check-79E194:0x0079E194:192
           MoveNext-79DD8C-copy-or-access-57F238:0x0057F238:192
+          LoadPreloadResource-CallTarget-57F0DC:0x0057F0DC:192
           EOF
           # Resolve helper function boundaries from the real ARM.exidx table.
           # PREL31 entries are decoded from the original ELF; never infer
@@ -429,6 +430,7 @@ jobs:
               "79dd8c_field_check_7593B8": 0x007593B8,
               "79dd8c_post_check_79E194": 0x0079E194,
               "79dd8c_copy_or_access_57F238": 0x0057F238,
+              "load_preload_helper_57F0DC": 0x0057F0DC,
           }
           result = {
               "source": exidx_source,

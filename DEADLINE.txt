@@ -7611,3 +7611,65 @@ Next actions:
 
 END CHECKPOINT #111
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #112 — ORIGINAL-GAME SZARRAYNEW RECOVERY VERIFIED; ISINST FOLLOW-UP
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #15 — original Free Fire 1.62.2 recovery
+- FFNOVA workflow run 52426355983 completed SUCCESS. Artifact ID 18105611553
+  (7,088,155 bytes) is `ffnova-investor-lobby-bootstrap-1-62-2`, downloaded
+  locally as `/mnt/data/ffnova-investor-lobby-bootstrap-run15-arraynew.zip`.
+- The exact original binary and metadata SHA-256 checks passed:
+  libil2cpp.so = a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2;
+  global-metadata.dat = 072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69.
+- Audit totals: 86,752/86,752 method definitions audited; 106 generated targeted
+  CIL bodies; 0 NotImplemented instructions; 0 CIL stack-audit failures; 36
+  methods with analysis warnings; 0 missing audit entries. This remains targeted
+  lobby-bootstrap recovery, not whole-game recovery.
+- Native ARMv7 method dump exited 0. The Run #15 recovery log confirms
+  `MC2IL_ARMV7_SZARRAY_NEW` resolved to 0x007A3B9C from five independent
+  original COWGameEntry callers (Awake, Start, RefreshPrezEnable,
+  OnApplicationQuit, OnApplicationPause).
+- The recovery audit contains zero `CALL_TARGET_UNRESOLVED` warnings for
+  0x007A3B9C. Decompiled COWGameEntry.Start now emits `new string[8]` instead
+  of the previous null placeholder. This verifies the array-allocation recovery.
+- COWGameEntry.Start is still statically BLOCKED: four stack-category mismatch
+  comments, eight Unsafe.Read calls, and eight raw pointer dereferences remain.
+  COWGameEntry.Awake and RefreshPrezEnable also remain blocked. The run did
+  not compile Unity, launch PlayMode, build an APK, or boot Android.
+
+Next blocker: Object::IsInst
+- Run #15 still had 18 unresolved `il2cpp_vm_object_is_inst` calls, including
+  repeated calls in COWGameEntry.Start, ConfigDataManager, GameEngine.LoadAndRun
+  and UIBaseController.CreateView. The engine had found the target at 0x0079E0CC
+  but KeyFunctionRecovery did not lower it.
+- Experimental MC2IL branch `ffnova-szarraynew-recovery-20261229` now includes
+  a follow-up change to translate the native object-is-instance helper into
+  typed ISIL `OpCode.IsInstance`, which the IL generator emits as CIL `isinst`.
+  Commit: 965ecf3ef1320ec49a9b0e9ddbe22c3df1b45338.
+- MC2IL CI run 52427062317: solution build succeeded; full tests were still
+  running at checkpoint creation. No test result is claimed yet.
+- FFNOVA draft PR #12 was updated to pin the same new engine commit. Its real
+  original-game workflow run 52427278049 started; the build step was in progress
+  at checkpoint creation. No Run #16 recovery result is claimed yet.
+- MC2IL PR #41 and FFNOVA PR #12 remain draft/unmerged. Keep them unmerged until
+  the real-game Run #16 audit confirms `isinst` translation and stable newarr
+  output. The original scenes and assets remain intact; only match-entry
+  controls/actions may later be gated for the investor build.
+
+Next actions:
+1. Confirm MC2IL run 52427062317 completes with build and all tests passing.
+2. Inspect FFNOVA run 52427278049, its artifact and logs; check whether the
+   18 Object.IsInst unresolved warnings disappear and whether Start's four
+   stack mismatches and eight raw pointer reads change.
+3. Continue with remaining runtime-helper and IL2CPP layout issues in
+   COWGameEntry.Start/Awake, GameEngine.LoadAndRun, ConfigDataManager, and
+   the resource-loading iterators.
+4. Do not claim an investor-ready lobby, Unity integration, APK, native auth,
+   or device boot until those steps are independently verified.
+
+END CHECKPOINT #112
+======================================================================

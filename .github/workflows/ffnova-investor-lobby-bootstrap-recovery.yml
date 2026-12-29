@@ -10,6 +10,14 @@ on:
       - 'Tools/RecoveryAudit/dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_audit_recovered_method.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffnova-investor-lobby-bootstrap-recovery.yml'
+      - 'Tools/RecoveryAudit/audit_recovered_method.py'
+      - 'Tools/RecoveryAudit/dump_armv7_method.py'
+      - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
+      - 'Tests/RecoveryAudit/test_audit_recovered_method.py'
   workflow_dispatch:
 
 permissions:

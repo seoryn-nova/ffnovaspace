@@ -7740,3 +7740,95 @@ Next actions:
 
 END CHECKPOINT #113
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #114 — UNITY 2018.4 ARMV7 RGCTX OFFSET AND GENERIC ISINST RECOVERY
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #17 verified improvement
+- FFNOVA Run #17 (Actions run 52428310226) completed SUCCESS; artifact
+  18104409155. Original game input SHA checks passed. The audit covered
+  86,752/86,752 definitions, generated 106 targeted CIL bodies, and recorded
+  zero NotImplemented instructions, zero CIL stack audit failures, zero
+  missing audit entries, and native ARMv7 dump exit 0.
+- Typed IsInstance conversion using array element-class provenance fixed the
+  eight `il2cpp_vm_object_is_inst` calls in COWGameEntry.Start. Total unresolved
+  calls fell from 18 to 6. The remaining six were grouped into three generic
+  methods: ConfigDataManager.ParseCSV, ConfigDataManager.LoadScriptObject,
+  and UIBaseController.CreateView.
+- Start still had four stack-category mismatch comments and eight Unsafe.Read
+  / raw pointer paths; no Unity compile or runtime launch is implied.
+
+Run #18 original-game native diagnostic windows
+- FFNOVA Run #18 (Actions run 52428521012) completed SUCCESS; artifact
+  18105743237, local `/mnt/data/ffnova-investor-lobby-bootstrap-run18-native-targets.zip`.
+- Extra raw windows were collected around 0x0078F670, 0x0078F71C,
+  0x0079068C, 0x00790DD8, and 0x0075B2C8. These are bounded diagnostic
+  windows, not asserted function boundaries.
+- 0x00790DD8 window contains exception-type strings including
+  ArrayTypeMismatchException, EntryPointNotFoundException and DllNotFoundException.
+  0x0079068C appears to participate in a shared exception/type helper path;
+  do not assign a more specific role without further evidence.
+- 0x0078F670, 0x0078F71C and 0x0075B2C8 were not reliably decodable from
+  the saved windows; they remain unresolved and must not be guessed.
+- ARM disassembly of original generic methods directly proves MethodInfo +0x18
+  points to RGCTX data on this exact Unity 2018.4 / metadata 24.1 ARMv7 game:
+  ParseCSV<T> saves its MethodInfo pointer in R5, executes `ldr r0,[r5,#24]`,
+  and reads RGCTX slots at offsets 0, 4 and 8. UIBaseController.CreateView<T>
+  and ConfigDataManager.LoadScriptObject<T> also load `[MethodInfo,#24]`.
+
+MC2IL changes now staged and CI-verified
+- Experimental branch remains `ffnova-szarraynew-recovery-20261229`.
+- Commit `89be27a67abb94c2232d4e7aea0b346580540342` introduces a narrowly
+  versioned RGCTX offset: ARM32 + metadata 24.1 -> 0x18; other ARM32 metadata
+  versions retain 0x1C; ARM64 retains 0x38.
+- Commit `3210214e1dd65f03ceda4f0d0fa0ad21cf84580c` adds a conservative
+  `Object.IsInst` fallback for methods with exactly one method generic
+  parameter and no generic declaring-type parameters. It traces the class
+  pointer back to the hidden MethodInfo+0x18 RGCTX pointer; multi-parameter
+  generic methods are deliberately left unresolved rather than guessed.
+- Commit `c54be353d8edd6dd0974b58d6270776465a1e831` added offset regression
+  tests. First CI attempts failed because the test file omitted the
+  `MC2IL.Core.Analysis` namespace import; corrected in commit
+  `0f23cbed6b7d2a8c63c17cdf5e0924d45f405540`.
+- Latest MC2IL CI Run 52429998687 completed SUCCESS on commit 0f23cbed:
+  solution build succeeded; 560 tests total; 559 passed; 0 failed; 1 skipped.
+- MC2IL PR #41 remains draft/unmerged:
+  https://github.com/seoryn-nova/MC2IL-NOVA/pull/41.
+
+FFNOVA Run #19
+- FFNOVA draft PR #12 was updated to pin engine commit
+  `0f23cbed6b7d2a8c63c17cdf5e0924d45f405540` in both checkout and SHA guard.
+- Latest FFNOVA workflow commit: `1c42cab9f7ab4d74565a0a7ee165de450757fe24`.
+- Real original-game recovery Run #19 is Actions run 52430523851, queued as of
+  this checkpoint. No result is claimed yet.
+- The workflow retains exact source input hash checks, targeted audit and
+  native dump, and extra ARMv7 diagnostic windows from Run #18.
+- FFNOVA PR #12 remains draft/unmerged:
+  https://github.com/seoryn-nova/ffnovaspace/pull/12.
+
+Remaining blockers
+- The six generic `Object.IsInst` call sites must be re-audited after the
+  RGCTX +0x18 correction and single-generic-parameter fallback.
+- COWGameEntry.Start stack mismatches, raw pointer reads and other unresolved
+  native helpers remain. GameEngine.LoadAndRun, loading iterators,
+  ResourceManager, UIBaseScene and UIBaseController still need dependency
+  binding and runtime correctness work.
+- Original scenes/assets remain untouched; intended investor gating is only
+  match-entry controls/actions. Do not delete gameplay sources or assets.
+- No Unity Editor compile, PlayMode execution, Android APK, device boot, native
+  login, or functioning original FrontEnd lobby has been verified.
+
+Next actions:
+1. Inspect Run #19, especially the six remaining Object.IsInst warnings and
+   emitted CIL/C# for ParseCSV<T>, LoadScriptObject<T>, and CreateView<T>.
+2. If generic type resolution succeeds, re-check whether RGCTX loads and raw
+   pointer operations are now symbolic; continue with the most frequent exact
+   unresolved runtime helper targets and COWGameEntry static/layout reads.
+3. Keep both draft PRs unmerged until the original-game recovery audit and
+   a later Unity/Android runtime demonstration independently validate the path.
+
+END CHECKPOINT #114
+======================================================================

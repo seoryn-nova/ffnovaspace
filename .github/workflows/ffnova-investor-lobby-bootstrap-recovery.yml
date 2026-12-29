@@ -347,7 +347,7 @@ jobs:
           from pathlib import Path
 
           binary = Path("MC2IL_Input/libil2cpp.so").read_bytes()
-          if binary[:4] != b"\\x7fELF" or binary[4] != 1 or binary[5] != 1:
+          if binary[:4] != b"\x7fELF" or binary[4] != 1 or binary[5] != 1:
               raise SystemExit("Expected ELF32 little-endian ARM input")
           shoff = struct.unpack_from("<I", binary, 32)[0]
           shentsize = struct.unpack_from("<H", binary, 46)[0]
@@ -362,7 +362,7 @@ jobs:
           sections = {}
           for header in headers:
               name_offset = header[0]
-              name = names[name_offset:names.find(b"\\x00", name_offset)].decode("ascii", "replace")
+              name = names[name_offset:names.find(b"\x00", name_offset)].decode("ascii", "replace")
               sections[name] = header
           exidx = sections.get(".ARM.exidx")
           if exidx is None:
@@ -412,12 +412,12 @@ jobs:
               if exact and span and 0 < span <= 8192:
                   extra_ranges.append(f"MoveNext-ExidxFunction-{target:06X}:0x{start:08X}:{span}")
           Path("lobby-bootstrap/native/helper-exidx.json").write_text(
-              json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+              json.dumps(result, indent=2) + "\n", encoding="utf-8")
           if extra_ranges:
               with Path("lobby-bootstrap/native/ranges.txt").open("a", encoding="utf-8") as stream:
-                  stream.write("\\n".join(extra_ranges) + "\\n")
+                  stream.write("\n".join(extra_ranges) + "\n")
           print(json.dumps(result, indent=2))
-          print("EXIDX_FUNCTION_RANGES", *extra_ranges, sep="\\n")
+          print("EXIDX_FUNCTION_RANGES", *extra_ranges, sep="\n")
           PY
           mapfile -t ranges < lobby-bootstrap/native/ranges.txt
           args=()

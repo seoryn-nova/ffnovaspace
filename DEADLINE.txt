@@ -8613,3 +8613,91 @@ Validation boundary
 
 END CHECKPOINT #124
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #125 — RUN #33 TRACE: MERGED CALL-BLOCK NULL THROW FIX
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Run #33 original-game recovery
+- FFNOVA recovery workflow Run #33: 52505857934 completed SUCCESS.
+- Workflow head: 1b9e6110235d09dbb9f0d5bef327a71c884b2687.
+- Artifact ID: 18137008655; SHA-256:
+  9c3b6cd6c35e9468daf135c93c379df141b7579de003ba551a9232085ce2516e.
+- The actual Free Fire 1.62.2 ARMv7 inputs passed hash checks; engine
+  build, exact filename tests, original-game recovery, independent
+  decompilation, critical method audits, native byte preservation and
+  artifact upload all succeeded.
+
+Important Run #33 audit facts
+- COWGameEntry.Start remains CLEAR_STATIC_SCREEN with zero reported
+  stack mismatches, unsafe reads/writes, null dereferences and raw
+  pointer dereferences.
+- COWGameEntry.Awake remains BLOCKED: 1 Unsafe.Read, 2 raw-pointer
+  dereferences; stack mismatches remain zero.
+- COWGameEntry.RefreshConfigData remains BLOCKED: 7 stack mismatches,
+  4 unsafe reads, 7 raw-pointer dereferences.
+- COWGameEntry.RefreshPrezEnable remains BLOCKED: 2 stack mismatches
+  and 1 unsafe read.
+- GameEngine.Awake remains CLEAR_STATIC_SCREEN.
+- GameEngine.LoadGameProcess remains BLOCKED by 1 unsafe write.
+- GameEngine.LoadPendingGame remains BLOCKED: 1 stack mismatch,
+  1 unsafe read and 5 raw-pointer dereferences.
+- ResourceManager.Init remains BLOCKED: 1 stack mismatch,
+  1 unsafe read and 4 raw-pointer dereferences.
+- UIBaseController.Awake and UIOpen each remain BLOCKED with
+  1 unsafe read and 2 raw-pointer dereferences.
+- Iterator MoveNext for LoadGameProcess still has 1 raw-pointer
+  dereference (state dispatch table) requiring layout validation.
+
+Run #33 exact LoadGameProcess trace diagnosis
+- Original ARMv7 factory at VA 0x01F64310 contains a null branch after
+  iterator allocation. The null path calls unresolved helper 0x0078F71C,
+  then emits a write through address 8, then calls the helper again.
+- MC2IL's call-block merging combined multiple calls and intervening
+  instructions into one block. Late null-throw recovery inspected only
+  the final call in the block, recognizing the later helper call while
+  leaving the earlier unsafe write in the generated body.
+- Trace proves the incoming branch and zero argument; after type
+  propagation it resolves the checked reference as
+  GCommon.GameEngine+<LoadGameProcess>c__Iterator3. This is not a
+  speculative address-only rewrite.
+
+Implemented candidate fix
+- MC2IL-NOVA commit acb6f6b7d4c90eec70a77afd0347a9aad36aa49f changes
+  late null-throw recovery to inspect calls in each merged block in
+  execution order, retain the exact zero-argument and branch/type proof,
+  rewrite the earliest proven helper call to Throw, and stop scanning
+  that block because following instructions are unreachable.
+- FFNOVA PR branch workflow pinned this exact engine commit in commit
+  05677d39da6d4cff8d3b9b3eb65793e2b5e7ebb5.
+- Validation in progress at checkpoint creation:
+  MC2IL CI runs 52507642133 and 52507631274;
+  FFNOVA original-game recovery Run #34 is 52507657324.
+- Do not claim the unsafe write is fixed until Run #34 audit confirms
+  LoadGameProcess unsafe_write_calls becomes zero and its generated C#
+  no longer contains the invalid address-8 write.
+
+Next actions
+1. Wait for MC2IL CI build/tests and FFNOVA Run #34 to finish.
+2. Inspect Run #34 trace and quality JSON. Confirm the earliest helper
+   call becomes Throw and the unsafe write disappears; verify no other
+   critical methods regress.
+3. If successful, proceed to the remaining Awake, RefreshConfigData,
+   RefreshPrezEnable, LoadPendingGame, ResourceManager.Init and
+   UIBaseController blockers using original ARM evidence.
+4. Continue full Unity project integration only after bootstrap recovery
+   is coherent: preserve original scene/prefab GUIDs and metadata,
+   bind scripts/components, compile in Unity 2018.4.11f1, Play Mode,
+   then Android build and device test.
+5. Keep PR #12 and PR #41 draft/unmerged; no production deployment.
+
+Validation boundary
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online match is verified.
+- The investor lobby is not yet demonstrated as playable. Preserve the
+  real Free Fire 1.62.2 lobby; do not replace it with a mock.
+
+END CHECKPOINT #125
+======================================================================

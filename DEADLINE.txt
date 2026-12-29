@@ -8227,3 +8227,94 @@ Next actions:
 
 END CHECKPOINT #119
 ======================================================================
+
+======================================================================
+CHECKPOINT #120 — ORIGINAL LOBBY STARTUP DIAGNOSTICS AND STATIC-FIELD FIX
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Original Free Fire 1.62.2 recovery evidence
+- FFNOVA original-input workflow Run #23 (52468458309) completed SUCCESS.
+  The exact original libil2cpp.so and global-metadata.dat hash checks passed.
+  COWGameEntry.Start reached CLEAR_STATIC_SCREEN with zero unsafe reads,
+  zero stack-category mismatches and zero raw-pointer dereferences.
+- FFNOVA original-input workflow Run #24 (52469708673) completed SUCCESS.
+  COWGameEntry.Awake improved from the prior audit's 3 stack mismatches and
+  6 raw-pointer dereferences to 2 stack mismatches and 4 raw-pointer
+  dereferences; one unsafe read remains. Start remained CLEAR_STATIC_SCREEN.
+- FFNOVA original-input workflow Run #25 (52470654885) completed SUCCESS
+  using the exact original game inputs. The cctor analysis removed 83 verified
+  class-initialization guards in COWGameEntry.RefreshConfigData and 43 in
+  Awake. The remaining RefreshConfigData audit is still BLOCKED:
+    stack_category_mismatches = 175
+    unsafe_read_calls = 4
+    raw_pointer_dereferences = 18
+  Awake remains BLOCKED at 2 / 1 / 4 (stack mismatches / unsafe reads /
+  raw-pointer dereferences). Start remains CLEAR_STATIC_SCREEN.
+- These are recovery/decompilation audit results only. They are not proof that
+  Unity has launched the original FrontEnd or that a playable lobby exists.
+
+MC2IL changes in ffnova-szarraynew-recovery-20261229
+- Commit 4988a5069c77738f7b769c63f80e97f1bccb6e03 added a narrow alternate
+  Unity 2018.4 / metadata 24.1 ARMv7 cctor flag recognizer for the real
+  halfword form [Il2CppClass + 0xBE] & 0x0200. It requires the verified
+  Free Fire 1.62.2 Class::Init helper fingerprint and includes positive and
+  negative safety tests. Its MC2IL CI completed successfully (562 passed,
+  0 failed, 1 skipped).
+- Commit 55e3b25535d2aa8494894a5c54decd623116c8d9 added bounded cctor
+  diagnostics for Awake and RefreshConfigData. Run #25 showed 83 removals in
+  RefreshConfigData, while preserving explicit counts for rejected patterns.
+- Commit bded1427e4947261288f436f5106e37003263eac added static-field trace
+  targets for Awake and RefreshConfigData.
+- Commit 94c06032897713e324307239f8e1a8b8af2b39f2 added a restricted ARMv7
+  static-field address fold in MetadataResolver. It folds an indexed memory
+  operand only if its base is already typed as StaticFieldStorageTypeAnalysisContext,
+  the index has an unambiguous immediate producer, the value is nonnegative,
+  and the scale is unshifted (0 or 1). Ordinary object bases, dynamic indices
+  and unsupported scales remain untouched.
+- Commit 4cede444134dc97df9ae74ec6821fe7574dc93f7 added four tests for the
+  static-field index fold. The following test-only failures were isolated:
+  the ARM instruction fixture initially had incorrect byte order, then the
+  isolated method lacked an ApplicationAnalysisContext for its BL call.
+- Commit 155a3732a1e2f2337133ae5cc7c57f7daa4c712b corrected the little-endian
+  ARM byte fixture. Commit 435e293bc4d12c34490f6a78ba4569e567b23b66 then
+  supplied the standard TestGameLoader application context for the exact
+  ARMv7 guard-lifting test.
+- At checkpoint creation, latest MC2IL build for 435e293 was successful and
+  its full test step was still IN_PROGRESS:
+  https://github.com/seoryn-nova/MC2IL-NOVA/actions/runs/52472632707
+  No passing test result is claimed yet.
+
+Next actions
+1. Finish MC2IL CI run 52472632707 and its pull-request check. Require the
+   complete test suite to pass before pinning the candidate into FFNOVA.
+2. If green, update both exact MC2IL revision references in
+   .github/workflows/ffnova-investor-lobby-bootstrap-recovery.yml on
+   FFNOVA PR branch ffnova-szarraynew-engine-test-20261229 and run original
+   Free Fire 1.62.2 recovery Run #26.
+3. Inspect Run #26 for STATIC_FIELD_INDEX_FOLD records at the proven
+   Il2CppClass::static_fields offsets (including the 0x1D14 ResourceIDDef
+   access), resolved managed static fields, and changes to
+   RefreshConfigData's 175 / 4 / 18 blockers. Do not assume the fold worked
+   until the actual original-game recovery log and quality JSON confirm it.
+4. Investigate Awake's two remaining stack mismatches, one unsafe read and
+   four raw-pointer dereferences. The native method also contains a special
+   frame-rate-dependent Il2CppClass halfword test near native VA 0x00A11CEC;
+   it is distinct from the repeated byte cctor guard and must be modeled
+   without changing branch semantics.
+5. Continue the managed startup dependency chain: GameEngine iterators,
+   ConfigDataManager, ResourceManager, UIBaseScene and UIBaseController;
+   restore verified source files and GUID/meta identities before Unity binding.
+6. Keep the original scenes/assets and gate only match-entry actions for the
+   investor build. Do not substitute a synthetic lobby.
+
+Investor/runtime validation status
+- MC2IL PR #41 and FFNOVA PR #12 remain draft/unmerged.
+- No Unity 2018.4.11f1 Editor compile, Play Mode run, Android APK, physical
+  device boot to Launcher -> Loading -> original FrontEnd, Garena login or
+  real online match is verified.
+- The investor lobby must not be described as playable until Unity runtime
+  and device boot evidence exists.
+
+END CHECKPOINT #120
+======================================================================

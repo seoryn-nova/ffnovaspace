@@ -9286,3 +9286,70 @@ Validation boundary
 
 END CHECKPOINT #131
 ======================================================================
+
+======================================================================
+CHECKPOINT #132 — 2026-12-29
+======================================================================
+
+ARMv7 diagnostic correction and next original-game run
+- MC2IL commit cb946857973af6a00c0c56f5f47498c4e0e5d455 removes the
+  unsafe Capstone ShiftValue getter from general register operand
+  diagnostics. Strict LSL #2 matching remains explicit.
+- Full MC2IL CI run 52521218857 completed SUCCESS (solution build and
+  tests) for cb946857.
+- MC2IL commit 0c527d832147760566288d5fcd8f70ac03713acd adds a precise
+  topology trace for LoadPendingGame depth-failure and membership-
+  failure successor blocks, including block IDs, predecessor/successor
+  IDs and each block's instruction list.
+- Full MC2IL CI run 52521572468 completed SUCCESS (solution build and
+  tests) for 0c527d83.
+- FFNOVA main workflow commit f99039f24edefb340f117beb91940e4e0b9d8b35
+  now pins the exact engine commit 0c527d832147760566288d5fcd8f70ac03713acd
+  for the original Free Fire 1.62.2 bootstrap recovery.
+- New original-game workflow runs: 52522274262 and 52522274165.
+  Both were queued at checkpoint creation.
+- Prior Run #48 remains the last completed real-game baseline:
+  LoadPendingGame's strict cast rewrite was rejected because the
+  depth-failure and membership-failure blocks were not the same block.
+  The method remains BLOCKED (1 stack mismatch, 1 unsafe read,
+  5 raw-pointer dereferences). This was an intentional safety rejection.
+- Prior Run #48 MoveNext report was a false CLEAR_STATIC_SCREEN due the
+  ShiftValue diagnostic exception described in checkpoint #131.
+  The new cb946857 fix is now included in engine commit 0c527d83.
+  Do not claim MoveNext fixed until generated C# contains all seven
+  valid case branches and the original >6 fallback.
+
+Next actions
+1. Poll FFNOVA runs 52522274262 and 52522274165. Inspect the exact
+   CAST_FAILURE_TOPOLOGY trace to determine whether both failure
+   routes share a later helper block or use separate linear prefixes.
+2. Verify MoveNext decompilation no longer throws the Capstone
+   ShiftValue diagnostic exception. Audit its generated C# for seven
+   real switch cases and selector >6 fallback; do not rely only on
+   a zero-count quality label.
+3. Based on observed block IDs, implement only a proven CFG rewrite:
+   preserve the BaseGame success path, bypass only pure setup prefixes,
+   converge both native failure routes at a verified common failure
+   block, and replace the proven helper chain with Throw(
+   System.InvalidCastException). Never accept an arbitrary similar
+   method or helper sequence.
+4. Re-run full original 1.62.2 recovery after every engine fix and inspect
+   LoadPendingGame, MoveNext and all other critical startup methods.
+5. Continue remaining bootstrap blockers using actual ARM evidence:
+   COWGameEntry Awake/config methods, ResourceManager.Init,
+   UIBaseScene.Init, UIBaseController lifecycle and load iterators.
+6. Keep PR #41 and all experiments unmerged; no production deployment.
+   No mock lobby. Unity/device runtime remains a separate required phase.
+
+Validation boundary
+- Confirmed: MC2IL build and tests passed at cb946857 and 0c527d83.
+- Confirmed: Run #48's intended cast rewrite was rejected safely because
+  the failure-block topology did not match its strict assumption.
+- Pending: new original-game CFG topology diagnostics and MoveNext
+  verification using commit 0c527d83.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online match is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #132
+======================================================================

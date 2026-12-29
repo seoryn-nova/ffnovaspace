@@ -9562,3 +9562,120 @@ Current investor-lobby validation boundary
 
 END CHECKPOINT #134
 ======================================================================
+
+======================================================================
+CHECKPOINT #135 — 2026-12-29
+======================================================================
+
+Combined ARMv7 switch and cast-failure correction — CI validated
+- Latest PR #41 candidate:
+  65fa049dd5dc0b5bfac94fe34b85ca8703a19f47
+- Full MC2IL build and tests completed SUCCESS:
+  push run 52525181247; PR run 52525192500.
+- The candidate combines the ARMv7 word-offset switch recognition/
+  lowering work with the strict original Free Fire 1.62.2
+  InvalidCastException failure-path rewrite.
+- The latest cast-path join change was based on Run #50 CFG evidence:
+  the success edge starts at block 34, the native helper chain begins
+  at block 8, and both reach the true shared join at block 12, while
+  the null-instance path also reaches block 12. The earlier version
+  incorrectly treated block 34 as the join and safely rejected block 12
+  as an unexpected side entry.
+- Commit edf9505a5ab6e7bf52f0dd82325d54346941c48 finds the actual
+  shared join along bounded success and failure paths.
+- Commit 65fa049dd5dc0b5bfac94fe34b85ca8703a19f47 allows only explicit
+  Jump terminators that target the verified sole successor. It still
+  requires pure local Moves on the success prefix, a bounded linear
+  failure prefix, the four original native helper calls, exact
+  InvalidCastException type resolution, and proven exception factory/
+  raise/cleanup argument and message-storage data flow.
+- PR #41 remains OPEN / DRAFT / UNMERGED. No merge or deployment.
+
+New original-game validation run started
+- FFNOVA main workflow commit:
+  319beba6c4d80a59dbe022be05078239f39631aa.
+- The workflow now pins engine commit
+  65fa049dd5dc0b5bfac94fe34b85ca8703a19f47 in both its checkout
+  and SHA assertion steps.
+- Original Free Fire 1.62.2 recovery Run #51:
+  52525976308 — QUEUED at checkpoint creation.
+- Sibling Unity project-structure validation run:
+  52525976178 — QUEUED; it is not the game-recovery run.
+- Do not claim the combined fix works until Run #51 finishes the actual
+  original-game recovery and its independent decompilation/critical
+  method audit.
+
+What Run #51 must prove
+1. LoadPendingGame:
+   - exact BaseGame isinst/managed type test on the success path;
+   - shared native failure helper continuation replaced with
+     Throw(System.InvalidCastException);
+   - null-Activator path remains distinct and correct;
+   - only the four exact helper calls and their proven warnings removed;
+   - stack mismatches, unsafe reads and raw pointer dereferences are
+     zero in the audited method.
+2. LoadGameProcess iterator MoveNext:
+   - actual ARMv7 word-offset table recognized from read-only ELF bytes;
+   - all seven entries map to decoded in-method destinations;
+   - original selector > 6 path still reaches the native fallback;
+   - generated C# shows all seven states and fallback;
+   - no unsafe reads/writes/raw pointers or stack mismatches remain.
+3. Check other bootstrap methods for regressions and preserve exact
+   native machine-code bytes in the evidence artifact.
+
+Latest completed actual-game baseline — Run #50
+- Run #50 ID 52524182381 completed SUCCESS as an audit workflow,
+  using engine 4f014cb11d2fd4b461bb424a15109a6bc3183a49.
+- Artifact ID 18144294573; SHA-256
+  afc1d05d6c44e8ac9abeecf6fc7b43fd9915bacc8081ba0222629b7707acc44d.
+- Downloaded evidence archive:
+  ffnova-investor-lobby-bootstrap-run50.zip.
+- LoadPendingGame remained BLOCKED:
+  1 stack mismatch, 1 unsafe read, 5 raw pointer dereferences,
+  zero unsafe writes.
+- MoveNext remained BLOCKED:
+  20 stack mismatches, 9 unsafe reads, 1 unsafe write,
+  56 raw pointer dereferences.
+- Run #50's join rejection was safe and did not modify native cast
+  helper semantics. The above results remain the baseline until Run #51
+  supersedes them.
+
+Latest remaining bootstrap blockers from Run #50
+- COWGameEntry.Awake: 1 unsafe read, 2 raw pointers.
+- RefreshConfigData: 7 stack mismatches, 4 unsafe reads, 7 raw pointers.
+- RefreshPrezEnable: 2 stack mismatches, 1 unsafe read.
+- LoadPreloadResource iterator MoveNext: 30 stack mismatches,
+  6 unsafe reads, 26 raw pointers.
+- UIBaseController.Awake: 1 unsafe read, 2 raw pointers.
+- UIBaseController.CreateView: 1 unsafe read, 2 raw pointers,
+  1 null dereference.
+- UIBaseController.UIOpen: 1 unsafe read, 2 raw pointers.
+- UIBaseScene.Init: 1 unsafe read, 2 raw pointers.
+
+Next actions
+1. Poll Run #51 (52525976308); distinguish its game recovery job
+   from sibling Unity structure run 52525976178.
+2. Download and inspect the complete Run #51 artifact:
+   LoadPendingGame quality/source, MoveNext quality/source, exact
+   switch diagnostic trace, recovery audit and native dumps.
+3. If either method remains blocked, inspect the exact new report and
+   trace. Make one evidence-based correction, run full CI, then rerun
+   original Free Fire 1.62.2 recovery. Do not suppress warnings or
+   substitute synthetic tests for game-based validation.
+4. Continue other startup blockers from original ARM evidence, then
+   integrate original scenes/prefabs/GUIDs, compile in Unity 2018.4.11f1,
+   Play Mode, Android ARMv7 build and physical-device original lobby test.
+5. Keep PR #41 draft/unmerged. No production deployment. No mock lobby.
+   No investor playable-build claim until Unity/device tests pass.
+
+Validation boundary
+- Confirmed: MC2IL build and full tests passed at candidate 65fa049.
+- Pending: Run #51 actual original Free Fire 1.62.2 validation of both
+  LoadPendingGame cast recovery and LoadGameProcess switch recovery.
+- Run #50 is static recovery/audit only, not a Unity runtime test.
+- No Unity Editor compile, Play Mode, Android APK, physical-device boot
+  to original FrontEnd/lobby, Garena login or online session is verified.
+- No investor-ready playable build is verified.
+
+END CHECKPOINT #135
+======================================================================

@@ -11,6 +11,7 @@ if not exist "%UNITY_EDITOR%" (
 )
 
 if not exist "%~dp0Builds" mkdir "%~dp0Builds"
+if exist "%~dp0Builds\FFNOVA-Investor-Lobby.apk" del /q "%~dp0Builds\FFNOVA-Investor-Lobby.apk"
 
 echo.
 echo FFNOVA - INVESTOR LOBBY PREVIEW

@@ -8886,3 +8886,91 @@ Validation boundary
 
 END CHECKPOINT #127
 ======================================================================
+
+
+======================================================================
+CHECKPOINT #127 — 2026-12-29
+======================================================================
+
+Run #34 completed original-game evidence
+- FFNOVA workflow run 52507657324 completed SUCCESS.
+- Original Free Fire 1.62.2 ARMv7 input hashes, engine build,
+  bootstrap recovery, independent type decompilation, method audit,
+  native byte preservation and artifact upload all passed.
+- Artifact: ffnova-investor-lobby-bootstrap-run34.zip
+  GitHub artifact ID: 18139730277
+  SHA-256: df25ce222bbfd22552329cfb9ea84ff30ac583ff05ec1e24bf6c5d33d858b07b
+- GameEngine::LoadGameProcess quality is CLEAR_STATIC_SCREEN with
+  all audit counters zero. This validates that the prior merged-call
+  null-throw fix removed the invalid address-8 write.
+- This remains source recovery evidence only; Unity execution and
+  original lobby boot are not verified.
+
+New blocker analysis: class hierarchy checks
+- Run #34 evidence shows GameEngine::LoadPendingGame blocked by
+  one stack category mismatch, one Unsafe.Read and five raw-pointer
+  dereferences.
+- Exact original ISIL in source/IsilDump/Assembly-CSharp/GCommon/GameEngine.txt
+  confirms Unity 2018.4 / IL2CPP metadata 24.1 / ARMv7 class test:
+  object klass at object+0, typeHierarchyDepth at +0xB8,
+  typeHierarchy pointer at +0x64, 32-bit entries, depth index * 4,
+  ancestor loaded at hierarchy + depth*4 - 4.
+- Native LoadPendingGame body at VA 0x01F640F4 confirms:
+  LDRB depth at [class,#0xB8], CMP actual/target depth,
+  LDR hierarchy at [class,#0x64], LSL #2, LDR ancestor [ptr,#-4],
+  compare ancestor to typeof(GCommon.BaseGame), branch to match.
+- ResourceManager::Init shows the same class layout for
+  UnityEngine.AssetBundleManifest, with two extra boolean Not
+  instructions after the class equality comparison. It is not yet
+  included in the first narrowly-scoped rewrite.
+
+Experimental MC2IL change
+- Created branch:
+  ffnova-armv7-class-hierarchy-20261229
+- Commit:
+  3db97c4174d3857ce74b52bd129fdfc394c65e73
+- File: MC2IL.Core/Analysis/ClassHierarchyTestRecovery.cs
+- Existing metadata 29 / ARM64 class-hierarchy recovery remains intact.
+- Added a separate metadata 24.1 / ARMv7 path gated by exact 32-bit
+  Il2CppClass offsets and CFG structure. It requires the object
+  receiver to be a managed reference, a proven non-null predecessor,
+  exact depth comparison and hierarchy loads, a single predecessor
+  membership block, and no live uses of the replaced native locals.
+- The native success branch is inverted around IsInstance's null
+  result; only the original match/miss successors are retained.
+- No diagnostics are suppressed and no warning counters are falsified.
+- MC2IL CI run 52510253573 was queued/in progress when this checkpoint
+  was recorded. Build and tests are not yet confirmed for this commit.
+- No new original-game recovery run has yet validated this branch.
+- Therefore no claim is made that LoadPendingGame or ResourceManager.Init
+  has been fixed.
+
+Next actions
+1. Complete MC2IL CI run 52510253573; correct any compile/test failures.
+2. Pin the validated engine commit in the FFNOVA real-game recovery
+   workflow and run against the exact 1.62.2 binary/metadata inputs.
+3. Inspect LoadPendingGame quality JSON, ISIL and generated C#.
+   Require raw_pointer_dereferences=0 and unsafe_read_calls=0 for the
+   type check, preserve exact match/miss behavior, and check stack
+   mismatch separately. Verify all other startup audit targets for
+   regressions.
+4. Extend the same recovery to ResourceManager.Init only after its
+   extra boolean operations are matched exactly and the first
+   LoadPendingGame conversion is proven against actual game output.
+5. Continue the real startup blockers: COWGameEntry.Awake,
+   RefreshConfigData, RefreshPrezEnable, UIBaseController.Awake/UIOpen,
+   UIBaseScene.Init and iterator state dispatch.
+6. Do not claim a Unity lobby boot or investor-ready APK before
+   Unity 2018.4.11f1 compile, Play Mode, Android ARMv7 build and
+   physical-device validation have completed. Keep PRs unmerged.
+
+Validation boundary
+- Run #34 confirms automated recovery/audit, not game runtime.
+- The ARMv7 class-hierarchy rewrite is experimental and unvalidated
+  against the original game at this checkpoint.
+- No Unity editor compile, Play Mode, Android APK, physical-device
+  original lobby, Garena login, online service or multiplayer session
+  is verified.
+
+END CHECKPOINT #127
+======================================================================

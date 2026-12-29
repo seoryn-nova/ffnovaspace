@@ -7547,3 +7547,67 @@ Date: 2026-12-29 (Africa/Algiers)
 END CHECKPOINT #110
 ======================================================================
 
+
+
+======================================================================
+CHECKPOINT #111 — TEST ARRAY-ALLOCATOR RECOVERY AGAINST ORIGINAL GAME INPUTS
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+- Starting evidence is the completed original-game Run #14 (Actions run
+  52424150524): 86,752/86,752 method definitions audited; 106 targeted CIL
+  bodies generated; 0 NotImplemented instructions; 0 CIL stack-audit failures;
+  37 methods still contain analysis warnings. Native dump exited 0 with 314
+  native method entries. This is not whole-game recovery.
+- Original input hashes were re-verified on the latest experiment workflow:
+  libil2cpp.so =
+  a7adebb15848da7fcb90f8a5ae758fb6ded58772a126c3b1a0b10458cb6921b2;
+  global-metadata.dat =
+  072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69.
+- Run #14 audit showed unresolved calls to 0x007A3B9C in COWGameEntry startup
+  methods. Start's ISIL identifies the result as System.String[] with length 8,
+  but emitted C# currently substitutes null; this blocks trusting Start().
+- Original ARM disassembly confirms 0x007A3B9C is directly called from five
+  independent COWGameEntry methods: Awake, Start, RefreshPrezEnable,
+  OnApplicationQuit and OnApplicationPause. Their call sequences load an array
+  class into R0, set an immediate element count in R1, call the same target,
+  then retain/use R0. A separate method-by-method native grep confirmed these
+  direct targets in the run #14 artifact.
+- MC2IL experiment branch ffnova-szarraynew-recovery-20261229 is based on the
+  currently used known-good engine commit
+  4f248e493bee8c49e55ad7aea10b9c2d84a43012. Its head is
+  3ff2fdf15e3f08d56aace647b3392926057f7a6a. It adds a post-thunk ARMv7
+  fallback requiring at least three independently bounded method anchors
+  before accepting the candidate, and converts only typed SZArray calls to
+  the existing ISIL NewArr instruction. No helper address is hard-coded as
+  the answer.
+- MC2IL PR #41 remains draft/unmerged:
+  https://github.com/seoryn-nova/MC2IL-NOVA/pull/41.
+  Updated engine branch CI build succeeded; 555 tests passed, 0 failed,
+  1 skipped (556 total). The second PR check also completed successfully.
+- FFNOVA PR #12 is a draft/unmerged real-game test:
+  https://github.com/seoryn-nova/ffnovaspace/pull/12.
+  Its first run failed because the workflow still asserted the old engine SHA
+  4f248e... after checkout had moved to the intended experiment SHA; no real
+  recovery ran in that attempt. The branch was corrected to assert the
+  intended 3ff2fdf... SHA, and the native audit step now skips cleanly if the
+  recovery report does not exist.
+- The corrected FFNOVA real-game run is Actions run 52426355983. It was
+  queued as of 2026-12-29; its build/recovery outcome is not yet known.
+- No Unity Editor compile, PlayMode run, Android APK, device boot, Garena login
+  or working original FrontEnd lobby is verified.
+
+Next actions:
+1. Confirm run 52426355983 checks out the intended MC2IL commit, builds it,
+   completes the audit and writes the new recovery artifact.
+2. Inspect the exact decompiled Start/Awake/RefreshPrezEnable output and
+   recovery-audit.json. Require the 0x007A3B9C call sites to become correctly
+   typed newarr instructions and remove the matching unresolved-call warnings.
+3. Use the resulting audit to take the next blocking native/runtime dependency
+   in order: COWGameEntry static/layout reads, GameEngine.LoadAndRun, loading
+   iterators, ResourceManager, UIBaseScene and UIBaseController.
+4. Keep both pull requests draft/unmerged until real input recovery evidence
+   validates them. Preserve original scenes/assets and gate only match entry.
+
+END CHECKPOINT #111
+======================================================================

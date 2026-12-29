@@ -173,7 +173,7 @@ def scope_to_nested_type(source: str, full_type_name: str) -> str:
     for nested_name in parts:
         simple_name = nested_name.rsplit(".", 1)[-1]
         declaration = re.compile(
-            r"\\bclass\\s+" + re.escape(simple_name) + r"(?=\\s|:|\\{)"
+            r"\bclass\s+" + re.escape(simple_name) + r"(?=\s|:|\{)"
         )
         match = declaration.search(scoped)
         if match is None:

@@ -1,5 +1,5 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Candidate engine pin: 4c1b3ab89104dbd29da44285ed0390e7e3fea4da (PR #55 alias-aware ARMv7 iterator recovery candidate; CI build/tests and original-game audit are being verified)
+# Candidate engine pin: 045d95e9eb2f2eb972d5d0a700ffd02642f52e15 (PR #55 alias-aware ARMv7 iterator recovery candidate; CI build/tests and original-game audit are being verified)
 
 on:
   push:
@@ -59,14 +59,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 4c1b3ab89104dbd29da44285ed0390e7e3fea4da
+          ref: 045d95e9eb2f2eb972d5d0a700ffd02642f52e15
           path: mc2il
 
       - name: Verify and build PR #55 ARMv7 lobby-bootstrap candidate before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "4c1b3ab89104dbd29da44285ed0390e7e3fea4da"
+          test "$(git -C mc2il rev-parse HEAD)" = "045d95e9eb2f2eb972d5d0a700ffd02642f52e15"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

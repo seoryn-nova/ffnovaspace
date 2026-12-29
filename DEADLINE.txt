@@ -9445,3 +9445,120 @@ Validation boundary
 
 END CHECKPOINT #133
 ======================================================================
+
+======================================================================
+CHECKPOINT #134 — 2026-12-29
+======================================================================
+
+Run #50 — original Free Fire 1.62.2 audit result
+- FFNOVA original-game Run 52524182381 completed SUCCESS using
+  MC2IL engine commit 4f014cb11d2fd4b461bb424a15109a6bc3183a49.
+- Original ARMv7 inputs and SHA-256 verification passed; engine build,
+  exact ARMv7 filename tests, real-game recovery, independent type
+  decompilation, critical-method audit, native byte preservation and
+  artifact upload all completed.
+- Evidence artifact ID: 18144294573.
+- Artifact SHA-256:
+  afc1d05d6c44e8ac9abeecf6fc7b43fd9915bacc8081ba0222629b7707acc44d.
+- Downloaded archive:
+  ffnova-investor-lobby-bootstrap-run50.zip.
+
+LoadPendingGame: observed strict-rewrite rejection
+- Quality remains BLOCKED:
+  stack_category_mismatches=1, unsafe_read_calls=1,
+  raw_pointer_dereferences=5, unsafe_write_calls=0.
+- The class-hierarchy and membership native pattern is accepted.
+  The cast-failure rewrite then rejects with:
+  "native cast failure path has an unexpected side entry at block 12".
+- Exact final-analysis CFG:
+  * depth block 6: targetClass/objectClass loads, depth loads,
+    CheckLessUnsigned and conditional edge to block 32.
+  * membership block 7: hierarchy load, ShiftLeft #2, address add,
+    ancestor load, CheckEqual BaseGame and conditional edge to block 34.
+  * depth-failure wrapper block 32: Jump to helper block 8.
+  * membership-miss wrapper block 31: Jump to helper block 8.
+  * helper block 8 contains exactly four original native calls:
+    0x007C5514, 0x00790650, 0x0078F670, 0x007CBA25;
+    then a local null assignment and fallthrough to block 12.
+  * successful cast block 34 copies the original instance into a local
+    and jumps to block 12.
+  * null-Activator path block 33 sets the local to null and jumps
+    directly to block 12.
+  * block 12 is the true common join: it receives the failure-helper
+    path, successful BaseGame path, and null-instance path before
+    assigning m_CurrentGame and continuing.
+- The prior implementation incorrectly treated block 34 (the first
+  successful edge block) as the join, then rejected block 12 as a
+  side entry. This rejection preserved the original native calls and
+  semantics; it did not rewrite the cast.
+- Required correction: identify the first actual merge of the success
+  chain and the bounded failure-helper chain. Verify the success
+  prefix contains only local Moves and its exact Jump terminator;
+  verify the failure prefix contains only local Moves, exact Jump
+  terminators and the four expected helper calls; require the proven
+  failure predecessor to enter the identified join. Preserve the
+  separate null-instance edge.
+
+LoadGameProcess iterator: still a critical blocker
+- Run #50 quality for
+  GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext:
+  stack_category_mismatches=20, unsafe_read_calls=9,
+  unsafe_write_calls=1, raw_pointer_dereferences=56.
+- Decompiled source retains a state-range check (uint)num > 6u
+  and its fallback to IL_0fd6, with nested state branches for values
+  0 through 6. This does not prove the native dispatch is reconstructed
+  safely: the method remains BLOCKED with the above unsafe counters.
+- Keep the exact seven original table targets and >6 fallback as
+  mandatory verification. Do not report MoveNext fixed from its
+  visible state-range switch alone.
+
+Combined experimental engine candidate (PR #41)
+- PR #41 remains OPEN / DRAFT / UNMERGED.
+- Branch: ffnova-szarraynew-recovery-20261229.
+- Commit 0c0acea2d69d032b7eb44231a55ea5c30199d248 combines the
+  ARMv7 jump-table diagnostics and lowering work with the strict
+  shared InvalidCastException continuation rewrite from 4f014cb.
+- Commit edf9505a5ab6e7bf52f0dd82325d54346941c48 changes join
+  identification to find the real merge of cast success and failure.
+- Commit 65fa049dd5dc0b5bfac94fe34b85ca8703a19f47 allows only the
+  explicit Jump terminator that targets the single verified successor
+  along the bounded success and failure paths.
+- CI build for commit 65fa049 succeeded; its full tests were still
+  in progress at checkpoint creation (run 52524788646).
+- Earlier b380762 CI runs 52524282306 and 52524291539 completed
+  successful build/tests for the C# diagnostic-pattern correction.
+- FFNOVA main workflow is still pinned to 4f014cb for Run #50; it has
+  not yet been switched to the combined candidate. Do not alter the
+  active main workflow until commit 65fa049 full CI tests pass.
+
+Next actions
+1. Poll MC2IL CI run 52524788646. Require full tests success for
+   commit 65fa049dd5dc0b5bfac94fe34b85ca8703a19f47.
+2. If tests pass, pin this exact candidate in the FFNOVA original-game
+   recovery workflow and run the authentic Free Fire 1.62.2 recovery.
+3. Inspect LoadPendingGame. Require the rewritten failure path to emit
+   Throw(System.InvalidCastException), preserve the BaseGame success
+   path and null-instance path, remove only the four proven helper
+   calls/warnings, and report stack/unsafe/raw-pointer counters.
+4. Inspect MoveNext trace output from the same exact game run.
+   Confirm the diagnostic recognizer finds the actual ARMv7 word table
+   and validates each of the seven destinations from the read-only ELF
+   bytes. Do not silently suppress unsafe pointer findings.
+5. Continue the remaining bootstrap blockers, prioritizing
+   COWGameEntry.Awake/configuration, LoadPreloadResource::MoveNext,
+   ResourceManager.Init, UIBaseScene.Init and UIBaseController lifecycle.
+6. Keep PR #41 draft/unmerged. No deployment, no mock lobby, and no
+   investor playable-build claim until Unity/device tests succeed.
+
+Current investor-lobby validation boundary
+- Run #50 is successful static source recovery and auditing only.
+- LoadPendingGame and LoadGameProcess::MoveNext remain BLOCKED.
+- COWGameEntry.Awake, RefreshConfigData, RefreshPrezEnable,
+  LoadPreloadResource::MoveNext, UIBaseController.Awake/CreateView/UIOpen
+  and UIBaseScene.Init remain blocked in the Run #50 quality inventory.
+- No Unity Editor compile, Play Mode, Android ARMv7 APK, physical-device
+  boot to the original FrontEnd/lobby, Garena login or online match
+  is verified. No investor-ready playable build is verified.
+
+END CHECKPOINT #134
+======================================================================

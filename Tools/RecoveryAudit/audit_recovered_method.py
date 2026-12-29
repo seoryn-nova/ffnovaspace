@@ -160,6 +160,34 @@ def find_type_files(root: Path, full_type_name: str) -> list[Path]:
     return candidates
 
 
+def scope_to_nested_type(source: str, full_type_name: str) -> str:
+    """Limit method lookup to the requested compiler-generated nested C# type.
+
+    ILSpy emits nested iterator/closure classes into the outer type's file. A
+    name-only search over that file incorrectly sees every MoveNext/Dispose/
+    Reset method and reports overload ambiguity. Scope one class body per '+'
+    segment before extracting the selected method.
+    """
+    parts = full_type_name.split("+")[1:]
+    scoped = source
+    for nested_name in parts:
+        simple_name = nested_name.rsplit(".", 1)[-1]
+        declaration = re.compile(
+            r"\\bclass\\s+" + re.escape(simple_name) + r"(?=\\s|:|\\{)"
+        )
+        match = declaration.search(scoped)
+        if match is None:
+            return ""
+        opening = scoped.find("{", match.end())
+        if opening < 0:
+            return ""
+        end = balanced_end(scoped, opening, "{", "}")
+        if end is None:
+            return ""
+        scoped = scoped[opening + 1:end - 1]
+    return scoped
+
+
 def audit(root: Path, selector: str) -> dict:
     if "::" not in selector:
         raise ValueError("Selector must use Namespace.Type::MethodName")
@@ -176,6 +204,8 @@ def audit(root: Path, selector: str) -> dict:
         constructor_kind = method_name
     for path in files:
         source = path.read_text(encoding="utf-8", errors="replace")
+        if "+" in type_name:
+            source = scope_to_nested_type(source, type_name)
         matches = extract_method_bodies(source, csharp_method_name)
         for signature, body in matches:
             if constructor_kind == ".ctor" and re.search(r"\bstatic\b", signature):

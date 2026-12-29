@@ -81,6 +81,7 @@ jobs:
               --force-binary-path MC2IL_Input/libil2cpp.so \
               --force-metadata-path MC2IL_Input/global-metadata.dat \
               --force-unity-version 2018.4.11f1 \
+              --output-as isil \
               --output-as dll_il_recovery \
               --recover-only "$selector" \
               --output-to lobby-bootstrap/source \
@@ -91,6 +92,10 @@ jobs:
           grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
           test -s lobby-bootstrap/source/Assembly-CSharp.dll
           test -s lobby-bootstrap/source/recovery-audit.json
+          test -d lobby-bootstrap/source/IsilDump
+          test -s lobby-bootstrap/source/IsilDump/Assembly-CSharp/COW/COWGameEntry.txt
+          test -s lobby-bootstrap/source/IsilDump/Assembly-CSharp/GCommon/GameEngine.txt
+          grep -q "ISIL:" lobby-bootstrap/source/IsilDump/Assembly-CSharp/COW/COWGameEntry.txt
 
       - name: Independently decompile exact bootstrap types
         shell: bash

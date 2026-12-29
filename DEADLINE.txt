@@ -7353,3 +7353,63 @@ Date: 2026-12-29 (Africa/Algiers)
 END CHECKPOINT #107
 ======================================================================
 
+======================================================================
+CHECKPOINT #108 — EXPORT RAW ARM/ISIL EVIDENCE FOR THE REAL LOBBY SCOPE
+Date: 2026-12-29 (Africa/Algiers)
+======================================================================
+
+Baseline:
+- Main commit: bdfbce67e3fb4726e9ac65ed185debaf1bd030b4.
+- Stable MC2IL pin: 4f248e493bee8c49e55ad7aea10b9c2d84a43012.
+- Latest verified actual-game recovery remains 106 selected CIL bodies,
+  0 NotImplemented instructions, 37 analysis-warning methods, and 0 CIL
+  stack-audit failures. Critical source methods still block runtime.
+- No Unity Editor compile/Play Mode, Android APK or real-device lobby boot
+  has been verified.
+
+Technical investigation:
+- The stable MC2IL source registers IsilDumpOutputFormat in MC2ILCorePlugin
+  (output ID "isil"). It is a built-in format, not an unregistered experiment.
+- Program.cs supports repeated --output-as values and iterates output formats
+  in the order requested.
+- --recover-only explicitly permits IsilDumpOutputFormat as well as
+  dll_il_recovery.
+- IsilDumpOutputFormat writes the selected methods' declaration, native pointer,
+  raw machine-code byte count, ARM disassembly, converted ISIL instructions and
+  method analysis warnings. It then calls ReleaseAnalysisData.
+- MethodAnalysisContext.Analyze returns early only when ConvertedIsil is
+  non-null. ReleaseAnalysisData clears ConvertedIsil, ControlFlowGraph and
+  DominatorInfo. Therefore the following DLL recovery output can re-run Analyze
+  rather than consuming a cleared/invalid ISIL cache.
+- The IlGenerator currently treats non-MethodAnalysisContext direct call targets
+  (including known key-function StringLiteral operands) as diagnostic-only
+  calls, emits a typed default for call result locals, and discards call
+  semantics. Raw ISIL is required to determine each operand/return contract
+  before implementing any mapping.
+
+Changes staged on branch lobby-isil-evidence-export-20261229:
+- The original lobby bootstrap workflow now requests two output formats in
+  sequence: --output-as isil, then --output-as dll_il_recovery.
+- Workflow validates that nonempty ISIL dumps exist for COWGameEntry and
+  GameEngine and that the COWGameEntry dump contains ISIL output.
+- This is evidence export only. It does not alter the recovered runtime source,
+  nor does it claim that the unknown native call semantics are repaired.
+- The next audit should inspect ISIL and ARM disassembly for COWGameEntry::Awake,
+  Start, RefreshConfigData; GameEngine::LoadPendingGame and coroutine MoveNext;
+  ConfigDataManager's exact blocked overloads; and UIBaseController::CreateView.
+- Specific known key target "il2cpp_vm_object_is_inst" is a candidate for
+  mapping to existing OpCode.IsInstance only if the ISIL operands include
+  source object and target TypeAnalysisContext in the expected positions.
+  This mapping is NOT implemented yet.
+
+Acceptance checks:
+1) workflow builds the stable engine and both recovery unit-test suites pass;
+2) ISIL files exist and contain instruction text;
+3) DLL recovery still completes and its updated artifact/audit is inspected;
+4) each candidate helper mapping is validated against native ARM call-site
+   operands, IL2CPP method signature, and generated CIL stack behavior.
+5) Only after those checks may a narrowly scoped engine fix be considered.
+
+END CHECKPOINT #108
+======================================================================
+

@@ -252,5 +252,66 @@ class RawIlFieldAddressValidationTests(unittest.TestCase):
         self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
 
 
+
+class EscapedObfuscatedIdentifierTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "message.kMHI_CZ.decompiled.cs"
+        self.raw_il_file = self.root / "message.kMHI-CZ.raw.il"
+        self.source_file.write_text(
+            """namespace message
+{
+    internal class kMHI\\u007fCZ : UDPClientMessageBase
+    {
+        public override void Recycle()
+        {
+            List<~\\u007fhV~\\u0081d> items = NsULK}\\u0082;
+            UDPMessagePool<~\\u007fhV~\\u0081d> pool = MBWAtq\\u0080.pcy`c{[;
+            pool.Put(items.get_Item(0));
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """.method public hidebysig virtual instance void Recycle() cil managed
+{
+    IL_0000: ret
+} // end of method 'kMHI\\u007fCZ'::Recycle
+""",
+            encoding="utf-8",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_unicode_escaped_type_and_raw_il_selector_are_matched(self):
+        selector = "message.kMHI\x7fCZ::Recycle"
+        files = find_type_files(self.source_dir, "message.kMHI\x7fCZ")
+        self.assertEqual([self.source_file], files)
+
+        report = audit(
+            self.source_dir,
+            selector,
+            raw_il_file=self.raw_il_file,
+        )
+
+        self.assertEqual("BLOCKED", report["quality"], repr(report))
+        self.assertEqual(1, report["file_count"])
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+        self.assertGreater(
+            report["counts"]["unresolved_obfuscated_identifiers"], 0
+        )
+        self.assertTrue(any(
+            "Method body exists" in reason
+            for reason in report["blocking_reasons"]
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()

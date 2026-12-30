@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: verify proven collapse of outer ARMv7 cctor guards after finished-only removal from original Free Fire 1.62.2.
-# Candidate engine pin: 2fe37953337c1fac6bff34021bb3b64a7b96a6f7 (PR #55 COW class-init guard rejection trace; exact helper fingerprint and ARMv7 cctor CFG details enabled; engine CI 589 passed, 0 failed, 1 skipped)
+# Candidate engine pin: 367625c838f68cf4e1c9a94f3aaf0b999a7f6153 (PR #55 COW class-init guard rejection trace; exact helper fingerprint and ARMv7 cctor CFG details enabled; engine CI 589 passed, 0 failed, 1 skipped)
 
 on:
   push:
@@ -60,14 +60,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 2fe37953337c1fac6bff34021bb3b64a7b96a6f7
+          ref: 367625c838f68cf4e1c9a94f3aaf0b999a7f6153
           path: mc2il
 
       - name: Verify and build PR #55 ARMv7 iterator-Phi candidate before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "2fe37953337c1fac6bff34021bb3b64a7b96a6f7"
+          test "$(git -C mc2il rev-parse HEAD)" = "367625c838f68cf4e1c9a94f3aaf0b999a7f6153"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

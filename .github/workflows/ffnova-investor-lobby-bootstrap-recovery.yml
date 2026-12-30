@@ -509,6 +509,10 @@ jobs:
           LoadPreload-InstructionWindow-5802C4:0x005802C4:96
           LoadPreload-InstructionWindow-5802D0:0x005802D0:96
           LoadPreload-InstructionWindow-5802DC:0x005802DC:96
+          # Metadata's .ARM.exidx-derived span for this selector is 129,784 bytes
+          # and includes adjacent routines. Keep a separate first-body control-flow
+          # window through the return at 0x0238F870 (start 0x0238F74C, 0x128 bytes).
+          message-Recycle-ControlFlowWindow-0x128:0x0238F74C:296
           EOF
           # Resolve helper function boundaries from the real ARM.exidx table.
           # PREL31 entries are decoded from the original ELF; never infer

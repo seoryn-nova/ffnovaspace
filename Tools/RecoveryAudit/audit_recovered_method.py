@@ -193,7 +193,76 @@ def normalize_signature(signature: str) -> str:
     return " ".join(signature.split())
 
 
-def audit(root: Path, selector: str, signature_contains: str | None = None) -> dict:
+
+def normalize_pointer_type(type_name: str) -> str:
+    value = type_name.strip()
+    value = re.sub(r"\b(?:class|valuetype)\s+", "", value)
+    value = re.sub(r"\[[^\]]+\]", "", value)
+    value = value.replace("&", "").replace("*", "").strip()
+    aliases = {
+        "bool": "System.Boolean", "byte": "System.Byte", "sbyte": "System.SByte",
+        "short": "System.Int16", "ushort": "System.UInt16", "int": "System.Int32",
+        "uint": "System.UInt32", "long": "System.Int64", "ulong": "System.UInt64",
+        "float": "System.Single", "double": "System.Double",
+        "string": "System.String", "object": "System.Object",
+    }
+    return aliases.get(value, value)
+
+
+def extract_raw_il_method(raw_il: str, type_name: str, method_name: str) -> str | None:
+    """Extract one exact method from ILSpy's raw IL listing for validation."""
+    simple_type = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
+    if "+" in type_name or simple_type.startswith("<"):
+        marker = f"'{simple_type}'::{method_name}"
+    else:
+        marker = f"{simple_type}::{method_name}"
+
+    endings = []
+    offset = 0
+    for line in raw_il.splitlines(keepends=True):
+        if "end of method" in line and marker in line:
+            endings.append((offset, offset + len(line)))
+        offset += len(line)
+    if len(endings) != 1:
+        return None
+
+    end_start, end_after = endings[0]
+    method_start = raw_il.rfind(".method", 0, end_start)
+    if method_start < 0:
+        return None
+    return raw_il[method_start:end_after]
+
+
+def count_raw_il_field_addresses(raw_il_method: str) -> dict[str, int]:
+    """Count typed ldflda instructions in one already-isolated method body."""
+    from collections import Counter
+
+    counts = Counter()
+    for line in raw_il_method.splitlines():
+        if "ldflda " not in line:
+            continue
+        operand = line.split("ldflda ", 1)[1].split("//", 1)[0].strip()
+        owner = re.search(r"\s+\S+::", operand)
+        if owner is None:
+            continue
+        field_type = normalize_pointer_type(operand[:owner.start()].strip())
+        if field_type:
+            counts[field_type] += 1
+    return dict(counts)
+
+
+def count_csharp_byref_pointer_types(body: str) -> dict[str, int]:
+    """Find decompiler-rendered ref-to-field expressions, not ordinary pointer reads."""
+    from collections import Counter
+
+    pattern = re.compile(
+        r"\bref\s+[A-Za-z_][\w.<>]*\s+[A-Za-z_]\w*\s*=\s*ref\s*"
+        r"\*\s*\(\s*(?P<type>[A-Za-z_][\w.<>]*)\s*\*"
+    )
+    return dict(Counter(normalize_pointer_type(m.group("type")) for m in pattern.finditer(body)))
+
+
+def audit(root: Path, selector: str, signature_contains: str | None = None, raw_il_file: Path | None = None) -> dict:
     if "::" not in selector:
         raise ValueError("Selector must use Namespace.Type::MethodName")
     type_name, method_name = selector.split("::", 1)
@@ -254,10 +323,35 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
                 "limitations": "Static screening only; no Unity compilation or runtime equivalence is implied.",
             }
 
+    raw_il_validation = "not_requested"
+    raw_il_method = None
+    raw_il_text = None
+    if raw_il_file is not None:
+        try:
+            raw_il_text = raw_il_file.read_text(encoding="utf-8", errors="replace")
+            raw_il_method = extract_raw_il_method(raw_il_text, type_name, method_name)
+            raw_il_validation = "method_matched" if raw_il_method is not None else "method_not_uniquely_matched"
+        except OSError:
+            raw_il_validation = "file_unavailable"
+
+    raw_il_field_addresses = count_raw_il_field_addresses(raw_il_method) if raw_il_method else {}
     all_rows = []
     blocking_reasons = set()
     for path, signature, body in extracted:
         counts = {name: len(pattern.findall(body)) for name, pattern in PATTERNS.items()}
+        raw_pointer_count_before_validation = counts["raw_pointer_dereferences"]
+        validated_field_address_refs = 0
+        if raw_il_method is not None:
+            csharp_byref_counts = count_csharp_byref_pointer_types(body)
+            for field_type, ref_count in csharp_byref_counts.items():
+                validated_field_address_refs += min(
+                    ref_count, raw_il_field_addresses.get(field_type, 0)
+                )
+            counts["raw_pointer_dereferences"] = max(
+                0, raw_pointer_count_before_validation - validated_field_address_refs
+            )
+        counts["validated_managed_field_address_refs"] = validated_field_address_refs
+        counts["raw_pointer_dereferences_before_field_address_validation"] = raw_pointer_count_before_validation
         reasons = []
         for name, count in counts.items():
             if not count:
@@ -281,6 +375,8 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
             "file": str(path.relative_to(root)),
             "signature": signature,
             "counts": counts,
+            "raw_il_validation": raw_il_validation,
+            "raw_il_field_addresses": raw_il_field_addresses if raw_il_method is not None else {},
             "blocking_reasons": reasons,
             "body_excerpt": body[:2400],
         })
@@ -299,7 +395,9 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
         "counts": all_rows[0]["counts"] if len(all_rows) == 1 else {},
         "blocking_reasons": sorted(blocking_reasons),
         "methods": all_rows,
-        "limitations": "A clear static screen is not proof of correct semantics, Unity integration, field layout, or runtime behavior.",
+        "raw_il_file": str(raw_il_file) if raw_il_file is not None else None,
+        "raw_il_validation": raw_il_validation,
+        "limitations": "Raw byref field-address expressions are excluded from the raw-pointer blocker only when the exact raw IL method contains matching typed ldflda instructions. A clear static screen is not proof of correct semantics, Unity integration, or runtime behavior.",
     }
 
 
@@ -312,10 +410,16 @@ def main() -> int:
         default=None,
         help="Optional normalized C# declaration substring to select one overload.",
     )
+    parser.add_argument(
+        "--raw-il-file",
+        type=Path,
+        default=None,
+        help="Optional ILSpy raw IL file used to validate decompiler-rendered ref-to-field addresses.",
+    )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
-    report = audit(args.source_dir, args.selector, args.signature_contains)
+    report = audit(args.source_dir, args.selector, args.signature_contains, args.raw_il_file)
     payload = json.dumps(report, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

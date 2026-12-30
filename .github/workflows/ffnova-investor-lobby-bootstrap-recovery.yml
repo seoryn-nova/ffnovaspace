@@ -270,6 +270,7 @@ jobs:
               python3 Tools/RecoveryAudit/audit_recovered_method.py \
                 lobby-bootstrap/decompiled/GCommon_GameEngine \
                 --selector "GCommon.GameEngine+$iterator::$method" \
+                --raw-il-file "lobby-bootstrap/GCommon.GameEngine.raw.il" \
                 --output "lobby-bootstrap/iterator-$name.quality.json"
               code=$?
               echo "AUDIT_EXIT=$code selector=GCommon.GameEngine+$iterator::$method"

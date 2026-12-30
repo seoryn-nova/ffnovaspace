@@ -177,5 +177,80 @@ class ConstructorNameMappingTests(unittest.TestCase):
         self.assertIn("static UIBaseScene()", report["methods"][0]["signature"])
 
 
+
+
+class RawIlFieldAddressValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.GameEngine.decompiled.cs"
+        self.raw_il_file = self.root / "GCommon.GameEngine.raw.il"
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class GameEngine
+    {
+        private sealed class <LoadPreloadResource>c__Iterator2
+        {
+            public unsafe bool MoveNext()
+            {
+                ref bool havePreloaded = ref *(bool*)((int)this + 44);
+                ref UnityEngine.Object loaded = ref *(UnityEngine.Object*)((int)this + 48);
+                return havePreloaded && loaded != null;
+            }
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """// method listing
+.method public hidebysig instance bool MoveNext() cil managed
+{
+    IL_0000: ldarg.0
+    IL_0001: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__2'
+    IL_0006: pop
+    IL_0007: ldarg.0
+    IL_0008: ldflda class [UnityEngine.CoreModule]UnityEngine.Object GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<loaded>__2'
+    IL_000d: pop
+} // end of method '<LoadPreloadResource>c__Iterator2'::MoveNext
+""",
+            encoding="utf-8",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_matching_ldflda_proves_ref_field_addresses_are_not_raw_dereferences(self):
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+        )
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"], repr(report))
+        self.assertEqual(2, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(0, report["counts"]["raw_pointer_dereferences"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+
+    def test_unmatched_typed_pointer_read_remains_blocking(self):
+        source = self.source_file.read_text(encoding="utf-8")
+        source = source.replace(
+            "return havePreloaded && loaded != null;",
+            "uint nativeWord = *(uint*)((int)this + 416);\\n                return havePreloaded && loaded != null && nativeWord != 0;",
+        )
+        self.source_file.write_text(source, encoding="utf-8")
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+        )
+        self.assertEqual("BLOCKED", report["quality"])
+        self.assertEqual(2, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
 if __name__ == "__main__":
     unittest.main()

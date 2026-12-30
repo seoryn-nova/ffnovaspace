@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: verify proven collapse of outer ARMv7 cctor guards after finished-only removal from original Free Fire 1.62.2.
-# Candidate engine pin: 29ab5e580277ee59a4726c3453eb7002a31b3111 (adds a CFG-proven split-block ARMv7 virtual-dispatch dead-read recovery; original-game audit is the acceptance test)
+# Candidate engine pin: cc7b0bd608a6a125e9b5ec78abdfcc553e1f22c4 (verifies a dominating null-guarded ARMv7 virtual-dispatch class read across split CFG blocks; original-game audit is the acceptance test)
 
 on:
   push:
@@ -36,7 +36,8 @@ jobs:
       - name: Checkout exact Free Fire 1.62.2 ARMv7 inputs and audit tools
         uses: actions/checkout@v4
         with:
-          ref: main
+          # Pull request runs use the PR head so the audit CLI and tests match the workflow; exact input hashes below guard the original game bytes.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           lfs: true
           filter: blob:none
           sparse-checkout: |
@@ -60,14 +61,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 29ab5e580277ee59a4726c3453eb7002a31b3111
+          ref: cc7b0bd608a6a125e9b5ec78abdfcc553e1f22c4
           path: mc2il
 
       - name: Verify and build PR #55 scalar-lane and stale-Phi candidate before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "29ab5e580277ee59a4726c3453eb7002a31b3111"
+          test "$(git -C mc2il rev-parse HEAD)" = "cc7b0bd608a6a125e9b5ec78abdfcc553e1f22c4"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

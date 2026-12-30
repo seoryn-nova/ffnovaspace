@@ -140,9 +140,9 @@ jobs:
             > lobby-bootstrap/GCommon.GameEngine.raw.il \
             2> lobby-bootstrap/GCommon.GameEngine.raw-ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \\
-            --ilcode --type message.kMHI-CZ \\
-            lobby-bootstrap/source/Assembly-CSharp.dll \\
-            > lobby-bootstrap/message.kMHI-CZ.raw.il \\
+            --ilcode --type message.kMHI-CZ \
+            lobby-bootstrap/source/Assembly-CSharp.dll \
+            > lobby-bootstrap/message.kMHI-CZ.raw.il \
             2> lobby-bootstrap/message.kMHI-CZ.raw-ilspy.stderr.log
           find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
 

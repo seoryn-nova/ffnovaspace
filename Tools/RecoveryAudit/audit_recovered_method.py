@@ -44,6 +44,7 @@ PATTERNS = {
         r'NotSupportedException\(\s*"Method body excluded by --recover-only\."\s*\)'
     ),
     "not_implemented_markers": re.compile(r"NotImplementedException|NotImplemented"),
+    "unresolved_obfuscated_identifiers": re.compile(r"__OBFUSCATED_IDENTIFIER__"),
 }
 
 MODIFIERS = re.compile(
@@ -78,6 +79,37 @@ def skip_literal_or_comment(source: str, index: int) -> int | None:
                 return cursor + 1
             cursor += 1
     return None
+
+
+def normalize_csharp_unicode_escapes(source: str) -> str:
+    """Decode C#/ILSpy Unicode escapes before matching obfuscated metadata names."""
+    def decode(match: re.Match[str]) -> str:
+        value = match.group(1) or match.group(2)
+        return chr(int(value, 16))
+
+    return re.sub(
+        r"(?<!\\)\\u([0-9A-Fa-f]{4})|(?<!\\)\\U([0-9A-Fa-f]{8})",
+        decode,
+        source,
+    )
+
+
+def sanitize_ilspy_obfuscated_identifiers(source: str) -> str:
+    """Replace unspellable obfuscated tokens so method braces can still be parsed.
+
+    The placeholders are counted as blockers later; this is not a source-code
+    repair or a claim that the resulting method is compilable.
+    """
+    placeholder = "__OBFUSCATED_IDENTIFIER__"
+    patterns = (
+        r"~[^\\s<>;,()]+",
+        r"\\b[A-Za-z_]\\w*}[^\\s<>;,()]*",
+        r"\\b[A-Za-z_]\\w*\`[^\\s<>;,()]*",
+        r"\\b[A-Za-z_][A-Za-z0-9_]*[\\x7f-\\x9f][A-Za-z0-9_\\x7f-\\x9f]*",
+    )
+    for pattern in patterns:
+        source = re.sub(pattern, placeholder, source)
+    return source
 
 
 def balanced_end(source: str, start: int, opening: str, closing: str) -> int | None:
@@ -152,9 +184,10 @@ def find_type_files(root: Path, full_type_name: str) -> list[Path]:
             source = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if re.search(r"\bclass\s+" + re.escape(simple_name) + r"\b", source):
+        searchable_source = normalize_csharp_unicode_escapes(source)
+        if re.search(r"\bclass\s+" + re.escape(simple_name) + r"\b", searchable_source):
             if not namespace or re.search(
-                r"\bnamespace\s+" + re.escape(namespace) + r"\b", source
+                r"\bnamespace\s+" + re.escape(namespace) + r"\b", searchable_source
             ):
                 candidates.append(path)
     return candidates
@@ -211,6 +244,7 @@ def normalize_pointer_type(type_name: str) -> str:
 
 def extract_raw_il_method(raw_il: str, type_name: str, method_name: str) -> str | None:
     """Extract one exact method from ILSpy's raw IL listing for validation."""
+    raw_il = normalize_csharp_unicode_escapes(raw_il)
     simple_type = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
     if "+" in type_name or simple_type.startswith("<"):
         marker = f"'{simple_type}'::{method_name}"
@@ -277,9 +311,12 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
         csharp_method_name = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
         constructor_kind = method_name
     for path in files:
-        source = path.read_text(encoding="utf-8", errors="replace")
+        source = normalize_csharp_unicode_escapes(
+            path.read_text(encoding="utf-8", errors="replace")
+        )
         if "+" in type_name:
             source = scope_to_nested_type(source, type_name)
+        source = sanitize_ilspy_obfuscated_identifiers(source)
         matches = extract_method_bodies(source, csharp_method_name)
         for signature, body in matches:
             if constructor_kind == ".ctor" and re.search(r"\bstatic\b", signature):
@@ -370,6 +407,11 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
                 reasons.append("Generated method contains unresolved static-data placeholders.")
             elif name == "not_implemented_markers":
                 reasons.append("Generated method contains NotImplemented markers.")
+            elif name == "unresolved_obfuscated_identifiers":
+                reasons.append(
+                    "Method body exists, but ILSpy emitted obfuscated type/member identifiers "
+                    "that are not valid compilable C#; resolve or safely rename them from metadata."
+                )
         blocking_reasons.update(reasons)
         all_rows.append({
             "file": str(path.relative_to(root)),

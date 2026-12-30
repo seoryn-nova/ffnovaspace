@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate PR #57 on original Free Fire 1.62.2 and capture scoped Recycle() ARM/ISIL/CIL evidence.
-# Candidate engine pin: a21e29eacac3f8bd9ae74c8727f4f6dbb9c10860 (dictionary and operand-definition fixes for pure Move/Phi resolver)
+# Candidate engine pin: 5f2315ffe3fa9b467689abb59537c0b0226f95a6 (verified Phi field-value output assertions on the pure Move/Phi resolver)
 
 on:
   push:
@@ -61,14 +61,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: a21e29eacac3f8bd9ae74c8727f4f6dbb9c10860
+          ref: 5f2315ffe3fa9b467689abb59537c0b0226f95a6
           path: mc2il
 
       - name: Verify and build the PR #57 strict CFG-edge Phi fix before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "a21e29eacac3f8bd9ae74c8727f4f6dbb9c10860"
+          test "$(git -C mc2il rev-parse HEAD)" = "5f2315ffe3fa9b467689abb59537c0b0226f95a6"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

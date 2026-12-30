@@ -502,6 +502,8 @@ jobs:
           # Only retain raw instruction windows for targets not represented in ARM.exidx.
           # These are context windows, not claimed whole-function boundaries; both ARM
           # and Thumb decodes are emitted and must be interpreted with their call-site mode.
+          # Preserve this compact Recycle candidate through its return at 0x0238F870.
+          # The wider .ARM.exidx span is 129,784 bytes and includes adjacent routines.
           cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
           LoadGameProcess-InstructionWindow-57F238:0x0057F238:192
           LoadPreloadResource-InstructionWindow-57F0DC:0x0057F0DC:192
@@ -509,9 +511,6 @@ jobs:
           LoadPreload-InstructionWindow-5802C4:0x005802C4:96
           LoadPreload-InstructionWindow-5802D0:0x005802D0:96
           LoadPreload-InstructionWindow-5802DC:0x005802DC:96
-          # Metadata's .ARM.exidx-derived span for this selector is 129,784 bytes
-          # and includes adjacent routines. Keep a separate first-body control-flow
-          # window through the return at 0x0238F870 (start 0x0238F74C, 0x128 bytes).
           message-Recycle-ControlFlowWindow-0x128:0x0238F74C:296
           EOF
           # Resolve helper function boundaries from the real ARM.exidx table.
@@ -706,6 +705,10 @@ jobs:
             dump_code=$?
             echo "$dump_code" > lobby-bootstrap/native/method-dump.exit-code.txt
             tail -n 100 lobby-bootstrap/native/method-dump.log || true
+            if [ "$dump_code" -ne 0 ]; then
+              echo "Native ARMv7 range dump failed; refusing to label evidence complete." >&2
+              exit "$dump_code"
+            fi
           else
             echo "No native method ranges were available." > lobby-bootstrap/native/method-dump.log
           fi

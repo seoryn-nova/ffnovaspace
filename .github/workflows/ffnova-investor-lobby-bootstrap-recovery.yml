@@ -582,6 +582,11 @@ jobs:
               records.append({"entry_address": place, "function_start": function, "unwind_word": unwind})
           ordered = sorted(set(starts))
           targets = {
+              # These are direct ARM BL targets observed inside LoadAndRun at
+              # 0x01F63CC8 and 0x01F63CD4. Resolve their true function boundaries
+              # from .ARM.exidx and preserve original bytes before naming either helper.
+              "load_and_run_call_target_79E0CC": 0x0079E0CC,
+              "load_and_run_call_target_790DD8": 0x00790DD8,
               "null_or_runtime_throw_78F71C": 0x0078F71C,
               "load_pending_cast_helper_7C5514": 0x007C5514,
               "load_pending_exception_factory_790650": 0x00790650,

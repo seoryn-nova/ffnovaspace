@@ -119,6 +119,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Each GitHub Actions run: block is a separate shell process.
+          recycle_type=$'message.kMHI\x7fCZ'
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
           mkdir -p lobby-bootstrap/decompiled
           for type in "$recycle_type" COW.COWGameEntry COW.GamePlay.iQToUcv COW.COWGameBase GCommon.ConfigDataManager GCommon.GameEngine GCommon.ResourceManager GCommon.UIBaseScene GCommon.UIBaseController; do
@@ -155,6 +157,7 @@ jobs:
         run: |
           set +e
           set -uo pipefail
+          recycle_type=$'message.kMHI\x7fCZ'
           blocked=0
           audit_type() {
             local type="$1"

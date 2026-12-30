@@ -102,10 +102,10 @@ def sanitize_ilspy_obfuscated_identifiers(source: str) -> str:
     """
     placeholder = "__OBFUSCATED_IDENTIFIER__"
     patterns = (
-        r"~[^\\s<>;,()]+",
-        r"\\b[A-Za-z_]\\w*}[^\\s<>;,()]*",
-        r"\\b[A-Za-z_]\\w*\`[^\\s<>;,()]*",
-        r"\\b[A-Za-z_][A-Za-z0-9_]*[\\x7f-\\x9f][A-Za-z0-9_\\x7f-\\x9f]*",
+        r"~[^\s<>;,()]+",
+        r"\b[A-Za-z_]\w*}[^\s<>;,()]*",
+        r"\b[A-Za-z_]\w*\`[^\s<>;,()]*",
+        r"\b[A-Za-z_][A-Za-z0-9_]*[\x7f-\x9f][A-Za-z0-9_\x7f-\x9f]*",
     )
     for pattern in patterns:
         source = re.sub(pattern, placeholder, source)

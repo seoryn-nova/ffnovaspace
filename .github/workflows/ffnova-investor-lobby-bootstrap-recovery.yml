@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: verify proven collapse of outer ARMv7 cctor guards after finished-only removal from original Free Fire 1.62.2.
-# Candidate engine pin: 737d02385377a6884b81645600ea064d12d13f07 (PR #55 COW class-init guard rejection trace; exact helper fingerprint and ARMv7 cctor CFG details enabled; engine CI 589 passed, 0 failed, 1 skipped)
+# Candidate engine pin: 745334657eba6da8c45a715f24f440f565a08ccd (PR #55 includes exact stale iterator-Phi field-load folding only after all unique definitions agree on one this-relative field offset; engine and original-game validation required)
 
 on:
   push:
@@ -56,18 +56,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Test the alias-aware iterator typing and both ARMv7 class-hierarchy load orders against the original 1.62.2 game.
-      - name: Checkout PR #57 head: validate ARMv7 stale iterator Phi consensus on original Free Fire 1.62.2
+      - name: Checkout PR #55 head: validate stale iterator Phi field-load consensus on original Free Fire 1.62.2
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 737d02385377a6884b81645600ea064d12d13f07
+          ref: 745334657eba6da8c45a715f24f440f565a08ccd
           path: mc2il
 
-      - name: Verify and build PR #57 ARMv7 Phi consensus candidate before original-game recovery
+      - name: Verify and build PR #55 stale-Phi field-load candidate before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "737d02385377a6884b81645600ea064d12d13f07"
+          test "$(git -C mc2il rev-parse HEAD)" = "745334657eba6da8c45a715f24f440f565a08ccd"
           dotnet build mc2il/MC2IL.slnx --configuration Release --nologo
 
       - name: Test exact ARMv7 dump filename handling

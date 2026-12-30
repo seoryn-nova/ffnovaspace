@@ -145,7 +145,7 @@ jobs:
             lobby-bootstrap/source/Assembly-CSharp.dll \
             > lobby-bootstrap/GCommon.GameEngine.raw.il \
             2> lobby-bootstrap/GCommon.GameEngine.raw-ilspy.stderr.log
-          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \\
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
             --ilcode --type "$recycle_type" \
             lobby-bootstrap/source/Assembly-CSharp.dll \
             > lobby-bootstrap/message.kMHI-CZ.raw.il \

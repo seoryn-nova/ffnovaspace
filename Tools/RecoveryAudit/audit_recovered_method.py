@@ -246,15 +246,17 @@ def extract_raw_il_method(raw_il: str, type_name: str, method_name: str) -> str 
     """Extract one exact method from ILSpy's raw IL listing for validation."""
     raw_il = normalize_csharp_unicode_escapes(raw_il)
     simple_type = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
-    if "+" in type_name or simple_type.startswith("<"):
-        marker = f"'{simple_type}'::{method_name}"
-    else:
-        marker = f"{simple_type}::{method_name}"
+    # ILSpy quotes metadata identifiers that are not plain C# tokens.
+    # Match both its quoted and unquoted end-of-method forms.
+    markers = {
+        f"{simple_type}::{method_name}",
+        f"'{simple_type}'::{method_name}",
+    }
 
     endings = []
     offset = 0
     for line in raw_il.splitlines(keepends=True):
-        if "end of method" in line and marker in line:
+        if "end of method" in line and any(marker in line for marker in markers):
             endings.append((offset, offset + len(line)))
         offset += len(line)
     if len(endings) != 1:

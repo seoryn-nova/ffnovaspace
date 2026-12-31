@@ -646,6 +646,8 @@ jobs:
           print(json.dumps(payload, indent=2))
           sys.exit(2 if blocked else 0)
           PY
+          gate_code=$?
+          if [ "$gate_code" -ne 0 ]; then blocked=$((blocked+1)); fi
 
           # Compiler-generated coroutine state machines are essential to real
           # scene loading; audit the actual iterator bodies, not just factories.
@@ -715,6 +717,10 @@ jobs:
               for m in rows:
                   print("METHOD",m.get("Method"),"STATUS",m.get("Status"),"CIL",m.get("CilInstructionCount"),"NI",m.get("NotImplementedInstructionCount"),"STACK_FAIL",m.get("CilStackAuditFailed"),"WARNINGS",len(m.get("AnalysisWarnings",[])))
           PY
+          if [ "$blocked" -ne 0 ]; then
+            echo "LOBBY_BOOTSTRAP_QUALITY=BLOCKED; blocked_checks=$blocked" >&2
+            exit 1
+          fi
 
       - name: Preserve exact native bytes for lobby entry and load blockers
         if: always()

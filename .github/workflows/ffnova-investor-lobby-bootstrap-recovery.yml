@@ -35,7 +35,7 @@ concurrency:
 jobs:
   recover-lobby-bootstrap:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 180
     steps:
       - name: Checkout exact Free Fire 1.62.2 ARMv7 inputs and audit tools
         uses: actions/checkout@v4
@@ -91,7 +91,8 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p lobby-bootstrap
-          selector='COW.COWGameEntry,COW.GamePlay.iQToUcv,COW.COWGameBase,COW.GameStartup,GCommon.ConfigDataManager,GCommon.GameEngine,GCommon.ResourceManager,GCommon.UIBaseScene,GCommon.UIBaseController,COW.GamePlay.iQToUcv::.cctor,COW.GamePlay.iQToUcv::[ihLE[O,COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,GCommon.ConfigDataManager::.ctor,GCommon.ConfigDataManager::AcquireSharedBuffer,GCommon.ConfigDataManager::GetDataDictionary,GCommon.ConfigDataManager::GetDataList,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::LineCount,GCommon.ConfigDataManager::GetDataItemKey,GCommon.ConfigDataManager::GetDataListsKey,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::OnCleanup,GCommon.ConfigDataManager::OnInit,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,GCommon.ConfigDataManager::ReleaseSharedBuffer,GCommon.ConfigDataManager::ReloadCachedConfigs,GCommon.ConfigDataManager::UnLoadCachedConfigByDataType,GCommon.ConfigDataManager::UnloadCachedConfigs,GCommon.ConfigDataManager::GetData,GCommon.ConfigDataManager::LoadScriptObject,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
+          selector='COW.COWGameEntry,COW.GamePlay.iQToUcv,COW.COWGameBase,COW.GameStartup,GCommon.ConfigDataManager,GCommon.GameEngine,GCommon.ResourceManager,GCommon.UIBaseScene,GCommon.UIBaseController,COW.UILauncherController,COW.UILauncherView,COW.UILauncherMaxController,COW.UILauncherMaxView,COW.UILoginController,COW.UILoginView,COW.UIModelLogin,COW.UIFrontEndScene,COW.UILobbyNewController,COW.UILobbyNewView,COW.UISettingController,COW.UISettingView,COW.UISettingRoomController,COW.UIFriendController,COW.UIFriendView,COW.UIFriendRequestController,COW.UIFriendRequestView,COW.UIFriendCallbackController,COW.UIFriendCallbackView,COW.UIMailController,COW.UIMailView,COW.UILuckyWheelController,COW.UILuckyWheelView,COW.UILuckyBagController,COW.UILuckyBagView,COW.UIWeaponSkinLobbyMainController,COW.UIWeaponSkinLobbyMainView,COW.UIPetInfoController,COW.UIPetView,COW.UIPetDetailController,COW.UIEmoteListController,COW.UIEmoteListView,COW.UIEmoteShowPanelController,COW.UIEmoteShowPanelView,COW.UINavigationController,COW.LobbyBgSwitchManager,COW.LobbyServiceConnectionHandler,COW.UIElitePassLobbyIconController,COW.UIElitePassLobbyIconView,COW.UILobbyInventoryNewController,COW.UILobbyInventoryNewView,COW.UILobbyProfileController,COW.UILobbyProfileView,COW.UILobbyLoadoutController,COW.UILobbyLoadoutView,COW.UILobbyChatController,COW.UILobbyChatView,COW.UILobbyGroupNewController,COW.UILobbyGroupNewView,COW.UILobbyAdsController,COW.UILobbyAdsView,COW.UILobbyCoinsController,COW.UILobbyCoinsView,COW.UILobbyOptionalDownloaderController,COW.UILobbyOptionalDownloaderView,COW.UILobbyLeaderBoardController,COW.UILobbyLeaderBoardView,COW.UILobbyWeaponRackController,COW.UILobbyWeaponRackView,COW.UILobbyWeaponRackItemController,COW.UILobbyWeaponRackItemView,COW.UILobbyWeaponSlotController,COW.UILobbyWeaponSlotView,COW.UILobbyVehicleDisplayController,COW.UILobbyVehicleDisplayView,COW.UILobbyVehicleDisplayItemController,COW.UILobbyVehicleDisplayItemView,COW.UILobbyMapContainerController,COW.UILobbyMapContainerView,COW.UILobbyBonusEventInfoController,COW.UILobbyBonusEventInfoView,COW.UIProfileController,COW.UIProfileView,COW.UILobbyIAPBundleController,COW.UILobbyIAPBundleView,COW.UIHDLobbyYardController,COW.UIHDLobbyYardView,COW.UIHDLobbyYardGuideController,COW.UIHDLobbyYardGuideView,COW.UIHDLobbyArmAnimController,COW.UIHDLobbyEPController,UIHDLobbyInputHandler,UIHDLobbySceneManager,COW.PetConfigDataManager,COW.VehicleConfigDataManager,COW.PaymentConfigDataManager,COW.AudioConfigDataManager,COW.ClanConfigDataManager,COW.LocStyleConfigDataManager,COW.GameFunctionSwitchDataManager,COW.LoginQualityBgDataManager,COW.GamePlay.iQToUcv::.cctor,COW.GamePlay.iQToUcv::[ihLE[O,COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,GCommon.ConfigDataManager::.ctor,GCommon.ConfigDataManager::AcquireSharedBuffer,GCommon.ConfigDataManager::GetDataDictionary,GCommon.ConfigDataManager::GetDataList,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::LineCount,GCommon.ConfigDataManager::GetDataItemKey,GCommon.ConfigDataManager::GetDataListsKey,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::OnCleanup,GCommon.ConfigDataManager::OnInit,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,GCommon.ConfigDataManager::ReleaseSharedBuffer,GCommon.ConfigDataManager::ReloadCachedConfigs,GCommon.ConfigDataManager::UnLoadCachedConfigByDataType,GCommon.ConfigDataManager::UnloadCachedConfigs,GCommon.ConfigDataManager::GetData,GCommon.ConfigDataManager::LoadScriptObject,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
+
           # U+007F is part of the obfuscated metadata type name; construct it
           # with Bash ANSI-C quoting so YAML and GitHub logs remain clean.
           recycle_type=$'message.kMHI\x7fCZ'
@@ -100,7 +101,7 @@ jobs:
           MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
           MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView" \
           MC2IL_TRACE_UNKNOWN_NATIVE_ADDRESS=1 \
-          timeout --signal=TERM --kill-after=30s 35m \
+          timeout --signal=TERM --kill-after=30s 150m \
             dotnet run --no-build --configuration Release \
               --project mc2il/MC2IL/MC2IL.csproj --framework net10.0 -- \
               --low-memory-mode --verbose \
@@ -140,7 +141,7 @@ jobs:
           dotnet run --project Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj \
             --configuration Release --no-build -- \
             lobby-bootstrap/source/Assembly-CSharp.dll \
-            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message,COW.GamePlay
+            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message,COW.GamePlay,COW
 
           # Resolve exact original metadata identities from the alias map; never guess names.
           python3 - <<'PY'
@@ -180,11 +181,109 @@ jobs:
           source lobby-bootstrap/safe-message-types.env
           mkdir -p lobby-bootstrap/decompiled
 
-          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" \
-              COW.COWGameEntry COW.GamePlay.iQToUcv COW.COWGameBase COW.GameStartup \
-              GCommon.ConfigDataManager GCommon.GameEngine GCommon.ResourceManager \
-              GCommon.UIBaseScene GCommon.UIBaseController; do
-            safe_type="$(printf '%s' "$type" | tr '.' '_')"
+          lobby_types=(
+            COW.COWGameEntry
+            COW.GamePlay.iQToUcv
+            COW.COWGameBase
+            COW.GameStartup
+            GCommon.ConfigDataManager
+            GCommon.GameEngine
+            GCommon.ResourceManager
+            GCommon.UIBaseScene
+            GCommon.UIBaseController
+            COW.UILauncherController
+            COW.UILauncherView
+            COW.UILauncherMaxController
+            COW.UILauncherMaxView
+            COW.UILoginController
+            COW.UILoginView
+            COW.UIModelLogin
+            COW.UIFrontEndScene
+            COW.UILobbyNewController
+            COW.UILobbyNewView
+            COW.UISettingController
+            COW.UISettingView
+            COW.UISettingRoomController
+            COW.UIFriendController
+            COW.UIFriendView
+            COW.UIFriendRequestController
+            COW.UIFriendRequestView
+            COW.UIFriendCallbackController
+            COW.UIFriendCallbackView
+            COW.UIMailController
+            COW.UIMailView
+            COW.UILuckyWheelController
+            COW.UILuckyWheelView
+            COW.UILuckyBagController
+            COW.UILuckyBagView
+            COW.UIWeaponSkinLobbyMainController
+            COW.UIWeaponSkinLobbyMainView
+            COW.UIPetInfoController
+            COW.UIPetView
+            COW.UIPetDetailController
+            COW.UIEmoteListController
+            COW.UIEmoteListView
+            COW.UIEmoteShowPanelController
+            COW.UIEmoteShowPanelView
+            COW.UINavigationController
+            COW.LobbyBgSwitchManager
+            COW.LobbyServiceConnectionHandler
+            COW.UIElitePassLobbyIconController
+            COW.UIElitePassLobbyIconView
+            COW.UILobbyInventoryNewController
+            COW.UILobbyInventoryNewView
+            COW.UILobbyProfileController
+            COW.UILobbyProfileView
+            COW.UILobbyLoadoutController
+            COW.UILobbyLoadoutView
+            COW.UILobbyChatController
+            COW.UILobbyChatView
+            COW.UILobbyGroupNewController
+            COW.UILobbyGroupNewView
+            COW.UILobbyAdsController
+            COW.UILobbyAdsView
+            COW.UILobbyCoinsController
+            COW.UILobbyCoinsView
+            COW.UILobbyOptionalDownloaderController
+            COW.UILobbyOptionalDownloaderView
+            COW.UILobbyLeaderBoardController
+            COW.UILobbyLeaderBoardView
+            COW.UILobbyWeaponRackController
+            COW.UILobbyWeaponRackView
+            COW.UILobbyWeaponRackItemController
+            COW.UILobbyWeaponRackItemView
+            COW.UILobbyWeaponSlotController
+            COW.UILobbyWeaponSlotView
+            COW.UILobbyVehicleDisplayController
+            COW.UILobbyVehicleDisplayView
+            COW.UILobbyVehicleDisplayItemController
+            COW.UILobbyVehicleDisplayItemView
+            COW.UILobbyMapContainerController
+            COW.UILobbyMapContainerView
+            COW.UILobbyBonusEventInfoController
+            COW.UILobbyBonusEventInfoView
+            COW.UIProfileController
+            COW.UIProfileView
+            COW.UILobbyIAPBundleController
+            COW.UILobbyIAPBundleView
+            COW.UIHDLobbyYardController
+            COW.UIHDLobbyYardView
+            COW.UIHDLobbyYardGuideController
+            COW.UIHDLobbyYardGuideView
+            COW.UIHDLobbyArmAnimController
+            COW.UIHDLobbyEPController
+            UIHDLobbyInputHandler
+            UIHDLobbySceneManager
+            COW.PetConfigDataManager
+            COW.VehicleConfigDataManager
+            COW.PaymentConfigDataManager
+            COW.AudioConfigDataManager
+            COW.ClanConfigDataManager
+            COW.LocStyleConfigDataManager
+            COW.GameFunctionSwitchDataManager
+            COW.LoginQualityBgDataManager
+          )
+          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" "${lobby_types[@]}"; do            safe_type="$(printf '%s' "$type" | tr '.' '_')"
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
               --no-dead-code --type "$type" --languageversion CSharp7_3 \
               --outputdir "lobby-bootstrap/decompiled/$safe_type" \
@@ -347,6 +446,97 @@ jobs:
               "GCommon.ResourceManager": "GCommon_ResourceManager",
               "GCommon.UIBaseScene": "GCommon_UIBaseScene",
               "GCommon.UIBaseController": "GCommon_UIBaseController",
+              "COW.UILauncherController": "COW_UILauncherController",
+              "COW.UILauncherView": "COW_UILauncherView",
+              "COW.UILauncherMaxController": "COW_UILauncherMaxController",
+              "COW.UILauncherMaxView": "COW_UILauncherMaxView",
+              "COW.UILoginController": "COW_UILoginController",
+              "COW.UILoginView": "COW_UILoginView",
+              "COW.UIModelLogin": "COW_UIModelLogin",
+              "COW.UIFrontEndScene": "COW_UIFrontEndScene",
+              "COW.UILobbyNewController": "COW_UILobbyNewController",
+              "COW.UILobbyNewView": "COW_UILobbyNewView",
+              "COW.UISettingController": "COW_UISettingController",
+              "COW.UISettingView": "COW_UISettingView",
+              "COW.UISettingRoomController": "COW_UISettingRoomController",
+              "COW.UIFriendController": "COW_UIFriendController",
+              "COW.UIFriendView": "COW_UIFriendView",
+              "COW.UIFriendRequestController": "COW_UIFriendRequestController",
+              "COW.UIFriendRequestView": "COW_UIFriendRequestView",
+              "COW.UIFriendCallbackController": "COW_UIFriendCallbackController",
+              "COW.UIFriendCallbackView": "COW_UIFriendCallbackView",
+              "COW.UIMailController": "COW_UIMailController",
+              "COW.UIMailView": "COW_UIMailView",
+              "COW.UILuckyWheelController": "COW_UILuckyWheelController",
+              "COW.UILuckyWheelView": "COW_UILuckyWheelView",
+              "COW.UILuckyBagController": "COW_UILuckyBagController",
+              "COW.UILuckyBagView": "COW_UILuckyBagView",
+              "COW.UIWeaponSkinLobbyMainController": "COW_UIWeaponSkinLobbyMainController",
+              "COW.UIWeaponSkinLobbyMainView": "COW_UIWeaponSkinLobbyMainView",
+              "COW.UIPetInfoController": "COW_UIPetInfoController",
+              "COW.UIPetView": "COW_UIPetView",
+              "COW.UIPetDetailController": "COW_UIPetDetailController",
+              "COW.UIEmoteListController": "COW_UIEmoteListController",
+              "COW.UIEmoteListView": "COW_UIEmoteListView",
+              "COW.UIEmoteShowPanelController": "COW_UIEmoteShowPanelController",
+              "COW.UIEmoteShowPanelView": "COW_UIEmoteShowPanelView",
+              "COW.UINavigationController": "COW_UINavigationController",
+              "COW.LobbyBgSwitchManager": "COW_LobbyBgSwitchManager",
+              "COW.LobbyServiceConnectionHandler": "COW_LobbyServiceConnectionHandler",
+              "COW.UIElitePassLobbyIconController": "COW_UIElitePassLobbyIconController",
+              "COW.UIElitePassLobbyIconView": "COW_UIElitePassLobbyIconView",
+              "COW.UILobbyInventoryNewController": "COW_UILobbyInventoryNewController",
+              "COW.UILobbyInventoryNewView": "COW_UILobbyInventoryNewView",
+              "COW.UILobbyProfileController": "COW_UILobbyProfileController",
+              "COW.UILobbyProfileView": "COW_UILobbyProfileView",
+              "COW.UILobbyLoadoutController": "COW_UILobbyLoadoutController",
+              "COW.UILobbyLoadoutView": "COW_UILobbyLoadoutView",
+              "COW.UILobbyChatController": "COW_UILobbyChatController",
+              "COW.UILobbyChatView": "COW_UILobbyChatView",
+              "COW.UILobbyGroupNewController": "COW_UILobbyGroupNewController",
+              "COW.UILobbyGroupNewView": "COW_UILobbyGroupNewView",
+              "COW.UILobbyAdsController": "COW_UILobbyAdsController",
+              "COW.UILobbyAdsView": "COW_UILobbyAdsView",
+              "COW.UILobbyCoinsController": "COW_UILobbyCoinsController",
+              "COW.UILobbyCoinsView": "COW_UILobbyCoinsView",
+              "COW.UILobbyOptionalDownloaderController": "COW_UILobbyOptionalDownloaderController",
+              "COW.UILobbyOptionalDownloaderView": "COW_UILobbyOptionalDownloaderView",
+              "COW.UILobbyLeaderBoardController": "COW_UILobbyLeaderBoardController",
+              "COW.UILobbyLeaderBoardView": "COW_UILobbyLeaderBoardView",
+              "COW.UILobbyWeaponRackController": "COW_UILobbyWeaponRackController",
+              "COW.UILobbyWeaponRackView": "COW_UILobbyWeaponRackView",
+              "COW.UILobbyWeaponRackItemController": "COW_UILobbyWeaponRackItemController",
+              "COW.UILobbyWeaponRackItemView": "COW_UILobbyWeaponRackItemView",
+              "COW.UILobbyWeaponSlotController": "COW_UILobbyWeaponSlotController",
+              "COW.UILobbyWeaponSlotView": "COW_UILobbyWeaponSlotView",
+              "COW.UILobbyVehicleDisplayController": "COW_UILobbyVehicleDisplayController",
+              "COW.UILobbyVehicleDisplayView": "COW_UILobbyVehicleDisplayView",
+              "COW.UILobbyVehicleDisplayItemController": "COW_UILobbyVehicleDisplayItemController",
+              "COW.UILobbyVehicleDisplayItemView": "COW_UILobbyVehicleDisplayItemView",
+              "COW.UILobbyMapContainerController": "COW_UILobbyMapContainerController",
+              "COW.UILobbyMapContainerView": "COW_UILobbyMapContainerView",
+              "COW.UILobbyBonusEventInfoController": "COW_UILobbyBonusEventInfoController",
+              "COW.UILobbyBonusEventInfoView": "COW_UILobbyBonusEventInfoView",
+              "COW.UIProfileController": "COW_UIProfileController",
+              "COW.UIProfileView": "COW_UIProfileView",
+              "COW.UILobbyIAPBundleController": "COW_UILobbyIAPBundleController",
+              "COW.UILobbyIAPBundleView": "COW_UILobbyIAPBundleView",
+              "COW.UIHDLobbyYardController": "COW_UIHDLobbyYardController",
+              "COW.UIHDLobbyYardView": "COW_UIHDLobbyYardView",
+              "COW.UIHDLobbyYardGuideController": "COW_UIHDLobbyYardGuideController",
+              "COW.UIHDLobbyYardGuideView": "COW_UIHDLobbyYardGuideView",
+              "COW.UIHDLobbyArmAnimController": "COW_UIHDLobbyArmAnimController",
+              "COW.UIHDLobbyEPController": "COW_UIHDLobbyEPController",
+              "UIHDLobbyInputHandler": "UIHDLobbyInputHandler",
+              "UIHDLobbySceneManager": "UIHDLobbySceneManager",
+              "COW.PetConfigDataManager": "COW_PetConfigDataManager",
+              "COW.VehicleConfigDataManager": "COW_VehicleConfigDataManager",
+              "COW.PaymentConfigDataManager": "COW_PaymentConfigDataManager",
+              "COW.AudioConfigDataManager": "COW_AudioConfigDataManager",
+              "COW.ClanConfigDataManager": "COW_ClanConfigDataManager",
+              "COW.LocStyleConfigDataManager": "COW_LocStyleConfigDataManager",
+              "COW.GameFunctionSwitchDataManager": "COW_GameFunctionSwitchDataManager",
+              "COW.LoginQualityBgDataManager": "COW_LoginQualityBgDataManager",
           }
           reports = []
           blocked = False
@@ -446,7 +636,7 @@ jobs:
           import json
           from pathlib import Path
           data=json.loads(Path("lobby-bootstrap/source/recovery-audit.json").read_text(encoding="utf-8"))
-          types=("COW.COWGameEntry","COW.GamePlay.iQToUcv","COW.COWGameBase","COW.GameStartup","GCommon.ConfigDataManager","GCommon.GameEngine","GCommon.ResourceManager","GCommon.UIBaseScene","GCommon.UIBaseController")
+          types=("COW.COWGameEntry","COW.GamePlay.iQToUcv","COW.COWGameBase","COW.GameStartup","GCommon.ConfigDataManager","GCommon.GameEngine","GCommon.ResourceManager","GCommon.UIBaseScene","GCommon.UIBaseController","COW.UILauncherController","COW.UILauncherView","COW.UILauncherMaxController","COW.UILauncherMaxView","COW.UILoginController","COW.UILoginView","COW.UIModelLogin","COW.UIFrontEndScene","COW.UILobbyNewController","COW.UILobbyNewView","COW.UISettingController","COW.UISettingView","COW.UISettingRoomController","COW.UIFriendController","COW.UIFriendView","COW.UIFriendRequestController","COW.UIFriendRequestView","COW.UIFriendCallbackController","COW.UIFriendCallbackView","COW.UIMailController","COW.UIMailView","COW.UILuckyWheelController","COW.UILuckyWheelView","COW.UILuckyBagController","COW.UILuckyBagView","COW.UIWeaponSkinLobbyMainController","COW.UIWeaponSkinLobbyMainView","COW.UIPetInfoController","COW.UIPetView","COW.UIPetDetailController","COW.UIEmoteListController","COW.UIEmoteListView","COW.UIEmoteShowPanelController","COW.UIEmoteShowPanelView","COW.UINavigationController","COW.LobbyBgSwitchManager","COW.LobbyServiceConnectionHandler","COW.UIElitePassLobbyIconController","COW.UIElitePassLobbyIconView","COW.UILobbyInventoryNewController","COW.UILobbyInventoryNewView","COW.UILobbyProfileController","COW.UILobbyProfileView","COW.UILobbyLoadoutController","COW.UILobbyLoadoutView","COW.UILobbyChatController","COW.UILobbyChatView","COW.UILobbyGroupNewController","COW.UILobbyGroupNewView","COW.UILobbyAdsController","COW.UILobbyAdsView","COW.UILobbyCoinsController","COW.UILobbyCoinsView","COW.UILobbyOptionalDownloaderController","COW.UILobbyOptionalDownloaderView","COW.UILobbyLeaderBoardController","COW.UILobbyLeaderBoardView","COW.UILobbyWeaponRackController","COW.UILobbyWeaponRackView","COW.UILobbyWeaponRackItemController","COW.UILobbyWeaponRackItemView","COW.UILobbyWeaponSlotController","COW.UILobbyWeaponSlotView","COW.UILobbyVehicleDisplayController","COW.UILobbyVehicleDisplayView","COW.UILobbyVehicleDisplayItemController","COW.UILobbyVehicleDisplayItemView","COW.UILobbyMapContainerController","COW.UILobbyMapContainerView","COW.UILobbyBonusEventInfoController","COW.UILobbyBonusEventInfoView","COW.UIProfileController","COW.UIProfileView","COW.UILobbyIAPBundleController","COW.UILobbyIAPBundleView","COW.UIHDLobbyYardController","COW.UIHDLobbyYardView","COW.UIHDLobbyYardGuideController","COW.UIHDLobbyYardGuideView","COW.UIHDLobbyArmAnimController","COW.UIHDLobbyEPController","UIHDLobbyInputHandler","UIHDLobbySceneManager","COW.PetConfigDataManager","COW.VehicleConfigDataManager","COW.PaymentConfigDataManager","COW.AudioConfigDataManager","COW.ClanConfigDataManager","COW.LocStyleConfigDataManager","COW.GameFunctionSwitchDataManager","COW.LoginQualityBgDataManager")
           for t in types:
               rows=[m for m in data.get("Methods",[]) if m.get("Type")==t]
               print("TYPE",t,"RECOVERED",len(rows))

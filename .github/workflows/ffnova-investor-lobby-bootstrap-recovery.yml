@@ -541,7 +541,7 @@ jobs:
           reports = []
           blocked = False
           excluded_pattern = re.compile(
-              r'NotSupportedException\\(\\s*"Method body excluded by --recover-only\\."\\s*\\)'
+              r'NotSupportedException\(\s*"Method body excluded by --recover-only\."\s*\)'
           )
           for type_name, directory in selected.items():
               files = sorted((root / directory).glob("*.cs"))
@@ -550,18 +550,23 @@ jobs:
                                   "excluded_method_bodies": 0, "status": "NO_SOURCE"})
                   blocked = True
                   continue
-              source = "\\n".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
+              source = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
               excluded = len(excluded_pattern.findall(source))
               unknown_calls = source.count("Method not found @")
-              status = "CLEAR_TYPE_RECOVERY" if excluded == 0 else "BLOCKED"
-              if excluded:
+              obfuscated = source.count("__OBFUSCATED_IDENTIFIER__")
+              not_implemented = source.count("NotImplementedException") + source.count("NotImplemented")
+              status = "CLEAR_TYPE_RECOVERY" if not any((excluded, unknown_calls, obfuscated, not_implemented)) else "BLOCKED"
+              if status == "BLOCKED":
                   blocked = True
               reports.append({"type": type_name, "source_files": len(files),
                               "excluded_method_bodies": excluded,
                               "unknown_call_placeholders": unknown_calls,
+                              "obfuscated_identifiers": obfuscated,
+                              "not_implemented_markers": not_implemented,
                               "status": status})
               print("FULL_TYPE_AUDIT", type_name, "files", len(files),
                     "excluded_stubs", excluded, "unknown_calls", unknown_calls,
+                    "obfuscated", obfuscated, "not_implemented", not_implemented,
                     "status", status)
           payload = {
               "scope": "investor-lobby-bootstrap-whole-types",

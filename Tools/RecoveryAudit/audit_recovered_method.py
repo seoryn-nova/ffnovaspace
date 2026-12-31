@@ -281,8 +281,30 @@ def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bo
     if not tokens:
         return False
 
-    header_identifiers = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", header))
-    return all(token in header_identifiers for token in tokens)
+    header_identifiers = {
+        token.casefold()
+        for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", header)
+    }
+    aliases = {
+        "string": {"string"},
+        "bool": {"bool", "boolean"},
+        "byte": {"byte", "uint8"},
+        "sbyte": {"sbyte", "int8"},
+        "short": {"short", "int16"},
+        "ushort": {"ushort", "uint16"},
+        "int": {"int", "int32"},
+        "uint": {"uint", "uint32"},
+        "long": {"long", "int64"},
+        "ulong": {"ulong", "uint64"},
+        "float": {"float", "float32"},
+        "double": {"double", "float64"},
+        "object": {"object"},
+    }
+    for token in tokens:
+        variants = aliases.get(token.casefold(), {token.casefold()})
+        if not variants.intersection(header_identifiers):
+            return False
+    return True
 
 
 def extract_raw_il_method(

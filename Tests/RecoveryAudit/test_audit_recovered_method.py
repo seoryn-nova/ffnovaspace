@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Tools" / "RecoveryAudit"))
 
 from audit_recovered_method import (
-    audit, extract_method_bodies, find_type_files, sanitize_ilspy_obfuscated_identifiers
+    audit, extract_method_bodies, extract_raw_il_method, find_type_files,
+    sanitize_ilspy_obfuscated_identifiers
 )
 
 
@@ -252,6 +253,65 @@ class RawIlFieldAddressValidationTests(unittest.TestCase):
         self.assertEqual("BLOCKED", report["quality"])
         self.assertEqual(2, report["counts"]["validated_managed_field_address_refs"])
         self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
+
+class RawIlOverloadSelectionTests(unittest.TestCase):
+    def test_signature_selects_matching_parsecsv_raw_il_overload(self):
+        raw_il = """
+.method public hidebysig instance void ParseCSV<T, P>(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.ICollection<!!1> result) cil managed
+{
+    IL_0000: ldarg.1
+    IL_0001: callvirt instance string [mscorlib]System.IO.TextReader::ReadLine()
+    IL_0006: pop
+    IL_0007: ret
+} // end of method ConfigDataManager::ParseCSV
+
+.method public hidebysig instance void ParseCSV<T>(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.IDictionary<uint32, !!0> result) cil managed
+{
+    IL_0000: ldarg.2
+    IL_0001: callvirt instance int32 class [mscorlib]System.Collections.Generic.IDictionary<uint32, !!0>::get_Count()
+    IL_0006: pop
+    IL_0007: ret
+} // end of method ConfigDataManager::ParseCSV
+"""
+        collection = extract_raw_il_method(
+            raw_il,
+            "GCommon.ConfigDataManager",
+            "ParseCSV",
+            "void ParseCSV<T, P>(TextReader reader, ICollection<P> result)",
+        )
+        dictionary = extract_raw_il_method(
+            raw_il,
+            "GCommon.ConfigDataManager",
+            "ParseCSV",
+            "void ParseCSV<T>(TextReader reader, IDictionary<uint, T> result)",
+        )
+        self.assertIsNotNone(collection)
+        self.assertIn("ICollection", collection)
+        self.assertIn("ReadLine", collection)
+        self.assertNotIn("get_Count", collection)
+        self.assertIsNotNone(dictionary)
+        self.assertIn("IDictionary", dictionary)
+        self.assertIn("get_Count", dictionary)
+        self.assertNotIn("ReadLine", dictionary)
+
+    def test_ambiguous_raw_il_overloads_remain_unmatched_without_signature(self):
+        raw_il = """
+.method public hidebysig instance void ParseCSV(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.ICollection<object> result) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+
+.method public hidebysig instance void ParseCSV(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.IDictionary<uint32, object> result) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+"""
+        self.assertIsNone(extract_raw_il_method(
+            raw_il, "GCommon.ConfigDataManager", "ParseCSV"
+        ))
+
 
 
 

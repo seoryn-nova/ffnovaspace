@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate PR #57 on original Free Fire 1.62.2 and capture scoped Recycle() ARM/ISIL/CIL evidence.
-# Candidate engine pin: 4f1d0ea8ad23401cae80629e31e57acb6decd6e7 (exact ArrayTypeMismatchException factory recovery and safe class-init elision)
+# Candidate engine pin: dbe1bb618d87a8114dfbac3d8188410494ee313c (exact exception factory recovery; Disarm package build fix)
 
 on:
   push:
@@ -61,14 +61,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 4f1d0ea8ad23401cae80629e31e57acb6decd6e7
+          ref: dbe1bb618d87a8114dfbac3d8188410494ee313c
           path: mc2il
 
       - name: Verify and build the PR #57 strict CFG-edge Phi fix before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "4f1d0ea8ad23401cae80629e31e57acb6decd6e7"
+          test "$(git -C mc2il rev-parse HEAD)" = "dbe1bb618d87a8114dfbac3d8188410494ee313c"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

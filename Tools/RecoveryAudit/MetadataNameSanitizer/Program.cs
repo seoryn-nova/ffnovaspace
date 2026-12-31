@@ -87,7 +87,7 @@ foreach (var type in targetTypes)
     {
         var safeTypeName = MakeSafeIdentifier("ObfType_", oldTypeName);
         typeRenames[owner] = safeTypeName;
-        typeNameChanges.Add(new { original = owner, sanitized = $"{targetNamespace}.{safeTypeName}" });
+        typeNameChanges.Add(new { original = owner, sanitized = $"{type.Namespace}.{safeTypeName}" });
     }
 
     foreach (var field in type.Fields)

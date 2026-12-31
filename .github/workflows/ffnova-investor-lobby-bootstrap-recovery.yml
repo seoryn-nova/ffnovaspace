@@ -148,6 +148,11 @@ jobs:
             > lobby-bootstrap/GCommon.GameEngine.raw.il \
             2> lobby-bootstrap/GCommon.GameEngine.raw-ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --ilcode --type GCommon.ConfigDataManager \
+            lobby-bootstrap/source/Assembly-CSharp.dll \
+            > lobby-bootstrap/GCommon.ConfigDataManager.raw.il \
+            2> lobby-bootstrap/GCommon.ConfigDataManager.raw-ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
             --ilcode --type "$recycle_type" \
             lobby-bootstrap/source/Assembly-CSharp.dll \
             > lobby-bootstrap/message.kMHI-CZ.raw.il \
@@ -182,13 +187,20 @@ jobs:
             local method="$2"
             local signature="$3"
             local output="$4"
+            local raw_il_file="${5:-}"
             local directory="lobby-bootstrap/decompiled/${type//./_}"
-            python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory" \
-              --selector "$type::$method" \
-              --signature-contains "$signature" \
+            local -a command=(
+              python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory"
+              --selector "$type::$method"
+              --signature-contains "$signature"
               --output "lobby-bootstrap/$output.quality.json"
+            )
+            if [[ -n "$raw_il_file" ]]; then
+              command+=(--raw-il-file "$raw_il_file")
+            fi
+            "${command[@]}"
             code=$?
-            echo "AUDIT_EXIT=$code selector=$type::$method signature=$signature"
+            echo "AUDIT_EXIT=$code selector=$type::$method signature=$signature raw_il=${raw_il_file:-not_requested}"
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           }
           audit_type "$recycle_type" "Recycle" message-recycle
@@ -207,6 +219,13 @@ jobs:
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           done
           audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataItemKey,GetDataListsKey,InitCsvDecryptionCache,LoadCSV,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,GetData,LoadScriptObject" configdatamanager
+          python3 Tools/RecoveryAudit/audit_recovered_method.py lobby-bootstrap/decompiled/GCommon_ConfigDataManager \
+            --selector "GCommon.ConfigDataManager::GetDataItemKey" \
+            --raw-il-file lobby-bootstrap/GCommon.ConfigDataManager.raw.il \
+            --output lobby-bootstrap/configdatamanager-getdataitemkey-raw-il.quality.json
+          code=$?
+          echo "AUDIT_EXIT=$code selector=GCommon.ConfigDataManager::GetDataItemKey raw_il=lobby-bootstrap/GCommon.ConfigDataManager.raw.il"
+          if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           audit_type COW.COWGameBase ".ctor,OnAwake,OnDestroy,OnSceneLoaded,IsMatchGame" cowgamebase
           audit_type GCommon.GameEngine ".ctor,.cctor,Awake,SetLoadingSceneResourceID,LoadPendingGame,LoadLoadingScene,LoadGameProcess,CleanAssets,AfterCleanAssets" gameengine
           audit_type GCommon.ResourceManager "LauncherLoadResource" resourcemanager
@@ -217,12 +236,12 @@ jobs:
           audit_signature GCommon.ConfigDataManager LoadCSVNoCacheCapSize "List<T> LoadCSVNoCacheCapSize<T>(ResourceID resID)" config-loadcsvnocachecapsize-list
           audit_signature GCommon.ConfigDataManager LoadCSVNoCacheCapSize "void LoadCSVNoCacheCapSize<T, P>(ResourceID resID, out List<P> result)" config-loadcsvnocachecapsize-list-out
           audit_signature GCommon.ConfigDataManager LoadCSVNoCacheCapSize "void LoadCSVNoCacheCapSize<T>(ResourceID resID, out Dictionary<uint, T> result)" config-loadcsvnocachecapsize-dictionary-out
-          audit_signature GCommon.ConfigDataManager ParseCSV "List<T> ParseCSV<T>(string csvText)" config-parsecsv-string
-          audit_signature GCommon.ConfigDataManager ParseCSV "List<T> ParseCSV<T>(TextReader csvText)" config-parsecsv-reader-list
-          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T, P>(TextReader csvText, out List<P> result)" config-parsecsv-list-out
-          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T, P>(TextReader reader, ICollection<P> result)" config-parsecsv-collection
-          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T>(TextReader csvText, out Dictionary<uint, T> result)" config-parsecsv-dictionary-out
-          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T>(TextReader reader, IDictionary<uint, T> result)" config-parsecsv-dictionary
+          audit_signature GCommon.ConfigDataManager ParseCSV "List<T> ParseCSV<T>(string csvText)" config-parsecsv-string lobby-bootstrap/GCommon.ConfigDataManager.raw.il
+          audit_signature GCommon.ConfigDataManager ParseCSV "List<T> ParseCSV<T>(TextReader csvText)" config-parsecsv-reader-list lobby-bootstrap/GCommon.ConfigDataManager.raw.il
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T, P>(TextReader csvText, out List<P> result)" config-parsecsv-list-out lobby-bootstrap/GCommon.ConfigDataManager.raw.il
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T, P>(TextReader reader, ICollection<P> result)" config-parsecsv-collection lobby-bootstrap/GCommon.ConfigDataManager.raw.il
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T>(TextReader csvText, out Dictionary<uint, T> result)" config-parsecsv-dictionary-out lobby-bootstrap/GCommon.ConfigDataManager.raw.il
+          audit_signature GCommon.ConfigDataManager ParseCSV "void ParseCSV<T>(TextReader reader, IDictionary<uint, T> result)" config-parsecsv-dictionary lobby-bootstrap/GCommon.ConfigDataManager.raw.il
           audit_signature GCommon.GameEngine LoadAndRun "bool LoadAndRun(Type gameType, BaseGameContext sharedData = null, bool useAdditiveLoading = false, Action OnFinished = null)" gameengine-loadandrun-type
           audit_signature GCommon.GameEngine LoadAndRun "void LoadAndRun<T>(BaseGameContext sharedData = null, bool useAdditiveLoading = false, Action onFinished = null)" gameengine-loadandrun-generic
           audit_signature GCommon.GameEngine LoadPreloadResource "void LoadPreloadResource()" gameengine-loadpreloadresource-void
@@ -605,6 +624,9 @@ jobs:
               "exception_raise_78F670": 0x0078F670,
               "exception_dispatch_790200": 0x00790200,
               "exception_dispatch_7902C4": 0x007902C4,
+              "config_parsecsv_call_target_75B2C8": 0x0075B2C8,
+              "config_parsecsv_call_target_75BDEC": 0x0075BDEC,
+
               "string_lookup_799470": 0x00799470,
               "79dd8c_metadata_init_758F80": 0x00758F80,
               "79dd8c_class_init_759D54": 0x00759D54,

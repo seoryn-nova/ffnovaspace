@@ -6,13 +6,22 @@ using AsmResolver.PE.DotNet.Metadata.Tables;
 
 if (args.Length != 3)
 {
-    Console.Error.WriteLine("Usage: MetadataNameSanitizer <input.dll> <output.dll> <namespace>");
+    Console.Error.WriteLine("Usage: MetadataNameSanitizer <input.dll> <output.dll> <namespace[,namespace...]>");
     return 2;
 }
 
 var inputPath = Path.GetFullPath(args[0]);
 var outputPath = Path.GetFullPath(args[1]);
-var targetNamespace = args[2];
+var targetNamespaces = args[2]
+    .Split(',', StringSplitOptions.RemoveEmptyEntries)
+    .Select(value => value.Trim())
+    .Where(value => value.Length != 0)
+    .Distinct(StringComparer.Ordinal)
+    .ToArray();
+if (targetNamespaces.Length == 0)
+    throw new ArgumentException("At least one target namespace is required.", nameof(args));
+var targetNamespaceSet = new HashSet<string>(targetNamespaces, StringComparer.Ordinal);
+var targetNamespaceLabel = string.Join(",", targetNamespaces);
 if (!File.Exists(inputPath))
     throw new FileNotFoundException("Input managed assembly was not found.", inputPath);
 if (string.Equals(inputPath, outputPath, StringComparison.OrdinalIgnoreCase))
@@ -24,11 +33,11 @@ var inputHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(inputPath)
 var module = ModuleDefinition.FromFile(inputPath, createRuntimeContext: false);
 var allTypes = module.GetAllTypes().ToArray();
 var targetTypes = allTypes
-    .Where(type => string.Equals(type.Namespace?.ToString(), targetNamespace, StringComparison.Ordinal))
+    .Where(type => targetNamespaceSet.Contains(type.Namespace?.ToString() ?? string.Empty))
     .ToArray();
 
 if (targetTypes.Length == 0)
-    throw new InvalidDataException($"No top-level or nested types were found in namespace '{targetNamespace}'.");
+    throw new InvalidDataException($"No top-level or nested types were found in target namespaces '{targetNamespaceLabel}'.");
 
 static bool IsCSharpIdentifier(string value)
 {
@@ -106,7 +115,7 @@ foreach (var type in targetTypes)
 }
 
 if (typeNameChanges.Count == 0 && memberNameChanges.Count == 0)
-    throw new InvalidDataException($"Namespace '{targetNamespace}' contained no invalid type or member identifiers to sanitize.");
+    throw new InvalidDataException($"Target namespaces '{targetNamespaceLabel}' contained no invalid type or member identifiers to sanitize.");
 
 // Rename MemberRefs while DeclaringType still exposes its original full name.
 foreach (var memberReference in module.EnumerateTableMembers<MemberReference>(TableIndex.MemberRef))
@@ -159,7 +168,7 @@ module.Write(outputPath);
 // on a type or member in the selected namespace.
 var verified = ModuleDefinition.FromFile(outputPath, createRuntimeContext: false);
 var remaining = verified.GetAllTypes()
-    .Where(type => string.Equals(type.Namespace?.ToString(), targetNamespace, StringComparison.Ordinal))
+    .Where(type => targetNamespaceSet.Contains(type.Namespace?.ToString() ?? string.Empty))
     .SelectMany(type =>
         new[] { $"{type.FullName} [type]" }
             .Where(_ => !IsCSharpIdentifier(type.Name?.ToString() ?? string.Empty))
@@ -182,7 +191,8 @@ var report = new
     inputSha256 = inputHash,
     output = outputPath,
     outputSha256 = outputHash,
-    targetNamespace,
+    targetNamespace = targetNamespaceLabel,
+    targetNamespaces,
     typeRenames,
     memberNameChanges,
     typeCount = targetTypes.Length,

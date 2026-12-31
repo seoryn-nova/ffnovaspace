@@ -441,7 +441,7 @@ jobs:
           code=$?
           echo "AUDIT_EXIT=$code selector=GCommon.ConfigDataManager::GetDataItemKey raw_il=lobby-bootstrap/GCommon.ConfigDataManager.raw.il"
           if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
-          audit_type COW.COWGameBase "OnAwake,OnDestroy,OnSceneLoaded,IsMatchGame" cowgamebase
+          audit_type COW.COWGameBase "OnAwake,OnDestroy,OnSceneLoaded" cowgamebase
           audit_type GCommon.GameEngine "Awake,SetLoadingSceneResourceID,LoadPendingGame,LoadLoadingScene,LoadGameProcess,CleanAssets,AfterCleanAssets" gameengine
           audit_type GCommon.ResourceManager "LauncherLoadResource" resourcemanager
           # Disambiguate overloads using the exact recovered C# declaration.

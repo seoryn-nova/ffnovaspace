@@ -140,7 +140,7 @@ jobs:
           dotnet run --project Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj \
             --configuration Release --no-build -- \
             lobby-bootstrap/source/Assembly-CSharp.dll \
-            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message
+            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message,COW.GamePlay
 
           # Resolve exact original metadata identities from the alias map; never guess names.
           python3 - <<'PY'
@@ -160,6 +160,18 @@ jobs:
               if original not in mapping:
                   raise SystemExit("Missing metadata alias for " + repr(original))
               resolved[key] = "message." + mapping[original]
+
+          # ResourceManager uses this invalid enum-like quality type outside the
+          # message namespace. It must be sanitized too, or GetResource(ResourceID)
+          # still decompiles with __OBFUSCATED_IDENTIFIER__.
+          quality_type = "COW.GamePlay.GGfm}Dt"
+          expected_quality_alias = "ObfType_GGfm_u007D_Dt"
+          if mapping.get(quality_type) != expected_quality_alias:
+              raise SystemExit(
+                  "Missing or unexpected quality-level type alias: "
+                  + repr(mapping.get(quality_type))
+              )
+          resolved["quality_type_safe"] = "COW.GamePlay." + mapping[quality_type]
           with Path("lobby-bootstrap/safe-message-types.env").open("w", encoding="utf-8") as stream:
               for key, value in resolved.items():
                   stream.write(key + "=" + shlex.quote(value) + "\n")
@@ -168,7 +180,7 @@ jobs:
           source lobby-bootstrap/safe-message-types.env
           mkdir -p lobby-bootstrap/decompiled
 
-          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" \
+          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" \
               COW.COWGameEntry COW.GamePlay.iQToUcv COW.COWGameBase \
               GCommon.ConfigDataManager GCommon.GameEngine GCommon.ResourceManager \
               GCommon.UIBaseScene GCommon.UIBaseController; do

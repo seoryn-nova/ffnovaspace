@@ -296,6 +296,28 @@ class RawIlOverloadSelectionTests(unittest.TestCase):
         self.assertIn("get_Count", dictionary)
         self.assertNotIn("ReadLine", dictionary)
 
+    def test_parameter_count_prevents_one_parameter_overload_matching_two_parameter_method(self):
+        raw_il = """
+.method public hidebysig instance class [mscorlib]System.Collections.Generic.List<!!0> ParseCSV<T>(class [mscorlib]System.IO.TextReader csvText) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+
+.method public hidebysig instance void ParseCSV<T, P>(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.ICollection<!!1> result) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+"""
+        selected = extract_raw_il_method(
+            raw_il,
+            "GCommon.ConfigDataManager",
+            "ParseCSV",
+            "List<T> ParseCSV<T>(TextReader csvText)",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("System.Collections.Generic.List", selected)
+        self.assertNotIn("ICollection", selected)
+
     def test_ambiguous_raw_il_overloads_remain_unmatched_without_signature(self):
         raw_il = """
 .method public hidebysig instance void ParseCSV(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.ICollection<object> result) cil managed

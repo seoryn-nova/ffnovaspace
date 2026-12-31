@@ -121,66 +121,118 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Each GitHub Actions run: block is a separate shell process.
-          recycle_type=$'message.kMHI\x7fCZ'
+          original_recycle_type=$'message.kMHI\x7fCZ'
+          original_item_type=$'message.~\x7fhV~\x81d'
+          original_pool_type=$'message.MBWAtq\x80'
           dotnet tool install --tool-path .tools ilspycmd --version 11.3.0.10298
+
+          # Create a separately named copy; the recovered original DLL remains immutable.
+          dotnet restore Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj \
+            --configfile mc2il/nuget.recovery.config
+          dotnet build Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj \
+            --configuration Release --no-restore --nologo
+          dotnet run --project Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj \
+            --configuration Release --no-build -- \
+            lobby-bootstrap/source/Assembly-CSharp.dll \
+            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message
+
+          # Resolve exact original metadata identities from the alias map; never guess names.
+          python3 - <<'PY'
+          import json
+          import shlex
+          from pathlib import Path
+          mapping = json.loads(Path(
+              "lobby-bootstrap/source/Assembly-CSharp.safe-names.dll.names.json"
+          ).read_text(encoding="utf-8"))["typeRenames"]
+          expected = {
+              "recycle_type_safe": "message.kMHI\x7fCZ",
+              "item_type_safe": "message.~\x7fhV~\x81d",
+              "pool_type_safe": "message.MBWAtq\x80",
+          }
+          resolved = {}
+          for key, original in expected.items():
+              if original not in mapping:
+                  raise SystemExit("Missing metadata alias for " + repr(original))
+              resolved[key] = "message." + mapping[original]
+          with Path("lobby-bootstrap/safe-message-types.env").open("w", encoding="utf-8") as stream:
+              for key, value in resolved.items():
+                  stream.write(key + "=" + shlex.quote(value) + "\n")
+          print("SAFE_MESSAGE_TYPE_MAP", json.dumps(resolved, ensure_ascii=True, sort_keys=True))
+          PY
+          source lobby-bootstrap/safe-message-types.env
           mkdir -p lobby-bootstrap/decompiled
-          for type in "$recycle_type" COW.COWGameEntry COW.GamePlay.iQToUcv COW.COWGameBase GCommon.ConfigDataManager GCommon.GameEngine GCommon.ResourceManager GCommon.UIBaseScene GCommon.UIBaseController; do
-            safe="${type//./_}"
+
+          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" \
+              COW.COWGameEntry COW.GamePlay.iQToUcv COW.COWGameBase \
+              GCommon.ConfigDataManager GCommon.GameEngine GCommon.ResourceManager \
+              GCommon.UIBaseScene GCommon.UIBaseController; do
+            safe_type="$(printf '%s' "$type" | tr '.' '_')"
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
               --no-dead-code --type "$type" --languageversion CSharp7_3 \
-              --outputdir "lobby-bootstrap/decompiled/$safe" \
-              lobby-bootstrap/source/Assembly-CSharp.dll \
-              > "lobby-bootstrap/$safe.ilspy.stdout.log" \
-              2> "lobby-bootstrap/$safe.ilspy.stderr.log"
+              --outputdir "lobby-bootstrap/decompiled/$safe_type" \
+              lobby-bootstrap/source/Assembly-CSharp.safe-names.dll \
+              > "lobby-bootstrap/$safe_type.ilspy.stdout.log" \
+              2> "lobby-bootstrap/$safe_type.ilspy.stderr.log"
           done
-          # Preserve raw IL alongside the C# reconstruction for exact stack-category
-          # diagnosis. The quality audit reports IL offsets; raw IL shows the producer
-          # and consumer opcodes at those offsets without inferring from decompiled C#.
+          # Exact raw IL from the original and the alias-preserving copy are both retained.
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-            --ilcode --type COW.COWGameEntry \
-            lobby-bootstrap/source/Assembly-CSharp.dll \
+            --ilcode --type "$original_recycle_type" lobby-bootstrap/source/Assembly-CSharp.dll \
+            > lobby-bootstrap/message.Recycle.original.raw.il \
+            2> lobby-bootstrap/message.Recycle.original.raw-ilspy.stderr.log
+          .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+            --ilcode --type COW.COWGameEntry lobby-bootstrap/source/Assembly-CSharp.safe-names.dll \
             > lobby-bootstrap/COW.COWGameEntry.raw.il \
             2> lobby-bootstrap/COW.COWGameEntry.raw-ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-            --ilcode --type GCommon.GameEngine \
-            lobby-bootstrap/source/Assembly-CSharp.dll \
+            --ilcode --type GCommon.GameEngine lobby-bootstrap/source/Assembly-CSharp.safe-names.dll \
             > lobby-bootstrap/GCommon.GameEngine.raw.il \
             2> lobby-bootstrap/GCommon.GameEngine.raw-ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-            --ilcode --type GCommon.ConfigDataManager \
-            lobby-bootstrap/source/Assembly-CSharp.dll \
+            --ilcode --type GCommon.ConfigDataManager lobby-bootstrap/source/Assembly-CSharp.safe-names.dll \
             > lobby-bootstrap/GCommon.ConfigDataManager.raw.il \
             2> lobby-bootstrap/GCommon.ConfigDataManager.raw-ilspy.stderr.log
           .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
-            --ilcode --type "$recycle_type" \
-            lobby-bootstrap/source/Assembly-CSharp.dll \
-            > lobby-bootstrap/message.kMHI-CZ.raw.il \
-            2> lobby-bootstrap/message.kMHI-CZ.raw-ilspy.stderr.log
+            --ilcode --type "$recycle_type_safe" lobby-bootstrap/source/Assembly-CSharp.safe-names.dll \
+            > lobby-bootstrap/message.Recycle.safe.raw.il \
+            2> lobby-bootstrap/message.Recycle.safe.raw-ilspy.stderr.log
           find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
-
       - name: Audit every critical lobby bootstrap method
         shell: bash
         run: |
           set +e
           set -uo pipefail
-          recycle_type=$'message.kMHI\x7fCZ'
+          source lobby-bootstrap/safe-message-types.env
+          recycle_type="$recycle_type_safe"
+          recycle_raw_il="lobby-bootstrap/message.Recycle.safe.raw.il"
           blocked=0
           audit_type() {
             local type="$1"
             local methods="$2"
             local output="$3"
-            local directory="lobby-bootstrap/decompiled/${type//./_}"
-            IFS=',' read -ra entries <<< "$methods"
-            for method in "${entries[@]}"; do
-              local name="${method//[^A-Za-z0-9]/-}"
-              python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory" \
-                --selector "$type::$method" \
-                --output "lobby-bootstrap/$output-$name.quality.json"
+            local raw_il_file=""
+            if [ "$#" -ge 4 ]; then raw_il_file="$4"; fi
+            local safe_type="$(printf '%s' "$type" | tr '.' '_')"
+            local directory="lobby-bootstrap/decompiled/$safe_type"
+            local saved_ifs="$IFS"
+            IFS=','
+            for method in $methods; do
+              IFS="$saved_ifs"
+              local name="$(printf '%s' "$method" | sed 's/[^A-Za-z0-9]/-/g')"
+              if [[ -n "$raw_il_file" ]]; then
+                python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory" \
+                  --selector "$type::$method" --raw-il-file "$raw_il_file" \
+                  --output "lobby-bootstrap/$output-$name.quality.json"
+              else
+                python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory" \
+                  --selector "$type::$method" \
+                  --output "lobby-bootstrap/$output-$name.quality.json"
+              fi
               code=$?
-              echo "AUDIT_EXIT=$code selector=$type::$method"
+              echo "AUDIT_EXIT=$code selector=$type::$method raw_il=$raw_il_file"
               if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+              IFS=','
             done
+            IFS="$saved_ifs"
           }
           audit_signature() {
             local type="$1"
@@ -203,7 +255,7 @@ jobs:
             echo "AUDIT_EXIT=$code selector=$type::$method signature=$signature raw_il=${raw_il_file:-not_requested}"
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           }
-          audit_type "$recycle_type" "Recycle" message-recycle
+          audit_type "$recycle_type" "Recycle" message-recycle "$recycle_raw_il"
           audit_type COW.COWGameEntry ".ctor,Awake,Start,EnterFrontEndGame,RefreshConfigData,RefreshPrezEnable" cowgameentry
           audit_type COW.GamePlay.iQToUcv ".cctor,[ihLE[O" iqto-ucv
           # The method body captures a compiler-generated closure type. Recover and

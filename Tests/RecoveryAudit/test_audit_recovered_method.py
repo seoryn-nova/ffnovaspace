@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Tools" / "RecoveryAudit"))
 
-from audit_recovered_method import audit, extract_method_bodies, find_type_files
+from audit_recovered_method import (\n    audit, extract_method_bodies, find_type_files, sanitize_ilspy_obfuscated_identifiers\n)
 
 
 class NestedRecoveredMethodTests(unittest.TestCase):
@@ -250,6 +250,50 @@ class RawIlFieldAddressValidationTests(unittest.TestCase):
         self.assertEqual("BLOCKED", report["quality"])
         self.assertEqual(2, report["counts"]["validated_managed_field_address_refs"])
         self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
+
+class InterpolatedStringSanitizerTests(unittest.TestCase):
+    def test_interpolation_closing_brace_is_not_sanitized_as_an_obfuscated_token(self):
+        source = """namespace GCommon
+{
+    public class ConfigDataManager
+    {
+        private unsafe string GetDataItemKey<T>(string pKey)
+        {
+            uint num = *(uint*)null;
+            return $"{GetDataListsKey<T>()}|{pKey}";
+        }
+
+        public static List<T> ParseCSV<T>(string csvText)
+        {
+            return new List<T>();
+        }
+    }
+}
+"""
+        sanitized = sanitize_ilspy_obfuscated_identifiers(source)
+        self.assertIn('return $"{GetDataListsKey<T>()}|{pKey}";', sanitized)
+        matches = extract_method_bodies(sanitized, "GetDataItemKey")
+        self.assertEqual(1, len(matches))
+        self.assertIn("GetDataListsKey<T>()", matches[0][1])
+        self.assertNotIn("ParseCSV", matches[0][1])
+        self.assertNotIn("__OBFUSCATED_IDENTIFIER__", matches[0][1])
+
+    def test_obfuscated_code_tokens_are_still_replaced_outside_literals(self):
+        source = """class C
+{
+    void M()
+    {
+        List<~badType> values = badMember}\\u0082;
+        string literal = "do not change ~badType or pKey}";
+    }
+}
+"""
+        sanitized = sanitize_ilspy_obfuscated_identifiers(source)
+        self.assertGreaterEqual(sanitized.count("__OBFUSCATED_IDENTIFIER__"), 2)
+        self.assertIn('"do not change ~badType or pKey}"', sanitized)
+
 
 
 

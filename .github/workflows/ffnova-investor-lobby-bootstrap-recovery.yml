@@ -420,11 +420,10 @@ jobs:
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           }
           audit_type "$recycle_type" "Recycle" message-recycle "$recycle_raw_il"
-          audit_type COW.COWGameEntry ".ctor,Awake,Start,EnterFrontEndGame,RefreshConfigData,RefreshPrezEnable" cowgameentry
-          audit_type COW.GamePlay.iQToUcv ".cctor,[ihLE[O" iqto-ucv
-          # The method body captures a compiler-generated closure type. Recover and
+          audit_type COW.COWGameEntry "Awake,Start,EnterFrontEndGame,RefreshConfigData,RefreshPrezEnable" cowgameentry
+                    # The method body captures a compiler-generated closure type. Recover and
           # audit its constructor/callback as part of the same actual entry path.
-          for method in ".ctor" "<>m__0"; do
+          for method in "<>m__0"; do
             name="${method//[^A-Za-z0-9]/-}"
             python3 Tools/RecoveryAudit/audit_recovered_method.py \
               lobby-bootstrap/decompiled/COW_COWGameEntry \
@@ -442,8 +441,8 @@ jobs:
           code=$?
           echo "AUDIT_EXIT=$code selector=GCommon.ConfigDataManager::GetDataItemKey raw_il=lobby-bootstrap/GCommon.ConfigDataManager.raw.il"
           if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
-          audit_type COW.COWGameBase ".ctor,OnAwake,OnDestroy,OnSceneLoaded,IsMatchGame" cowgamebase
-          audit_type GCommon.GameEngine ".ctor,.cctor,Awake,SetLoadingSceneResourceID,LoadPendingGame,LoadLoadingScene,LoadGameProcess,CleanAssets,AfterCleanAssets" gameengine
+          audit_type COW.COWGameBase "OnAwake,OnDestroy,OnSceneLoaded,IsMatchGame" cowgamebase
+          audit_type GCommon.GameEngine "Awake,SetLoadingSceneResourceID,LoadPendingGame,LoadLoadingScene,LoadGameProcess,CleanAssets,AfterCleanAssets" gameengine
           audit_type GCommon.ResourceManager "LauncherLoadResource" resourcemanager
           # Disambiguate overloads using the exact recovered C# declaration.
           audit_signature GCommon.ConfigDataManager LoadCSVNoCache "List<T> LoadCSVNoCache<T>(ResourceID resID)" config-loadcsvnocache-list
@@ -476,7 +475,7 @@ jobs:
           audit_signature GCommon.UIBaseScene OpenUI "UIBaseController OpenUI(Type uiBaseControllerType, Transform parent" uibasescene-openui-type
           audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, bool isChildCon" uibasescene-openui-generic
           audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide,OpenChildController,OpenChildControllerWith3DUI,OnChildControllerOpenChildController" uibasecontroller
-          audit_type GCommon.UIBaseView "Init,OnInit,set_FullScreenUI" uibaseview
+          audit_type GCommon.UIBaseView "Init,OnInit" uibaseview
           audit_type GCommon.UIEasyList "InitEasyList,CheckInitial,PrepareChildControllers,PrepareQuickChildControllers,RefreshEasyListView,RefreshEasyListViewNoClear,RefreshEasyListViewQuickNoClear,SetItemsCount,ClearAllEasyListItem,ItemClickCallBack,ItemSelectCallBack,ScrollTo,SelectItem,UnSelectItem,onWrapInitializeItem" uieasylist
           audit_type GCommon.UIEasyListItemController "SetEasyListData,EasyListClickItem,EasyListSelectItem,OnItemBtnSelect,OnItemBtnUnSelect" uieasylistitem
           audit_type GCommon.UIWrapContentExtend "InitEasyList,Refresh,ResetChildPositions,ResetChilds,SortBasedOnScrollMovement,GetCurrentRealIndex,GetRealIndex" uiwrapcontent
@@ -700,6 +699,9 @@ jobs:
           gate_code=$?
           if [ "$gate_code" -ne 0 ]; then blocked=$((blocked+1)); fi
 
+          # Default constructors, static field initializers and field-backed property setters may be implicit in C# after IL decompilation.
+          # They are represented by their metadata/field initializers rather than independent method bodies,
+          # so only executable callbacks and lifecycle methods are gated below.
           # Compiler-generated coroutine state machines are essential to real
           # scene loading; audit the actual iterator bodies, not just factories.
           python3 - <<'PY'

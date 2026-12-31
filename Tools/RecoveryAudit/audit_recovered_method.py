@@ -261,22 +261,57 @@ def normalize_pointer_type(type_name: str) -> str:
     return aliases.get(value, value)
 
 
+def _split_top_level_parameters(parameters: str) -> list[str]:
+    """Split a method parameter list without splitting generic type arguments."""
+    if not parameters.strip():
+        return []
+    pieces: list[str] = []
+    start = 0
+    angle = square = paren = 0
+    for index, char in enumerate(parameters):
+        if char == "<":
+            angle += 1
+        elif char == ">":
+            angle = max(0, angle - 1)
+        elif char == "[":
+            square += 1
+        elif char == "]":
+            square = max(0, square - 1)
+        elif char == "(":
+            paren += 1
+        elif char == ")":
+            paren = max(0, paren - 1)
+        elif char == "," and angle == 0 and square == 0 and paren == 0:
+            pieces.append(parameters[start:index].strip())
+            start = index + 1
+    pieces.append(parameters[start:].strip())
+    return [piece for piece in pieces if piece]
+
+
 def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bool:
-    """Match an IL method header to a recovered C# overload by parameter type names."""
-    open_paren = signature_contains.find("(")
-    close_paren = signature_contains.rfind(")")
-    if open_paren < 0 or close_paren <= open_paren:
+    """Match a raw IL overload by parameter count and short parameter type names."""
+    signature_open = signature_contains.find("(")
+    signature_close = signature_contains.rfind(")")
+    header_open = header.find("(")
+    header_close = header.rfind(")")
+    if (signature_open < 0 or signature_close <= signature_open
+            or header_open < 0 or header_close <= header_open):
         return False
 
-    parameters = signature_contains[open_paren + 1:close_paren]
+    csharp_parameters = _split_top_level_parameters(
+        signature_contains[signature_open + 1:signature_close]
+    )
+    il_parameters = _split_top_level_parameters(header[header_open + 1:header_close])
+    if len(csharp_parameters) != len(il_parameters):
+        return False
+
     tokens = re.findall(
         r"\b[A-Z][A-Za-z0-9_]*\b|\b(?:string|bool|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|object)\b",
-        parameters,
+        ",".join(csharp_parameters),
     )
-    ignored = {"Out", "Ref", "In"}
     tokens = [
         token for token in tokens
-        if token not in ignored and not (len(token) == 1 and token.isupper())
+        if not (len(token) == 1 and token.isupper())
     ]
     if not tokens:
         return False
@@ -286,7 +321,7 @@ def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bo
         for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", header)
     }
     aliases = {
-        "string": {"string"},
+        "string": {"string", "system.string"},
         "bool": {"bool", "boolean"},
         "byte": {"byte", "uint8"},
         "sbyte": {"sbyte", "int8"},
@@ -300,11 +335,10 @@ def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bo
         "double": {"double", "float64"},
         "object": {"object"},
     }
-    for token in tokens:
-        variants = aliases.get(token.casefold(), {token.casefold()})
-        if not variants.intersection(header_identifiers):
-            return False
-    return True
+    return all(
+        bool(aliases.get(token.casefold(), {token.casefold()}).intersection(header_identifiers))
+        for token in tokens
+    )
 
 
 def extract_raw_il_method(

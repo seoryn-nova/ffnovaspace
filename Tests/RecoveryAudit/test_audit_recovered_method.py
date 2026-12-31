@@ -6,7 +6,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Tools" / "RecoveryAudit"))
 
-from audit_recovered_method import (\n    audit, extract_method_bodies, find_type_files, sanitize_ilspy_obfuscated_identifiers\n)
+from audit_recovered_method import (
+    audit, extract_method_bodies, find_type_files, sanitize_ilspy_obfuscated_identifiers
+)
 
 
 class NestedRecoveredMethodTests(unittest.TestCase):

@@ -29,7 +29,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ffnova-investor-lobby-bootstrap-recovery
+  # Run the Phi-edge-corrected recovery independently of an already-running
+  # pre-fix recovery, so the original-game validation is not queued behind it.
+  group: ffnova-investor-lobby-bootstrap-recovery-phi-edge-744ee
   cancel-in-progress: false
 
 jobs:

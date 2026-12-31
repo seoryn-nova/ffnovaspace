@@ -91,7 +91,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p lobby-bootstrap
-          selector='COW.GamePlay.iQToUcv::.cctor,COW.GamePlay.iQToUcv::[ihLE[O,COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,GCommon.ConfigDataManager::.ctor,GCommon.ConfigDataManager::AcquireSharedBuffer,GCommon.ConfigDataManager::GetDataDictionary,GCommon.ConfigDataManager::GetDataList,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::LineCount,GCommon.ConfigDataManager::GetDataItemKey,GCommon.ConfigDataManager::GetDataListsKey,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::OnCleanup,GCommon.ConfigDataManager::OnInit,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,GCommon.ConfigDataManager::ReleaseSharedBuffer,GCommon.ConfigDataManager::ReloadCachedConfigs,GCommon.ConfigDataManager::UnLoadCachedConfigByDataType,GCommon.ConfigDataManager::UnloadCachedConfigs,GCommon.ConfigDataManager::GetData,GCommon.ConfigDataManager::LoadScriptObject,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
+          selector='COW.COWGameEntry,COW.GamePlay.iQToUcv,COW.COWGameBase,COW.GameStartup,GCommon.ConfigDataManager,GCommon.GameEngine,GCommon.ResourceManager,GCommon.UIBaseScene,GCommon.UIBaseController,COW.GamePlay.iQToUcv::.cctor,COW.GamePlay.iQToUcv::[ihLE[O,COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,GCommon.ConfigDataManager::.ctor,GCommon.ConfigDataManager::AcquireSharedBuffer,GCommon.ConfigDataManager::GetDataDictionary,GCommon.ConfigDataManager::GetDataList,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::LineCount,GCommon.ConfigDataManager::GetDataItemKey,GCommon.ConfigDataManager::GetDataListsKey,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::OnCleanup,GCommon.ConfigDataManager::OnInit,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,GCommon.ConfigDataManager::ReleaseSharedBuffer,GCommon.ConfigDataManager::ReloadCachedConfigs,GCommon.ConfigDataManager::UnLoadCachedConfigByDataType,GCommon.ConfigDataManager::UnloadCachedConfigs,GCommon.ConfigDataManager::GetData,GCommon.ConfigDataManager::LoadScriptObject,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
           # U+007F is part of the obfuscated metadata type name; construct it
           # with Bash ANSI-C quoting so YAML and GitHub logs remain clean.
           recycle_type=$'message.kMHI\x7fCZ'
@@ -181,7 +181,7 @@ jobs:
           mkdir -p lobby-bootstrap/decompiled
 
           for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" \
-              COW.COWGameEntry COW.GamePlay.iQToUcv COW.COWGameBase \
+              COW.COWGameEntry COW.GamePlay.iQToUcv COW.COWGameBase COW.GameStartup \
               GCommon.ConfigDataManager GCommon.GameEngine GCommon.ResourceManager \
               GCommon.UIBaseScene GCommon.UIBaseController; do
             safe_type="$(printf '%s' "$type" | tr '.' '_')"
@@ -327,6 +327,64 @@ jobs:
           audit_type GCommon.UIBaseScene ".ctor,Init,FindUIRoot,GetNavigationTransferMask" uibasescene
           audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide" uibasecontroller
 
+          # A method-level allowlist is insufficient for the investor lobby.
+          # Whole-type recovery above must leave no --recover-only stubs in any
+          # critical lobby/bootstrap type, including compiler-generated nested types.
+          python3 - <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          root = Path("lobby-bootstrap/decompiled")
+          selected = {
+              "COW.COWGameEntry": "COW_COWGameEntry",
+              "COW.GamePlay.iQToUcv": "COW_GamePlay_iQToUcv",
+              "COW.COWGameBase": "COW_COWGameBase",
+              "COW.GameStartup": "COW_GameStartup",
+              "GCommon.ConfigDataManager": "GCommon_ConfigDataManager",
+              "GCommon.GameEngine": "GCommon_GameEngine",
+              "GCommon.ResourceManager": "GCommon_ResourceManager",
+              "GCommon.UIBaseScene": "GCommon_UIBaseScene",
+              "GCommon.UIBaseController": "GCommon_UIBaseController",
+          }
+          reports = []
+          blocked = False
+          excluded_pattern = re.compile(
+              r'NotSupportedException\\(\\s*"Method body excluded by --recover-only\\."\\s*\\)'
+          )
+          for type_name, directory in selected.items():
+              files = sorted((root / directory).glob("*.cs"))
+              if not files:
+                  reports.append({"type": type_name, "source_files": 0,
+                                  "excluded_method_bodies": 0, "status": "NO_SOURCE"})
+                  blocked = True
+                  continue
+              source = "\\n".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
+              excluded = len(excluded_pattern.findall(source))
+              unknown_calls = source.count("Method not found @")
+              status = "CLEAR_TYPE_RECOVERY" if excluded == 0 else "BLOCKED"
+              if excluded:
+                  blocked = True
+              reports.append({"type": type_name, "source_files": len(files),
+                              "excluded_method_bodies": excluded,
+                              "unknown_call_placeholders": unknown_calls,
+                              "status": status})
+              print("FULL_TYPE_AUDIT", type_name, "files", len(files),
+                    "excluded_stubs", excluded, "unknown_calls", unknown_calls,
+                    "status", status)
+          payload = {
+              "scope": "investor-lobby-bootstrap-whole-types",
+              "quality": "BLOCKED" if blocked else "CLEAR_TYPE_RECOVERY",
+              "types": reports,
+              "limitations": "A clear type recovery screen does not prove Unity scene/prefab bindings or Android runtime behavior.",
+          }
+          out = Path("lobby-bootstrap/full-type-recovery.quality.json")
+          out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+          print(json.dumps(payload, indent=2))
+          sys.exit(2 if blocked else 0)
+          PY
+
           # Compiler-generated coroutine state machines are essential to real
           # scene loading; audit the actual iterator bodies, not just factories.
           python3 - <<'PY'
@@ -388,7 +446,7 @@ jobs:
           import json
           from pathlib import Path
           data=json.loads(Path("lobby-bootstrap/source/recovery-audit.json").read_text(encoding="utf-8"))
-          types=("COW.COWGameEntry","COW.COWGameBase","GCommon.ConfigDataManager","GCommon.GameEngine","GCommon.ResourceManager","GCommon.UIBaseScene","GCommon.UIBaseController")
+          types=("COW.COWGameEntry","COW.GamePlay.iQToUcv","COW.COWGameBase","COW.GameStartup","GCommon.ConfigDataManager","GCommon.GameEngine","GCommon.ResourceManager","GCommon.UIBaseScene","GCommon.UIBaseController")
           for t in types:
               rows=[m for m in data.get("Methods",[]) if m.get("Type")==t]
               print("TYPE",t,"RECOVERED",len(rows))

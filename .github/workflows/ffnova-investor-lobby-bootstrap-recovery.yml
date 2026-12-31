@@ -63,7 +63,7 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Build and recover the exact original 1.62.2 ARMv7 input against this engine revision.
-      - name: Checkout exact engine commit: validate current ARMv7 CCTOR proof on original Free Fire 1.62.2
+      - name: "Checkout exact engine commit: validate current ARMv7 CCTOR proof on original Free Fire 1.62.2"
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA

@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate ARMv7 interface dispatch and TypeInfo/GOT resolution on original Free Fire 1.62.2.
-# Verified engine pin: 9e6bbc6b32971b44aeb167386371d57232c2f5ce (split-local ARMv7 interface dispatch with all-path CFG proof, TypeInfo distinction, and PC-relative GOT resolution).
+# Verified engine pin: a35ab7f4a73b028c610890ba1ce2f320c80139ea (typed-local ARMv7 interface dispatch and dead MethodInfo entry-load cleanup, with original-image recovery validation).
 
 on:
   push:
@@ -67,14 +67,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 9e6bbc6b32971b44aeb167386371d57232c2f5ce
+          ref: a35ab7f4a73b028c610890ba1ce2f320c80139ea
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "9e6bbc6b32971b44aeb167386371d57232c2f5ce"
+          test "$(git -C mc2il rev-parse HEAD)" = "a35ab7f4a73b028c610890ba1ce2f320c80139ea"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

@@ -11,6 +11,8 @@ on:
       - 'Tools/RecoveryAudit/dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_audit_recovered_method.py'
+      - 'Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj'
+      - 'Tools/RecoveryAudit/MetadataNameSanitizer/Program.cs'
   pull_request:
     branches: [main]
     paths:
@@ -19,6 +21,8 @@ on:
       - 'Tools/RecoveryAudit/dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_audit_recovered_method.py'
+      - 'Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj'
+      - 'Tools/RecoveryAudit/MetadataNameSanitizer/Program.cs'
   workflow_dispatch:
 
 permissions:
@@ -47,6 +51,8 @@ jobs:
             Tools/RecoveryAudit/dump_armv7_method.py
             Tests/RecoveryAudit/test_dump_armv7_method.py
             Tests/RecoveryAudit/test_audit_recovered_method.py
+            Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj
+            Tools/RecoveryAudit/MetadataNameSanitizer/Program.cs
           sparse-checkout-cone-mode: false
 
       - name: Verify original game inputs

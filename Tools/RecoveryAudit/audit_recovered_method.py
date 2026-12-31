@@ -95,10 +95,12 @@ def normalize_csharp_unicode_escapes(source: str) -> str:
 
 
 def sanitize_ilspy_obfuscated_identifiers(source: str) -> str:
-    """Replace unspellable obfuscated tokens so method braces can still be parsed.
+    """Replace unspellable obfuscated tokens in C# code, never inside literals/comments.
 
-    The placeholders are counted as blockers later; this is not a source-code
-    repair or a claim that the resulting method is compilable.
+    String interpolation braces are syntax, so rewriting an identifier immediately
+    before an interpolation brace can unbalance the containing method and contaminate
+    every subsequent method audit. Keep the complete literal untouched; ordinary code
+    tokens are sanitized and counted as blockers later.
     """
     placeholder = "__OBFUSCATED_IDENTIFIER__"
     patterns = (
@@ -107,10 +109,27 @@ def sanitize_ilspy_obfuscated_identifiers(source: str) -> str:
         r"\b[A-Za-z_]\w*\`[^\s<>;,()]*",
         r"\b[A-Za-z_][A-Za-z0-9_]*[\x7f-\x9f][A-Za-z0-9_\x7f-\x9f]*",
     )
-    for pattern in patterns:
-        source = re.sub(pattern, placeholder, source)
-    return source
 
+    def sanitize_code(chunk: str) -> str:
+        for pattern in patterns:
+            chunk = re.sub(pattern, placeholder, chunk)
+        return chunk
+
+    output: list[str] = []
+    cursor = 0
+    code_start = 0
+    while cursor < len(source):
+        skipped = skip_literal_or_comment(source, cursor)
+        if skipped is None:
+            cursor += 1
+            continue
+        output.append(sanitize_code(source[code_start:cursor]))
+        output.append(source[cursor:skipped])
+        cursor = skipped
+        code_start = skipped
+
+    output.append(sanitize_code(source[code_start:]))
+    return "".join(output)
 
 def balanced_end(source: str, start: int, opening: str, closing: str) -> int | None:
     depth = 0

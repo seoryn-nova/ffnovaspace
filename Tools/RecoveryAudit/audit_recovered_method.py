@@ -261,12 +261,39 @@ def normalize_pointer_type(type_name: str) -> str:
     return aliases.get(value, value)
 
 
-def extract_raw_il_method(raw_il: str, type_name: str, method_name: str) -> str | None:
-    """Extract one exact method from ILSpy's raw IL listing for validation."""
+def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bool:
+    """Match an IL method header to a recovered C# overload by parameter type names."""
+    open_paren = signature_contains.find("(")
+    close_paren = signature_contains.rfind(")")
+    if open_paren < 0 or close_paren <= open_paren:
+        return False
+
+    parameters = signature_contains[open_paren + 1:close_paren]
+    tokens = re.findall(
+        r"\b[A-Z][A-Za-z0-9_]*\b|\b(?:string|bool|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|object)\b",
+        parameters,
+    )
+    ignored = {"Out", "Ref", "In"}
+    tokens = [
+        token for token in tokens
+        if token not in ignored and not (len(token) == 1 and token.isupper())
+    ]
+    if not tokens:
+        return False
+
+    header_identifiers = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", header))
+    return all(token in header_identifiers for token in tokens)
+
+
+def extract_raw_il_method(
+    raw_il: str,
+    type_name: str,
+    method_name: str,
+    signature_contains: str | None = None,
+) -> str | None:
+    """Extract one exact raw IL method; disambiguate overloads by parameter types."""
     raw_il = normalize_csharp_unicode_escapes(raw_il)
     simple_type = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
-    # ILSpy quotes metadata identifiers that are not plain C# tokens.
-    # Match both its quoted and unquoted end-of-method forms.
     markers = {
         f"{simple_type}::{method_name}",
         f"'{simple_type}'::{method_name}",
@@ -278,14 +305,20 @@ def extract_raw_il_method(raw_il: str, type_name: str, method_name: str) -> str 
         if "end of method" in line and any(marker in line for marker in markers):
             endings.append((offset, offset + len(line)))
         offset += len(line)
-    if len(endings) != 1:
-        return None
 
-    end_start, end_after = endings[0]
-    method_start = raw_il.rfind(".method", 0, end_start)
-    if method_start < 0:
-        return None
-    return raw_il[method_start:end_after]
+    candidates = []
+    for end_start, end_after in endings:
+        method_start = raw_il.rfind(".method", 0, end_start)
+        if method_start < 0:
+            continue
+        method_text = raw_il[method_start:end_after]
+        body_start = method_text.find("{")
+        header = method_text if body_start < 0 else method_text[:body_start]
+        if signature_contains is not None and not _raw_il_header_matches_signature(header, signature_contains):
+            continue
+        candidates.append(method_text)
+
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def count_raw_il_field_addresses(raw_il_method: str) -> dict[str, int]:
@@ -387,7 +420,7 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
     if raw_il_file is not None:
         try:
             raw_il_text = raw_il_file.read_text(encoding="utf-8", errors="replace")
-            raw_il_method = extract_raw_il_method(raw_il_text, type_name, method_name)
+            raw_il_method = extract_raw_il_method(raw_il_text, type_name, method_name, signature_contains)
             raw_il_validation = "method_matched" if raw_il_method is not None else "method_not_uniquely_matched"
         except OSError:
             raw_il_validation = "file_unavailable"

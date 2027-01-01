@@ -145,16 +145,17 @@ jobs:
           dotnet run --project Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj \
             --configuration Release --no-build -- \
             lobby-bootstrap/source/Assembly-CSharp.dll \
-            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message,COW.GamePlay,COW
+            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message,COW.GamePlay,COW,ffano
 
           # Resolve exact original metadata identities from the alias map; never guess names.
           python3 - <<'PY'
           import json
           import shlex
           from pathlib import Path
-          mapping = json.loads(Path(
+          sanitizer_report = json.loads(Path(
               "lobby-bootstrap/source/Assembly-CSharp.safe-names.dll.names.json"
-          ).read_text(encoding="utf-8"))["typeRenames"]
+          ).read_text(encoding="utf-8"))
+          mapping = sanitizer_report["typeRenames"]
           expected = {
               "recycle_type_safe": "message.kMHI\x7fCZ",
               "item_type_safe": "message.~\x7fhV~\x81d",
@@ -177,6 +178,31 @@ jobs:
                   + repr(mapping.get(quality_type))
               )
           resolved["quality_type_safe"] = "COW.GamePlay." + mapping[quality_type]
+
+          # GameStartup.Start calls this exact obfuscated type and one method
+          # from namespace ffano. Sanitize the owning TypeDef and its MemberRef
+          # before ILSpy; otherwise it emits __OBFUSCATED_IDENTIFIER__ at both
+          # call sites even though the underlying IL bodies are present.
+          ffano_type = "ffano.Vx~mE\\x7fG"
+          expected_ffano_alias = "ObfType_Vx_u007E_mE_u007F_G"
+          if mapping.get(ffano_type) != expected_ffano_alias:
+              raise SystemExit(
+                  "Missing or unexpected ffano startup type alias: "
+                  + repr(mapping.get(ffano_type))
+              )
+          resolved["ffano_type_safe"] = "ffano." + mapping[ffano_type]
+          expected_method = "eNQU\\x81\\x7ff"
+          method_aliases = [
+              item for item in sanitizer_report["memberNameChanges"]
+              if item.get("kind") == "method"
+              and item.get("owner") == ffano_type
+              and item.get("original") == expected_method
+          ]
+          if len(method_aliases) != 1 or method_aliases[0].get("sanitized") != "ObfMethod_eNQU_u0081__u007F_f":
+              raise SystemExit(
+                  "Missing or unexpected ffano startup method alias: "
+                  + repr(method_aliases)
+              )
           with Path("lobby-bootstrap/safe-message-types.env").open("w", encoding="utf-8") as stream:
               for key, value in resolved.items():
                   stream.write(key + "=" + shlex.quote(value) + "\n")
@@ -334,7 +360,7 @@ jobs:
             COW.UIAvatarBase
             UIAvatarInputHandler
           )
-          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" "${lobby_types[@]}"; do            safe_type="$(printf '%s' "$type" | tr '.' '_')"
+          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" "$ffano_type_safe" "${lobby_types[@]}"; do            safe_type="$(printf '%s' "$type" | tr '.' '_')"
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
               --no-dead-code --type "$type" --languageversion CSharp7_3 \
               --outputdir "lobby-bootstrap/decompiled/$safe_type" \

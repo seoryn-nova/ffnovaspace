@@ -97,9 +97,6 @@ CSHARP_DELEGATE_BLOCK = re.compile(
 )
 
 
-def validate_native_method
-
-
 def validate_native_method(native_code: bytes, expected_sha256: str) -> dict:
     if len(native_code) != METHOD_SIZE:
         raise RepairError("UISettingController.OnUIInit must be exactly %d bytes." % METHOD_SIZE)
@@ -211,8 +208,6 @@ def validate_isil(isil_text: str) -> dict:
     }
 
 
-def repair(
-
 def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
            expected_sha256: str) -> tuple[str, dict]:
     native_proof = validate_native_method(native_code, expected_sha256)
@@ -272,8 +267,6 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
     }
     return output, report
 
-
-def main() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)

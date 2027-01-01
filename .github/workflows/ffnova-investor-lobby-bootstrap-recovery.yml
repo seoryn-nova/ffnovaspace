@@ -1325,13 +1325,17 @@ jobs:
 
           def map_file_backed(address):
               # Some ELF images encode the load base in p_vaddr; others keep
-              # PT_LOAD image-relative while the native disassembler reports
-              # relocated absolute slot VAs. Try direct mapping first, then
-              # the explicitly derived Android load-bias normalization.
-              candidates = [address]
+              # PT_LOAD image-relative while native traces report relocated slot VAs.
+              # Prefer the ELF's direct virtual-address mapping; only fall back to
+              # subtracting the known Android image-base candidate when no segment
+              # covers the direct address.
+              candidates = [(address, "direct-elf-virtual-address")]
               if address >= LOAD_BIAS:
-                  candidates.append(address - LOAD_BIAS)
-              for image_address in candidates:
+                  candidates.append((
+                      address - LOAD_BIAS,
+                      "subtract-android-load-bias-fallback"
+                  ))
+              for image_address, mode in candidates:
                   matches = [
                       segment for segment in segments
                       if segment["virtual_address"] <= image_address
@@ -1339,7 +1343,11 @@ jobs:
                   ]
                   if len(matches) == 1:
                       segment = matches[0]
-                      return segment["file_offset"] + image_address - segment["virtual_address"], segment
+                      return (
+                          segment["file_offset"] + image_address - segment["virtual_address"],
+                          segment,
+                          mode,
+                      )
               return None
 
           relocation_text = Path("lobby-bootstrap/native/armv7-dynamic-relocations.txt").read_text(
@@ -1391,10 +1399,11 @@ jobs:
                   "file_backed": mapping is not None,
               }
               if mapping is not None:
-                  file_offset, segment = mapping
+                  file_offset, segment, mapping_mode = mapping
                   raw = binary[file_offset:file_offset + 4]
                   row["slot_file_offset"] = f"0x{file_offset:08X}"
                   row["slot_segment"] = segment
+                  row["slot_mapping_mode"] = mapping_mode
                   row["slot_raw_word_hex"] = raw.hex()
                   if len(raw) == 4:
                       word = struct.unpack("<I", raw)[0]
@@ -1412,8 +1421,9 @@ jobs:
                           target_mapping = map_file_backed(target)
                           row["target_file_backed"] = target_mapping is not None
                           if target_mapping is not None:
-                              target_offset, target_segment = target_mapping
+                              target_offset, target_segment, target_mapping_mode = target_mapping
                               row["target_segment"] = target_segment
+                              row["target_mapping_mode"] = target_mapping_mode
                               row["target_executable"] = bool(target_segment["flags"] & 1)
                               target_bytes = binary[target_offset:target_offset + 64]
                               target_name = f"0x{address:08X}-to-0x{target:08X}"
@@ -1427,8 +1437,8 @@ jobs:
           report = {
               "source_binary": str(binary_path),
               "source_binary_sha256": hashlib.sha256(binary).hexdigest(),
-              "android_load_bias": f"0x{LOAD_BIAS:08X}",
-              "relocation_rule": "R_ARM_RELATIVE uses the 32-bit word at the relocation slot as image-relative implicit addend A; the low bit is retained as the ARM/Thumb state bit and the runtime address is load_bias + A, then mapped to a file-backed PT_LOAD segment.",
+              "android_load_bias_fallback_candidate": f"0x{LOAD_BIAS:08X}",
+              "relocation_rule": "R_ARM_RELATIVE uses the 32-bit word at the relocation slot as implicit addend A. Map A directly against PT_LOAD p_vaddr first; only if no direct mapping exists, try 0x04000000 + A. The low bit is retained separately as the ARM/Thumb state bit.",
               "ignored_sub_image_base_constants": "Expressions below 0x04000000 are excluded because they represent small native offsets/constants, not absolute relocated static addresses.",
               "distinct_static_addresses": len(rows),
               "rows": rows,

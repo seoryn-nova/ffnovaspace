@@ -292,7 +292,12 @@ def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bo
     """Match a raw IL overload by parameter count and short parameter type names."""
     signature_open = signature_contains.find("(")
     signature_close = signature_contains.rfind(")")
-    header_open = header.find("(")
+    # IL generic constraints can contain their own parentheses before
+    # the actual method parameter list, e.g.
+    # CreateUI<(GCommon.UIBaseController) T> (Transform root, string path).
+    # Use the final parenthesized list in the method header, not the first
+    # constraint group, when disambiguating overloads.
+    header_open = header.rfind("(")
     header_close = header.rfind(")")
     if (signature_open < 0 or signature_close <= signature_open
             or header_open < 0 or header_close <= header_open):

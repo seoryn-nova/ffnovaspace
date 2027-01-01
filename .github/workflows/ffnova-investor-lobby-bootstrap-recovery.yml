@@ -1323,20 +1323,24 @@ jobs:
           # 0x0009690C, not treated as file offsets or decimal small constants.
           LOAD_BIAS = 0x04000000
 
-          def normalize_image_address(address):
-              return address - LOAD_BIAS if address >= LOAD_BIAS else address
-
           def map_file_backed(address):
-              image_address = normalize_image_address(address)
-              matches = [
-                  segment for segment in segments
-                  if segment["virtual_address"] <= image_address
-                  < segment["virtual_address"] + segment["file_size"]
-              ]
-              if len(matches) != 1:
-                  return None
-              segment = matches[0]
-              return segment["file_offset"] + image_address - segment["virtual_address"], segment
+              # Some ELF images encode the load base in p_vaddr; others keep
+              # PT_LOAD image-relative while the native disassembler reports
+              # relocated absolute slot VAs. Try direct mapping first, then
+              # the explicitly derived Android load-bias normalization.
+              candidates = [address]
+              if address >= LOAD_BIAS:
+                  candidates.append(address - LOAD_BIAS)
+              for image_address in candidates:
+                  matches = [
+                      segment for segment in segments
+                      if segment["virtual_address"] <= image_address
+                      < segment["virtual_address"] + segment["file_size"]
+                  ]
+                  if len(matches) == 1:
+                      segment = matches[0]
+                      return segment["file_offset"] + image_address - segment["virtual_address"], segment
+              return None
 
           relocation_text = Path("lobby-bootstrap/native/armv7-dynamic-relocations.txt").read_text(
               encoding="utf-8", errors="replace"

@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate generic CreateUI<T>, LoadScriptObject<T> generic class-init and InvalidCast failure path (compiler fix), dead +0xBE cleanup and UIBaseScene factory/navigation overloads against original Free Fire 1.62.2.
-# Engine pin: 644fa58db4414e3ce1f80429a99bb873fabedc3a (MC2IL-NOVA PR #63 candidate; batch adds conservative ARMv7 Select/Boolean/integer/conversion/call-result type proofs plus paired VMOV and PC-relative LDRD lifting; exact original-game audit is required and no blocker closure is assumed).
+# Engine pin: 6115ce2ce1c9177875c6625da2fbb3363251aba8 (MC2IL-NOVA PR #63 candidate; batch adds conservative ARMv7 Select/Boolean/integer/conversion/call-result type proofs plus paired VMOV and PC-relative LDRD lifting; exact original-game audit is required and no blocker closure is assumed).
 
 on:
   push:
@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-644fa58-audit-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-6115ce2-audit-20270101
   cancel-in-progress: false
 
 jobs:
@@ -72,14 +72,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 644fa58db4414e3ce1f80429a99bb873fabedc3a
+          ref: 6115ce2ce1c9177875c6625da2fbb3363251aba8
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "644fa58db4414e3ce1f80429a99bb873fabedc3a"
+          test "$(git -C mc2il rev-parse HEAD)" = "6115ce2ce1c9177875c6625da2fbb3363251aba8"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

@@ -448,12 +448,13 @@ jobs:
             > lobby-bootstrap/native/settings-onuiinit-dump.log 2>&1
           test -s "$settings_native_bin"
           settings_native_sha256="$(sha256sum "$settings_native_bin" | awk '{print $1}')"
+          test "$settings_native_sha256" = "90f3ccc72f54407e10740f2c839b3b62314b3981a68d2004486708638595245e"
           echo "SETTINGS_ONUIINIT_NATIVE_SHA256=$settings_native_sha256"
           python3 Tools/RecoveryAudit/repair_settings_tab_delegates.py \
             --source lobby-bootstrap/decompiled/COW_UISettingController/COW.UISettingController.decompiled.cs \
             --raw-il lobby-bootstrap/raw-il/COW_UISettingController.raw.il \
             --native-method-binary "$settings_native_bin" \
-            --expected-sha256 "$settings_native_sha256" \
+            --expected-sha256 "90f3ccc72f54407e10740f2c839b3b62314b3981a68d2004486708638595245e" \
             --report lobby-bootstrap/settings-tab-delegate-repair.json
       - name: Audit every critical lobby bootstrap method
         shell: bash

@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-generic-param-tests-e11a919-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-five-overload-false-positives-20270101
   cancel-in-progress: false
 
 jobs:
@@ -658,7 +658,8 @@ jobs:
           if remaining:
               raise SystemExit("Unnormalized ILSpy identifier placeholders remain")
           PY
-          audit_type COW.GameStartup "Awake,Start,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
+          audit_type COW.GameStartup "Awake,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
+          audit_signature COW.GameStartup Start "void Start()" gamestartup-start-void
           # Audit the callback captured by StartLauncher separately; its body contains the final lobby message-box UI factory call.
           for method in "<>m__0" "<>m__1"; do
             name="${method//[^A-Za-z0-9]/-}"

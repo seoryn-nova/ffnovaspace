@@ -140,9 +140,19 @@ def validate_raw_il(raw_il: str) -> dict:
     }
     if any(value != 7 for value in counts.values()):
         raise RepairError("Raw IL does not contain exactly seven matching tab delegate initializers: %r" % counts)
-    if raw_il.count("newobj instance void COW.UISettingTabButton::.ctor") != 7:
-        raise RepairError("Raw IL does not contain the seven expected UISettingTabButton constructors.")
-    return counts
+    enum_values = [
+        int(value) for value in re.findall(
+            r"ldloc \\d+\\s+ldloc \\d+\\s+ldc\\.i4 (\\d+)\\s+ldloc \\d+\\s+"
+            r"newobj instance void COW\\.UISettingTabButton::\\.ctor",
+            raw_il,
+        )
+    ]
+    if enum_values != list(EXPECTED_ENUM_VALUES):
+        raise RepairError(
+            "Raw IL tab enum order does not match the seven known lobby settings tabs: %r"
+            % enum_values
+        )
+    return {**counts, "tab_enum_values": enum_values}
 
 
 def repair(source: str, raw_il: str, native_code: bytes, expected_sha256: str) -> tuple[str, dict]:

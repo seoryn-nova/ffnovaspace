@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate raw GameObject.GetComponent receiver recovery and capture interface-dispatch rejection reasons on original Free Fire 1.62.2.
-# Engine pin: 9b1848ea9065573a5a72e57dcbccac066fa18ca6 (PR #62 raw GetComponent target matcher; CI Push and PR builds/tests passed. PR #61 interface-dispatch diagnostics retained. Validate on original game; no blocker closure assumed).
+# Engine pin: 71bb59ac62c62a4559ee54ee54416c65fd9536e8 (PR #62 raw GetComponent target matcher; CI Push and PR builds/tests passed. PR #61 interface-dispatch diagnostics retained. Validate on original game; no blocker closure assumed).
 
 on:
   push:
@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-latest-exact-receiver-9b1848-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-exact-receiver-71bb59-20270101
   cancel-in-progress: false
 
 jobs:
@@ -70,14 +70,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 9b1848ea9065573a5a72e57dcbccac066fa18ca6
+          ref: 71bb59ac62c62a4559ee54ee54416c65fd9536e8
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "9b1848ea9065573a5a72e57dcbccac066fa18ca6"
+          test "$(git -C mc2il rev-parse HEAD)" = "71bb59ac62c62a4559ee54ee54416c65fd9536e8"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

@@ -51,6 +51,10 @@ def make_raw_il_fixture():
             "conv.u4\n"
             "conv.u\n"
             "stfld native int [mscorlib]System.Delegate::'method'\n"
+            f"ldloc {5 + index}\n"
+            f"ldloc {6 + index}\n"
+            f"ldc.i4 {EXPECTED_ENUM_VALUES[index]}\n"
+            f"ldloc {10 + index * 7}\n"
             "newobj instance void COW.UISettingTabButton::.ctor(class GCommon.UIToggleButton, valuetype COW.SettingPageType, class COW.UISettingTabButton/ClickCallback)\n"
         )
     return "\n".join(blocks)

@@ -8,6 +8,7 @@ A clear result is not proof of runtime equivalence or valid Unity integration.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -446,7 +447,112 @@ def count_csharp_byref_pointer_fields(body: str) -> dict[tuple[str, str], int]:
     ))
 
 
-def audit(root: Path, selector: str, signature_contains: str | None = None, raw_il_file: Path | None = None) -> dict:
+PRELOAD_MOVE_NEXT_SELECTOR = "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext"
+PRELOAD_MOVE_NEXT_NATIVE_SHA256 = "d3b693b21b49a3018bc4fc04cea9483727e7996c99c464115b11d0511f1b068d"
+PRELOAD_MOVE_NEXT_NATIVE_SIZE = 1948
+PRELOAD_MOVE_NEXT_NATIVE_BASE = 0x01F6641C
+PRELOAD_MOVE_NEXT_NATIVE_CALL_TARGET = 0x01F87E58
+PRELOAD_MOVE_NEXT_NATIVE_INSTRUCTIONS = {
+    # First out-argument pair: Object at this+48, Boolean at this+44.
+    0x348: "3020a5e5",  # str r2, [r5, #48]!
+    0x350: "0560a0e1",  # mov r6, r5
+    0x358: "042066e5",  # strb r2, [r6, #-4]!
+    0x3B4: "0620a0e1",  # mov r2, r6
+    0x3B8: "0530a0e1",  # mov r3, r5
+    0x3BC: "9e8500eb",  # bl GetPreloadResouce
+    # Second out-argument pair: Object at this+68, Boolean at this+64.
+    0x594: "4420a5e5",  # str r2, [r5, #68]!
+    0x59C: "0560a0e1",  # mov r6, r5
+    0x5A8: "042066e5",  # strb r2, [r6, #-4]!
+    0x604: "0620a0e1",  # mov r2, r6
+    0x608: "0530a0e1",  # mov r3, r5
+    0x60C: "0a8500eb",  # bl GetPreloadResouce
+}
+
+
+def validate_preload_resource_native_field_addresses(
+    selector: str,
+    body: str,
+    raw_il_method: str | None,
+    native_method_binary: Path | None,
+    expected_sha256: str = PRELOAD_MOVE_NEXT_NATIVE_SHA256,
+) -> dict:
+    """Prove four ILSpy ref-to-field pointers against the exact ARMv7 method bytes.
+
+    This is deliberately limited to one exact iterator method and one pinned
+    original native function. It is not a general same-type pointer exemption.
+    """
+    if selector != PRELOAD_MOVE_NEXT_SELECTOR or raw_il_method is None or native_method_binary is None:
+        return {}
+
+    csharp_patterns = (
+        r"\bref\s+UnityEngine\.Object\s+reference\s*=\s*ref\s*\*\s*\(\s*UnityEngine\.Object\s*\*\s*\)\s*\(\s*\(int\)\s*this\s*\+\s*48\s*\)\s*;",
+        r"\bref\s+bool\s+reference2\s*=\s*ref\s*\*\s*\(\s*bool\s*\*\s*\)\s*\(\s*\(int\)\s*\(\s*ref\s+reference\s*\)\s*\+\s*-4\s*\)\s*;",
+        r"\bref\s+UnityEngine\.Object\s+reference3\s*=\s*ref\s*\*\s*\(\s*UnityEngine\.Object\s*\*\s*\)\s*\(\s*\(int\)\s*this\s*\+\s*68\s*\)\s*;",
+        r"\bref\s+bool\s+reference4\s*=\s*ref\s*\*\s*\(\s*bool\s*\*\s*\)\s*\(\s*\(int\)\s*\(\s*ref\s+reference3\s*\)\s*\+\s*-4\s*\)\s*;",
+    )
+    if any(len(re.findall(pattern, body)) != 1 for pattern in csharp_patterns):
+        return {}
+
+    raw_fields = count_raw_il_field_addresses(raw_il_method)
+    if raw_fields.get(("System.Boolean", "havepreloaded")) != 2:
+        return {}
+    if raw_fields.get(("UnityEngine.Object", "loaded")) != 2:
+        return {}
+    required_il = (
+        "'<have_preloaded>__2'",
+        "'<loaded>__2'",
+        "'<have_preloaded>__4'",
+        "'<loaded>__4'",
+        "callvirt instance void GCommon.ResourceManager::GetPreloadResouce(valuetype GCommon.ResourceID, bool&, class [UnityEngine.CoreModule]UnityEngine.Object&)",
+    )
+    if any(raw_il_method.count(token) != (2 if token.startswith("callvirt") else 1) for token in required_il):
+        return {}
+
+    try:
+        code = native_method_binary.read_bytes()
+    except OSError:
+        return {}
+    if len(code) != PRELOAD_MOVE_NEXT_NATIVE_SIZE:
+        return {}
+    digest = hashlib.sha256(code).hexdigest()
+    if digest != expected_sha256:
+        return {}
+
+    for offset, expected_hex in PRELOAD_MOVE_NEXT_NATIVE_INSTRUCTIONS.items():
+        if code[offset:offset + 4].hex() != expected_hex:
+            return {}
+
+    # Decode both ARM BL instructions and prove they target the known native
+    # GetPreloadResouce body (not an adjacent or similarly typed function).
+    branch_offsets = (0x3BC, 0x60C)
+    for offset in branch_offsets:
+        word = int.from_bytes(code[offset:offset + 4], "little")
+        if (word & 0x0F000000) != 0x0B000000:
+            return {}
+        immediate = word & 0x00FFFFFF
+        if immediate & 0x00800000:
+            immediate -= 0x01000000
+        target = (PRELOAD_MOVE_NEXT_NATIVE_BASE + offset + 8 + (immediate << 2)) & 0xFFFFFFFF
+        if target != PRELOAD_MOVE_NEXT_NATIVE_CALL_TARGET:
+            return {}
+
+    return {
+        "validated_references": 4,
+        "native_method_sha256": digest,
+        "native_method_size": len(code),
+        "native_method_address": f"0x{PRELOAD_MOVE_NEXT_NATIVE_BASE:08X}",
+        "callee_address": f"0x{PRELOAD_MOVE_NEXT_NATIVE_CALL_TARGET:08X}",
+        "verified_fields": [
+            {"field": "<have_preloaded>__2", "type": "System.Boolean", "this_offset": 44, "register": "r2", "call_site": "0x01F667D8"},
+            {"field": "<loaded>__2", "type": "UnityEngine.Object", "this_offset": 48, "register": "r3", "call_site": "0x01F667D8"},
+            {"field": "<have_preloaded>__4", "type": "System.Boolean", "this_offset": 64, "register": "r2", "call_site": "0x01F66A28"},
+            {"field": "<loaded>__4", "type": "UnityEngine.Object", "this_offset": 68, "register": "r3", "call_site": "0x01F66A28"},
+        ],
+    }
+
+
+def audit(root: Path, selector: str, signature_contains: str | None = None, raw_il_file: Path | None = None, native_method_binary: Path | None = None, expected_native_sha256: str = PRELOAD_MOVE_NEXT_NATIVE_SHA256) -> dict:
     if "::" not in selector:
         raise ValueError("Selector must use Namespace.Type::MethodName")
     type_name, method_name = selector.split("::", 1)
@@ -543,6 +649,14 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
             counts["raw_pointer_dereferences"] = max(
                 0, raw_pointer_count_before_validation - validated_field_address_refs
             )
+        native_field_address_proof = validate_preload_resource_native_field_addresses(
+            selector, body, raw_il_method, native_method_binary, expected_native_sha256
+        )
+        native_validated_refs = int(native_field_address_proof.get("validated_references", 0))
+        validated_field_address_refs += native_validated_refs
+        counts["raw_pointer_dereferences"] = max(
+            0, raw_pointer_count_before_validation - validated_field_address_refs
+        )
         counts["validated_managed_field_address_refs"] = validated_field_address_refs
         counts["raw_pointer_dereferences_before_field_address_validation"] = raw_pointer_count_before_validation
         reasons = []
@@ -579,6 +693,7 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
                 for (field_type, field_name), count in raw_il_field_addresses.items()
             } if raw_il_method is not None else {},
             "validated_managed_field_address_fields": validated_field_address_fields,
+            "native_field_address_proof": native_field_address_proof,
             "blocking_reasons": reasons,
             "body_excerpt": body[:2400],
         })
@@ -599,7 +714,8 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
         "methods": all_rows,
         "raw_il_file": str(raw_il_file) if raw_il_file is not None else None,
         "raw_il_validation": raw_il_validation,
-        "limitations": "Raw byref field-address expressions are excluded from the raw-pointer blocker only when the exact raw IL method contains a typed ldflda for the same normalized field identity and type. Same-typed but differently named fields are never interchangeable. A clear static screen is not proof of correct semantics, Unity integration, or runtime behavior.",
+        "native_field_address_proof": all_rows[0].get("native_field_address_proof", {}) if len(all_rows) == 1 else {},
+        "limitations": "Generic raw byref exemptions require exact typed ldflda identity matches. The LoadPreloadResource iterator exemption additionally requires matching C# ref expressions, exact raw IL field names/signature, and the pinned ARMv7 native function SHA-256 plus instruction/call-target checks. A clear static screen is not proof of Unity integration or runtime behavior.",
     }
 
 
@@ -618,10 +734,19 @@ def main() -> int:
         default=None,
         help="Optional ILSpy raw IL file used to validate decompiler-rendered ref-to-field addresses.",
     )
+    parser.add_argument(
+        "--native-method-binary",
+        type=Path,
+        default=None,
+        help="Optional exact ARMv7 native method bytes for a method-specific field-address proof.",
+    )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
-    report = audit(args.source_dir, args.selector, args.signature_contains, args.raw_il_file)
+    report = audit(
+        args.source_dir, args.selector, args.signature_contains, args.raw_il_file,
+        args.native_method_binary
+    )
     payload = json.dumps(report, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

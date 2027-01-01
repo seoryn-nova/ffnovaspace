@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Run marker: validate GameStartup sealed-cast failure recovery and StartLauncher closure-field binding on original Free Fire 1.62.2.
-# Verified engine pin: b0a0ea0e0b0024eb3ec5331da85d9c12e58837b5 (engine PR #58 CI build/tests passed; original-game validation is pending).
+# Run marker: raw-IL cross-check for every investor lobby type with blocked methods.
+# Engine pin: b0a0ea0e0b0024eb3ec5331da85d9c12e58837b5 (PR #58 CI passed; original-game Run 356 validation is in progress).
 
 on:
   push:
@@ -361,6 +361,43 @@ jobs:
             --ilcode --type "$recycle_type_safe" lobby-bootstrap/source/Assembly-CSharp.safe-names.dll \
             > lobby-bootstrap/message.Recycle.safe.raw.il \
             2> lobby-bootstrap/message.Recycle.safe.raw-ilspy.stderr.log
+
+          # Preserve raw IL for every type that contains one or more of the 99
+          # blocked method reports. The audit uses this to validate exact ldflda
+          # field-address patterns, rather than treating an unexamined unsafe
+          # field-address expression as automatically unresolved.
+          mkdir -p lobby-bootstrap/raw-il
+          raw_il_types=(
+            GCommon.ConfigDataManager
+            GCommon.UIEasyList
+            COW.UIFrontEndScene
+            COW.UIMailController
+            COW.UILobbyNewController
+            COW.UILobbyInventoryNewController
+            COW.UIFriendController
+            GCommon.UIPopupWindowController
+            GCommon.UIBaseScene
+            COW.UILoginController
+            GCommon.UIWrapContentExtend
+            COW.GameStartup
+            COW.UILobbyProfileController
+            COW.UIEmoteListController
+            COW.UILobbyLoadoutController
+            COW.UISettingController
+            GCommon.UIBaseModel
+            GCommon.UIBaseController
+            COW.COWGameEntry
+            GCommon.UIBaseNavigationController
+            GCommon.UIStackMenu
+          )
+          for type in "${raw_il_types[@]}"; do
+            safe_type="$(printf '%s' "$type" | tr '.' '_')"
+            .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
+              --ilcode --type "$type" lobby-bootstrap/source/Assembly-CSharp.safe-names.dll \
+              > "lobby-bootstrap/raw-il/$safe_type.raw.il" \
+              2> "lobby-bootstrap/raw-il/$safe_type.stderr.log"
+            test -s "lobby-bootstrap/raw-il/$safe_type.raw.il"
+          done
           find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
       - name: Audit every critical lobby bootstrap method
         shell: bash
@@ -379,6 +416,9 @@ jobs:
             if [ "$#" -ge 4 ]; then raw_il_file="$4"; fi
             local safe_type="$(printf '%s' "$type" | tr '.' '_')"
             local directory="lobby-bootstrap/decompiled/$safe_type"
+            if [[ -z "$raw_il_file" && -s "lobby-bootstrap/raw-il/$safe_type.raw.il" ]]; then
+              raw_il_file="lobby-bootstrap/raw-il/$safe_type.raw.il"
+            fi
             local saved_ifs="$IFS"
             IFS=','
             for method in $methods; do
@@ -406,7 +446,11 @@ jobs:
             local signature="$3"
             local output="$4"
             local raw_il_file="${5:-}"
-            local directory="lobby-bootstrap/decompiled/${type//./_}"
+            local safe_type="${type//./_}"
+            local directory="lobby-bootstrap/decompiled/$safe_type"
+            if [[ -z "$raw_il_file" && -s "lobby-bootstrap/raw-il/$safe_type.raw.il" ]]; then
+              raw_il_file="lobby-bootstrap/raw-il/$safe_type.raw.il"
+            fi
             local -a command=(
               python3 Tools/RecoveryAudit/audit_recovered_method.py "$directory"
               --selector "$type::$method"

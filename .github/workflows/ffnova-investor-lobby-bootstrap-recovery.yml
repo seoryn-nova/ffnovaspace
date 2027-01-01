@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-loadscript-typefix-70adaf1-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-overload-signatures-70adaf1-20270101
   cancel-in-progress: false
 
 jobs:
@@ -487,7 +487,12 @@ jobs:
             echo "AUDIT_EXIT=$code selector=COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::$method"
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           done
-          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataListsKey,InitCsvDecryptionCache,LoadCSV,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,GetData,LoadScriptObject" configdatamanager
+          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataListsKey,InitCsvDecryptionCache,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,LoadScriptObject" configdatamanager
+          audit_signature GCommon.ConfigDataManager GetData "T GetData<T>(string key)" configdatamanager-getdata-generic
+          audit_signature GCommon.ConfigDataManager LoadCSV "void LoadCSV<T>(ResourceID resID)" configdatamanager-loadcsv-generic
+          audit_signature GCommon.UIEasyList RefreshEasyListView "void RefreshEasyListView<DataType>(List<DataType> dataList, int columns = 1, float itemWidth = 0f, float itemHeight = 0f, int defaultScrollIndex = 0, bool resetScroll = true)" uieasylist-refresh-easylist-view
+          audit_signature COW.UIFrontEndScene Show "void Show()" uifrontend-show
+          audit_signature COW.UIFrontEndScene OpenFriendWindow "void OpenFriendWindow(object[] data)" uifrontend-open-friend-window
           python3 Tools/RecoveryAudit/audit_recovered_method.py lobby-bootstrap/decompiled/GCommon_ConfigDataManager \
             --selector "GCommon.ConfigDataManager::GetDataItemKey" \
             --raw-il-file lobby-bootstrap/GCommon.ConfigDataManager.raw.il \
@@ -531,7 +536,7 @@ jobs:
           audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, Vector3 localPosition, EUIAnchor anchor, bool isChildCon = false, bool noCache = false)" uibasescene-openui-position
           audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide,OpenChildController,OpenChildControllerWith3DUI,OnChildControllerOpenChildController" uibasecontroller
           audit_type GCommon.UIBaseView "Init,OnInit" uibaseview
-          audit_type GCommon.UIEasyList "InitEasyList,CheckInitial,PrepareChildControllers,PrepareQuickChildControllers,RefreshEasyListView,RefreshEasyListViewNoClear,RefreshEasyListViewQuickNoClear,SetItemsCount,ClearAllEasyListItem,ItemClickCallBack,ItemSelectCallBack,ScrollTo,SelectItem,UnSelectItem,onWrapInitializeItem" uieasylist
+          audit_type GCommon.UIEasyList "InitEasyList,CheckInitial,PrepareChildControllers,PrepareQuickChildControllers,RefreshEasyListViewNoClear,RefreshEasyListViewQuickNoClear,SetItemsCount,ClearAllEasyListItem,ItemClickCallBack,ItemSelectCallBack,ScrollTo,SelectItem,UnSelectItem,onWrapInitializeItem" uieasylist
           audit_type GCommon.UIEasyListItemController "SetEasyListData,EasyListClickItem,EasyListSelectItem,OnItemBtnSelect,OnItemBtnUnSelect" uieasylistitem
           audit_type GCommon.UIWrapContentExtend "InitEasyList,Refresh,ResetChildPositions,ResetChilds,SortBasedOnScrollMovement,GetCurrentRealIndex,GetRealIndex" uiwrapcontent
           audit_type GCommon.UIBaseNavigationController "OnUIInit,OnNavigationShowed,OnNavigationClosed,ShowPopupWindow,CloseAllPopupWindows,ClosePopupWindowsByType,OnPopupWindowListChange" uibasnavigation
@@ -670,7 +675,7 @@ jobs:
           audit_signature COW.GameStartup CreateUI "T CreateUI<T>(Transform root, string path)" gamestartup-createui-generic
           audit_signature COW.GameStartup CreateUI "UIBaseController CreateUI(Transform root, string path, Type classType)" gamestartup-createui-typed
           audit_type COW.UILoginController "OnUIInit,InitLoginButtons,AutoLogin,ManualLogin,GotoLobby,OnDataChanged,GetInterestedPropID,SelectDefaultServer,OnBtnGuestLogin,ProcessStartGame,Refresh,RefreshLoginRegion,InitBG" uilogin
-          audit_type COW.UIFrontEndScene "Show,FindUIRoot,OpenFriendWindow,OpenFriendRequestWindow,OpenFriendCallbackWindow,OpenMallWindow,OpenPetWindow,OpenLeaderBoard,OpenAvatarProfile,OpenGroupUI" uifrontend
+          audit_type COW.UIFrontEndScene "FindUIRoot,OpenFriendRequestWindow,OpenFriendCallbackWindow,OpenMallWindow,OpenPetWindow,OpenLeaderBoard,OpenAvatarProfile,OpenGroupUI" uifrontend
           audit_type COW.UILobbyNewController "OnUIInit,OnVisibilityChanged,OnBtnAvatarClick,OnBtnCollectionClick,OnBtnGachaClick,OnLiveTvClick,OnNavigationShowed,RefreshDailyTask,OnNavigationClosed,CheckPetLobbyAction,CheckLobbyExtraAdsTips,OpenGroupUI,OnWeaponSkinClick,OnBtnPetClick,OnBtnStoreClick,OnDataChanged,GetInterestedPropID" uilobbynew
           audit_type COW.UISettingController "OnUIInit,OnUIClose,GetContent,OnTopTabClick,OnDataChanged,GetInterestedPropID" uisetting
           audit_type COW.UIFriendController "OnUIInit,OnNavigationShowed,RefreshList,RefreshViewInfo,GetInterestedPropID,OnDataChanged,OpenItemController,CloseItemController" uifriend

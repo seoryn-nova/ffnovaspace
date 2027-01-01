@@ -145,7 +145,7 @@ def validate_raw_il(raw_il: str) -> dict:
         int(value) for value in re.findall(
             r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
             r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
-            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldc\.i4 (\\d+)\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldc\.i4 (\d+)\s+"
             r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
             r"(?:IL_[0-9A-Fa-f]+:\s*)?newobj instance void COW\.UISettingTabButton::\.ctor",
             raw_il,

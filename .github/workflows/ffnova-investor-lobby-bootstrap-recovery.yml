@@ -120,7 +120,7 @@ jobs:
           code=$?
           set -e
           echo "$code" > lobby-bootstrap/exit-code.txt
-          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
+          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|FFNOVA_STARTUP|FFNOVA_NULL_CALL_TRACE|FFNOVA_INTERFACE_MATCH|FFNOVA_INTERFACE_EXCISE|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
           test -s lobby-bootstrap/source/Assembly-CSharp.dll
           test -s lobby-bootstrap/source/recovery-audit.json
           test -d lobby-bootstrap/source/IsilDump

@@ -998,6 +998,35 @@ jobs:
                   print("  BLOCKED: one or more iterator property/method bodies remain excluded.")
           PY
 
+          # Extract the exact original LoadPreloadResource.MoveNext bytes before
+          # the iterator audit. The validator requires the pinned 1,948-byte
+          # ARMv7 body, exact SHA-256, instruction encodings and both BL targets.
+          preload_native_dir="lobby-bootstrap/native/preload-proof"
+          preload_native_bin="$preload_native_dir/LoadPreloadResource-MoveNext.bin"
+          if ! command -v arm-linux-gnueabihf-objdump >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y binutils-arm-linux-gnueabihf
+          fi
+          if command -v arm-linux-gnueabihf-objdump >/dev/null 2>&1; then
+            python3 Tools/RecoveryAudit/dump_armv7_method.py \
+              --binary MC2IL_Input/libil2cpp.so \
+              --output "$preload_native_dir" \
+              --range "LoadPreloadResource-MoveNext:0x01F6641C:1948" \
+              > lobby-bootstrap/native/preload-move-next-dump.log 2>&1
+            preload_dump_code=$?
+          else
+            preload_dump_code=127
+            echo "ARMv7 objdump unavailable; cannot validate preload field-address proof." \
+              > lobby-bootstrap/native/preload-move-next-dump.log
+          fi
+          echo "$preload_dump_code" > lobby-bootstrap/native/preload-move-next-dump.exit-code.txt
+          if [ "$preload_dump_code" -ne 0 ] || [ ! -s "$preload_native_bin" ]; then
+            echo "BLOCKED: exact LoadPreloadResource.MoveNext ARMv7 bytes unavailable." >&2
+            blocked=$((blocked+1))
+          else
+            sha256sum "$preload_native_bin"
+          fi
+
           for iterator in \
             "<CleanAssets>c__Iterator0" \
             "<LoadLoadingScene>c__Iterator1" \
@@ -1005,12 +1034,27 @@ jobs:
             "<LoadGameProcess>c__Iterator3"; do
             for method in MoveNext Dispose Reset; do
               name="${iterator//[^A-Za-z0-9]/-}-$method"
-              python3 Tools/RecoveryAudit/audit_recovered_method.py \
-                lobby-bootstrap/decompiled/GCommon_GameEngine \
-                --selector "GCommon.GameEngine+$iterator::$method" \
-                --raw-il-file "lobby-bootstrap/GCommon.GameEngine.raw.il" \
-                --output "lobby-bootstrap/iterator-$name.quality.json"
-              code=$?
+              if [[ "$iterator" == "<LoadPreloadResource>c__Iterator2" && "$method" == "MoveNext" ]]; then
+                if [ -s "$preload_native_bin" ]; then
+                  python3 Tools/RecoveryAudit/audit_recovered_method.py \
+                    lobby-bootstrap/decompiled/GCommon_GameEngine \
+                    --selector "GCommon.GameEngine+$iterator::$method" \
+                    --raw-il-file "lobby-bootstrap/GCommon.GameEngine.raw.il" \
+                    --native-method-binary "$preload_native_bin" \
+                    --output "lobby-bootstrap/iterator-$name.quality.json"
+                  code=$?
+                else
+                  code=1
+                  echo "Missing pinned native method bytes for $iterator::$method" >&2
+                fi
+              else
+                python3 Tools/RecoveryAudit/audit_recovered_method.py \
+                  lobby-bootstrap/decompiled/GCommon_GameEngine \
+                  --selector "GCommon.GameEngine+$iterator::$method" \
+                  --raw-il-file "lobby-bootstrap/GCommon.GameEngine.raw.il" \
+                  --output "lobby-bootstrap/iterator-$name.quality.json"
+                code=$?
+              fi
               echo "AUDIT_EXIT=$code selector=GCommon.GameEngine+$iterator::$method"
               if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
             done

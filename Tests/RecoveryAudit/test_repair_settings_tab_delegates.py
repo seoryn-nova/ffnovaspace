@@ -11,6 +11,7 @@ from repair_settings_tab_delegates import (
     DELEGATE_ALLOCATOR_CALL_OFFSETS,
     EXPECTED_INSTRUCTIONS,
     METHOD_SIZE,
+    EXPECTED_ENUM_VALUES,
     RepairError,
     arm_bl_word,
     repair,

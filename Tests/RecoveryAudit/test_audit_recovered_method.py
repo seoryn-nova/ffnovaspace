@@ -568,3 +568,122 @@ class GenericConstraintRawIlSignatureTests(unittest.TestCase):
         self.assertEqual(2, report["candidate_method_match_count"])
         self.assertEqual("method_matched", report["raw_il_validation"])
         self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
+class GenericParameterAndZeroArgumentRawIlTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_generic_parameter_name_is_not_required_in_raw_il_header(self):
+        (self.source_dir / "GCommon.UIEasyList.decompiled.cs").write_text(
+            """namespace GCommon
+{
+    public class UIEasyList
+    {
+        public unsafe void RefreshEasyListView<DataType>(
+            List<DataType> dataList, int columns = 1, float itemWidth = 0f,
+            float itemHeight = 0f, int defaultScrollIndex = 0, bool resetScroll = true)
+        {
+            uint value = *(uint*)null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        raw_il = self.root / "GCommon_UIEasyList.raw.il"
+        raw_il.write_text(
+            """.method public hidebysig instance void RefreshEasyListView<!!0> (
+                class [mscorlib]System.Collections.Generic.List\u00601<!!0> dataList,
+                int32 columns, float32 itemWidth, float32 itemHeight,
+                int32 defaultScrollIndex, bool resetScroll
+            ) cil managed
+{
+    IL_0000: ret
+} // end of method UIEasyList::RefreshEasyListView
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "GCommon.UIEasyList::RefreshEasyListView",
+            "void RefreshEasyListView<DataType>(List<DataType> dataList, int columns = 1, float itemWidth = 0f, float itemHeight = 0f, int defaultScrollIndex = 0, bool resetScroll = true)",
+            raw_il,
+        )
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+
+    def test_zero_argument_method_matches_exact_zero_argument_raw_il(self):
+        (self.source_dir / "COW.UIFrontEndScene.decompiled.cs").write_text(
+            """namespace COW
+{
+    public class UIFrontEndScene
+    {
+        public unsafe void Show()
+        {
+            uint value = *(uint*)null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        raw_il = self.root / "COW_UIFrontEndScene.raw.il"
+        raw_il.write_text(
+            """.method public hidebysig instance void Show() cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::Show
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "COW.UIFrontEndScene::Show",
+            "void Show()",
+            raw_il,
+        )
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+
+    def test_object_array_overload_matches_raw_il_array_parameter(self):
+        (self.source_dir / "COW.UIFrontEndScene.decompiled.cs").write_text(
+            """namespace COW
+{
+    public class UIFrontEndScene
+    {
+        private unsafe void OpenFriendWindow(object[] data)
+        {
+            uint value = *(uint*)null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        raw_il = self.root / "COW_UIFrontEndScene.raw.il"
+        raw_il.write_text(
+            """.method private hidebysig instance void OpenFriendWindow(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "COW.UIFrontEndScene::OpenFriendWindow",
+            "void OpenFriendWindow(object[] data)",
+            raw_il,
+        )
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])

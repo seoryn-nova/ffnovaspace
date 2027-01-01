@@ -528,7 +528,7 @@ jobs:
           audit_signature GCommon.UIBaseScene CreateUI "T CreateUI<T>(bool noCache = false)" uibasescene-createui-generic
           audit_signature GCommon.UIBaseScene OpenUI "UIBaseController OpenUI(Type uiBaseControllerType, Transform parent, bool isChildCon = false, bool noCache = false)" uibasescene-openui-type
           audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, bool isChildCon = false, bool noCache = false)" uibasescene-openui-generic
-audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, Vector3 localPosition, EUIAnchor anchor, bool isChildCon = false, bool noCache = false)" uibasescene-openui-position
+          audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, Vector3 localPosition, EUIAnchor anchor, bool isChildCon = false, bool noCache = false)" uibasescene-openui-position
           audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide,OpenChildController,OpenChildControllerWith3DUI,OnChildControllerOpenChildController" uibasecontroller
           audit_type GCommon.UIBaseView "Init,OnInit" uibaseview
           audit_type GCommon.UIEasyList "InitEasyList,CheckInitial,PrepareChildControllers,PrepareQuickChildControllers,RefreshEasyListView,RefreshEasyListViewNoClear,RefreshEasyListViewQuickNoClear,SetItemsCount,ClearAllEasyListItem,ItemClickCallBack,ItemSelectCallBack,ScrollTo,SelectItem,UnSelectItem,onWrapInitializeItem" uieasylist

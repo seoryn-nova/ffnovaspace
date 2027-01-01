@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Run marker: validate resolved generic GetComponent receivers and identify the exact GameConfig static receiver field on original Free Fire 1.62.2.
-# Engine pin: 862ec04f3dacde735b1b9477d99b538c9a56d376 (PR #62 raw GetComponent target matcher; CI Push and PR builds/tests passed. PR #61 interface-dispatch diagnostics retained. Validate on original game; no blocker closure assumed).
+# Run marker: validate PR #63 startup/CreateUI receiver recovery and Move-only interface-dispatch excision on original Free Fire 1.62.2.
+# Engine pin: 862ec04f3dacde735b1b9477d99b538c9a56d376 (MC2IL-NOVA PR #63 current head; StartGame/StartLauncher/CreateUI proofs and VirtualInvokeData Move-alias excision. Exact original-game validation required; no blocker closure assumed).
 
 on:
   push:
@@ -553,7 +553,7 @@ jobs:
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           done
           # These two CreateUI overloads are the direct front-end view factories.
-          audit_signature COW.GameStartup CreateUI "T CreateUI(Transform root, string path)" gamestartup-createui-generic
+          audit_signature COW.GameStartup CreateUI "T CreateUI<T>(Transform root, string path)" gamestartup-createui-generic
           audit_signature COW.GameStartup CreateUI "UIBaseController CreateUI(Transform root, string path, Type classType)" gamestartup-createui-typed
           audit_type COW.UILoginController "OnUIInit,InitLoginButtons,AutoLogin,ManualLogin,GotoLobby,OnDataChanged,GetInterestedPropID,SelectDefaultServer,OnBtnGuestLogin,ProcessStartGame,Refresh,RefreshLoginRegion,InitBG" uilogin
           audit_type COW.UIFrontEndScene "Show,FindUIRoot,OpenFriendWindow,OpenFriendRequestWindow,OpenFriendCallbackWindow,OpenMallWindow,OpenPetWindow,OpenLeaderBoard,OpenAvatarProfile,OpenGroupUI" uifrontend

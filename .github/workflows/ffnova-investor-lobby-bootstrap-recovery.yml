@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate generic CreateUI<T>, LoadScriptObject<T> generic class-init and InvalidCast failure path (compiler fix), dead +0xBE cleanup and UIBaseScene factory/navigation overloads against original Free Fire 1.62.2.
-# Engine pin: 7bd692d3ad64f575690ae4419174c2ffeb8c9db2 (MC2IL-NOVA PR #63 candidate; batch adds ARMv7 Select/Boolean/integer/conversion/call-result proofs, paired VMOV/LDRD lifting, managed object-header recognition, and symbol-free R_ARM_RELATIVE metadata-slot resolution with direct-ELF then Android 0x04000000 load-bias fallback; exact original-game audit required).
+# Engine pin: 56dbdd8745c20e17c05aa4316606b1da6ce67375 (MC2IL-NOVA PR #63 candidate; batch adds ARMv7 Select/Boolean/integer/conversion/call-result proofs, paired VMOV/LDRD lifting, managed object-header recognition, and symbol-free R_ARM_RELATIVE metadata-slot resolution with direct-ELF then Android 0x04000000 load-bias fallback; exact original-game audit required).
 
 on:
   push:
@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-r-offset-7bd692d-audit-20270101
+  group: ffnova-investor-lobby-bootstrap-r-offset-pointer-56dbdd-audit-20270101
   cancel-in-progress: false
 
 jobs:
@@ -68,18 +68,18 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Build and recover the exact original 1.62.2 ARMv7 input against this engine revision.
-      - name: "Checkout exact engine commit: resolve R_ARM_RELATIVE targets by r_offset on original Free Fire 1.62.2"
+      - name: "Checkout exact engine commit: validate r_offset and self-relocation-record pointer typing on original Free Fire 1.62.2"
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 7bd692d3ad64f575690ae4419174c2ffeb8c9db2
+          ref: 56dbdd8745c20e17c05aa4316606b1da6ce67375
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "7bd692d3ad64f575690ae4419174c2ffeb8c9db2"
+          test "$(git -C mc2il rev-parse HEAD)" = "56dbdd8745c20e17c05aa4316606b1da6ce67375"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

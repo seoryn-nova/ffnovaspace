@@ -443,3 +443,56 @@ class EscapedObfuscatedIdentifierTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class RawIlFieldIdentityValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.GameEngine.decompiled.cs"
+        self.raw_il_file = self.root / "GCommon.GameEngine.raw.il"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_same_typed_but_differently_named_field_does_not_validate_pointer(self):
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class GameEngine
+    {
+        private sealed class <LoadPreloadResource>c__Iterator2
+        {
+            public unsafe bool MoveNext()
+            {
+                ref bool unrelatedFlag = ref *(bool*)((int)this + 44);
+                return unrelatedFlag;
+            }
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """.method public hidebysig instance bool MoveNext() cil managed
+{
+    IL_0000: ldarg.0
+    IL_0001: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__2'
+    IL_0006: pop
+} // end of method '<LoadPreloadResource>c__Iterator2'::MoveNext
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+        )
+        self.assertEqual("BLOCKED", report["quality"], repr(report))
+        self.assertEqual(0, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])

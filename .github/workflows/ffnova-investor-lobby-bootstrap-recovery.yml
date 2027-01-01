@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate generic CreateUI<T>, LoadScriptObject<T> generic class-init and InvalidCast failure path (compiler fix), dead +0xBE cleanup and UIBaseScene factory/navigation overloads against original Free Fire 1.62.2.
-# Engine pin: d377333edf9c288c0605e2dce52f6f13832a4ae8 (MC2IL-NOVA PR #63 candidate; StartGame receiver uses exact callee CFG R0-overwrite proof; generic CreateUI<T> now reuses the proven InvalidCastException CFG rewrite at native 0x01F10710; ConfigDataManager class-init decisions remain traced. Exact original-game validation required; no blocker closure assumed).
+# Engine pin: 9422c49a2cbf06f62dabdc61dd0ff971d2f9a56d (MC2IL-NOVA PR #63 candidate; StartGame receiver uses exact callee CFG R0-overwrite proof; generic CreateUI<T> now reuses the proven InvalidCastException CFG rewrite at native 0x01F10710; ConfigDataManager class-init decisions remain traced. Exact original-game validation required; no blocker closure assumed).
 
 on:
   push:
@@ -72,14 +72,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: d377333edf9c288c0605e2dce52f6f13832a4ae8
+          ref: 9422c49a2cbf06f62dabdc61dd0ff971d2f9a56d
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "d377333edf9c288c0605e2dce52f6f13832a4ae8"
+          test "$(git -C mc2il rev-parse HEAD)" = "9422c49a2cbf06f62dabdc61dd0ff971d2f9a56d"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

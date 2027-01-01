@@ -1323,6 +1323,51 @@ jobs:
           # 0x0009690C, not treated as file offsets or decimal small constants.
           LOAD_BIAS = 0x04000000
 
+          # Parse ELF section names/flags as well. PT_LOAD PF_X may cover
+          # headers or non-code bytes in packed Unity images; an executable
+          # target is only one that lands inside a section with SHF_EXECINSTR.
+          shoff = struct.unpack_from("<I", binary, 32)[0]
+          shentsize = struct.unpack_from("<H", binary, 46)[0]
+          shnum = struct.unpack_from("<H", binary, 48)[0]
+          shstrndx = struct.unpack_from("<H", binary, 50)[0]
+          sections = []
+          if shentsize < 40 or shoff + shentsize * shnum > len(binary) or shstrndx >= shnum:
+              raise SystemExit("Invalid ELF section-header table")
+          shstr = struct.unpack_from(
+              "<IIIIIIIIII", binary, shoff + shstrndx * shentsize
+          )
+          shstr_offset, shstr_size = shstr[4], shstr[5]
+          section_names = binary[shstr_offset:shstr_offset + shstr_size]
+          for index in range(shnum):
+              values = struct.unpack_from("<IIIIIIIIII", binary, shoff + index * shentsize)
+              name_offset, section_type, flags, address, file_offset, size = values[:6]
+              if name_offset >= len(section_names):
+                  name = f"<section-{index}>"
+              else:
+                  end = section_names.find(b"\\x00", name_offset)
+                  if end < 0:
+                      end = len(section_names)
+                  name = section_names[name_offset:end].decode("utf-8", "replace")
+              sections.append({
+                  "index": index, "name": name, "type": section_type,
+                  "flags": flags, "virtual_address": address,
+                  "file_offset": file_offset, "size": size,
+                  "allocated": bool(flags & 0x2),
+                  "executable": bool(flags & 0x4),
+              })
+
+          def section_for_file_offset(file_offset):
+              matches = [
+                  section for section in sections
+                  if section["allocated"]
+                  and section["type"] != 8
+                  and section["file_offset"] <= file_offset
+                  < section["file_offset"] + section["size"]
+              ]
+              if len(matches) == 1:
+                  return matches[0]
+              return None
+
           def map_file_backed(address):
               # Some ELF images encode the load base in p_vaddr; others keep
               # PT_LOAD image-relative while native traces report relocated slot VAs.
@@ -1424,12 +1469,19 @@ jobs:
                               target_offset, target_segment, target_mapping_mode = target_mapping
                               row["target_segment"] = target_segment
                               row["target_mapping_mode"] = target_mapping_mode
-                              row["target_executable"] = bool(target_segment["flags"] & 1)
+                              row["target_segment_executable"] = bool(target_segment["flags"] & 1)
+                              target_section = section_for_file_offset(target_offset)
+                              row["target_section"] = target_section
+                              row["target_executable"] = bool(
+                                  target_section and target_section["executable"]
+                              )
                               target_bytes = binary[target_offset:target_offset + 64]
                               target_name = f"0x{address:08X}-to-0x{target:08X}"
                               (output / f"{target_name}.target64.bin").write_bytes(target_bytes)
                               row["target_window_sha256"] = hashlib.sha256(target_bytes).hexdigest()
                           else:
+                              row["target_segment_executable"] = False
+                              row["target_section"] = None
                               row["target_executable"] = False
                   (output / f"0x{address:08X}.slot.bin").write_bytes(raw)
               rows.append(row)
@@ -1453,7 +1505,8 @@ jobs:
               ),
               "file_backed_slots": sum(row["file_backed"] for row in rows),
               "file_backed_targets": sum(row.get("target_file_backed", False) for row in rows),
-              "executable_targets": sum(row.get("target_executable", False) for row in rows),
+              "executable_targets_in_sections": sum(row.get("target_executable", False) for row in rows),
+              "file_backed_target_sections": sum(row.get("target_section") is not None for row in rows),
           }, sort_keys=True))
           PY
           mapfile -t ranges < lobby-bootstrap/native/ranges.txt

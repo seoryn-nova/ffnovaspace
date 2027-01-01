@@ -102,7 +102,7 @@ jobs:
           selector="$recycle_type::Recycle,$selector"
           set +e
           MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
-          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView;COW.GameStartup::StartGame;COW.GameStartup::CreateUI;GCommon.UIBaseScene::CreateUI;GCommon.UIEasyList::PrepareQuickChildControllers;GCommon.UIEasyList::PrepareChildControllers;GCommon.UIBaseModel::NotifyDataChanged;GCommon.UIPopupWindowController::AddTweenByConfig;COW.UILobbyNewController::OnUIInit;COW.UILobbyInventoryNewController::UpdateClothContents;COW.UIFrontEndScene::OpenMallWindow" \
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView;COW.GameStartup::StartGame;COW.GameStartup::CreateUI;GCommon.UIBaseScene::CreateUI;GCommon.UIEasyList::PrepareQuickChildControllers;GCommon.UIEasyList::PrepareChildControllers;GCommon.UIBaseModel::NotifyDataChanged;GCommon.UIPopupWindowController::AddTweenByConfig;COW.UILobbyNewController::OnUIInit;COW.UILobbyInventoryNewController::UpdateClothContents;COW.UIFrontEndScene::OpenMallWindow;COW.GameStartup+<StartLauncher>c__AnonStorey2::<>m__1" \
           MC2IL_TRACE_UNKNOWN_NATIVE_ADDRESS=1 \
           timeout --signal=TERM --kill-after=30s 150m \
             dotnet run --no-build --configuration Release \
@@ -537,6 +537,18 @@ jobs:
           audit_type GCommon.UIStackMenu "AddMenu,Awake,Build,Clear,OnMainMenuSelected,OnSubMenuSelected,TrySelectByID,Reposion" uistackmenu
           audit_type GCommon.UIMenuItem "IsMenu,DirectlyRunSelectCallback,SetClickCallback,SetMenuData,SetSelected" uimenuitem
           audit_type COW.GameStartup "Awake,Start,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
+          # Audit the callback captured by StartLauncher separately; its body contains the final lobby message-box UI factory call.
+          for method in "<>m__0" "<>m__1"; do
+            name="${method//[^A-Za-z0-9]/-}"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py \
+              lobby-bootstrap/decompiled/COW_GameStartup \
+              --selector "COW.GameStartup+<StartLauncher>c__AnonStorey2::$method" \
+              --raw-il-file lobby-bootstrap/raw-il/COW_GameStartup.raw.il \
+              --output "lobby-bootstrap/gamestartup-startlauncher-closure-$name.quality.json"
+            code=$?
+            echo "AUDIT_EXIT=$code selector=COW.GameStartup+<StartLauncher>c__AnonStorey2::$method raw_il=lobby-bootstrap/raw-il/COW_GameStartup.raw.il"
+            if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+          done
           # These two CreateUI overloads are the direct front-end view factories.
           audit_signature COW.GameStartup CreateUI "T CreateUI(Transform root, string path)" gamestartup-createui-generic
           audit_signature COW.GameStartup CreateUI "UIBaseController CreateUI(Transform root, string path, Type classType)" gamestartup-createui-typed
@@ -1065,6 +1077,15 @@ jobs:
           print("Native method ranges prepared:", len(interesting))
           print(output.read_text(encoding="utf-8"))
           PY
+          # Preserve exact startup/factory functions and the StartLauncher callback.
+          cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
+          GameStartup-StartGame:0x010E85FC:2060
+          GameStartup-StartLauncher:0x010E8E08:632
+          GameStartup-CreateUI-generic:0x01F10710:664
+          GameStartup-CreateUI-typed:0x010E9904:716
+          StartLauncher-closure-m0:0x010EA3E8:56
+          StartLauncher-closure-m1:0x010EA420:196
+          EOF
           # Only retain raw instruction windows for targets not represented in ARM.exidx.
           # These are context windows, not claimed whole-function boundaries; both ARM
           # and Thumb decodes are emitted and must be interpreted with their call-site mode.

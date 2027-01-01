@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate raw GameObject.GetComponent receiver recovery and capture interface-dispatch rejection reasons on original Free Fire 1.62.2.
-# Engine pin: e2cdece1eccb7719c72880c8e23abb114a4259e7 (PR #62 raw GetComponent target matcher; CI Push and PR builds/tests passed. PR #61 interface-dispatch diagnostics retained. Validate on original game; no blocker closure assumed).
+# Engine pin: 57d0e232871c22790567c889984fab774bbe4f1c (PR #62 raw GetComponent target matcher; CI Push and PR builds/tests passed. PR #61 interface-dispatch diagnostics retained. Validate on original game; no blocker closure assumed).
 
 on:
   push:
@@ -69,14 +69,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: e2cdece1eccb7719c72880c8e23abb114a4259e7
+          ref: 57d0e232871c22790567c889984fab774bbe4f1c
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "e2cdece1eccb7719c72880c8e23abb114a4259e7"
+          test "$(git -C mc2il rev-parse HEAD)" = "57d0e232871c22790567c889984fab774bbe4f1c"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo
@@ -102,7 +102,7 @@ jobs:
           selector="$recycle_type::Recycle,$selector"
           set +e
           MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
-          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView" \
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView;COW.GameStartup::StartGame;COW.GameStartup::CreateUI;GCommon.UIBaseScene::CreateUI;GCommon.UIEasyList::PrepareQuickChildControllers;GCommon.UIEasyList::PrepareChildControllers;GCommon.UIBaseModel::NotifyDataChanged;GCommon.UIPopupWindowController::AddTweenByConfig;COW.UILobbyNewController::OnUIInit;COW.UILobbyInventoryNewController::UpdateClothContents;COW.UIFrontEndScene::OpenMallWindow" \
           MC2IL_TRACE_UNKNOWN_NATIVE_ADDRESS=1 \
           timeout --signal=TERM --kill-after=30s 150m \
             dotnet run --no-build --configuration Release \
@@ -537,6 +537,9 @@ jobs:
           audit_type GCommon.UIStackMenu "AddMenu,Awake,Build,Clear,OnMainMenuSelected,OnSubMenuSelected,TrySelectByID,Reposion" uistackmenu
           audit_type GCommon.UIMenuItem "IsMenu,DirectlyRunSelectCallback,SetClickCallback,SetMenuData,SetSelected" uimenuitem
           audit_type COW.GameStartup "Awake,Start,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
+          # These two CreateUI overloads are the direct front-end view factories.
+          audit_signature COW.GameStartup CreateUI "T CreateUI(UnityEngine.Transform root, System.String path)" gamestartup-createui-generic
+          audit_signature COW.GameStartup CreateUI "GCommon.UIBaseController CreateUI(UnityEngine.Transform root, System.String path, System.Type classType)" gamestartup-createui-typed
           audit_type COW.UILoginController "OnUIInit,InitLoginButtons,AutoLogin,ManualLogin,GotoLobby,OnDataChanged,GetInterestedPropID,SelectDefaultServer,OnBtnGuestLogin,ProcessStartGame,Refresh,RefreshLoginRegion,InitBG" uilogin
           audit_type COW.UIFrontEndScene "Show,FindUIRoot,OpenFriendWindow,OpenFriendRequestWindow,OpenFriendCallbackWindow,OpenMallWindow,OpenPetWindow,OpenLeaderBoard,OpenAvatarProfile,OpenGroupUI" uifrontend
           audit_type COW.UILobbyNewController "OnUIInit,OnVisibilityChanged,OnBtnAvatarClick,OnBtnCollectionClick,OnBtnGachaClick,OnLiveTvClick,OnNavigationShowed,RefreshDailyTask,OnNavigationClosed,CheckPetLobbyAction,CheckLobbyExtraAdsTips,OpenGroupUI,OnWeaponSkinClick,OnBtnPetClick,OnBtnStoreClick,OnDataChanged,GetInterestedPropID" uilobbynew
@@ -1291,16 +1294,26 @@ jobs:
                       "file_size": p_filesz, "memory_size": p_memsz, "flags": p_flags,
                   })
 
+          # The Android loader's FF 1.62.2 image base is 0x04000000,
+          # while ELF PT_LOAD p_vaddr values are image-relative (the first is 0).
+          # Decompiler constants such as 0x0409690C must therefore be mapped as RVA
+          # 0x0009690C, not treated as file offsets or decimal small constants.
+          LOAD_BIAS = 0x04000000
+
+          def normalize_image_address(address):
+              return address - LOAD_BIAS if address >= LOAD_BIAS else address
+
           def map_file_backed(address):
+              image_address = normalize_image_address(address)
               matches = [
                   segment for segment in segments
-                  if segment["virtual_address"] <= address
+                  if segment["virtual_address"] <= image_address
                   < segment["virtual_address"] + segment["file_size"]
               ]
               if len(matches) != 1:
                   return None
               segment = matches[0]
-              return segment["file_offset"] + address - segment["virtual_address"], segment
+              return segment["file_offset"] + image_address - segment["virtual_address"], segment
 
           relocation_text = Path("lobby-bootstrap/native/armv7-dynamic-relocations.txt").read_text(
               encoding="utf-8", errors="replace"
@@ -1328,6 +1341,11 @@ jobs:
                   for pattern in address_patterns:
                       for match in pattern.finditer(line):
                           address = int(match.group(1), 10)
+                          # Values below the Android image base are ordinary
+                          # offsets/constants (for example +40); they are not
+                          # absolute relocated static addresses.
+                          if address < LOAD_BIAS:
+                              continue
                           expressions.setdefault(address, []).append({
                               "file": str(source_path.relative_to(source_root)),
                               "line": line_number,
@@ -1355,8 +1373,14 @@ jobs:
                       word = struct.unpack("<I", raw)[0]
                       row["slot_raw_word"] = f"0x{word:08X}"
                       if row["relocation"] == "R_ARM_RELATIVE":
-                          target = word & ~1
+                          target_rva = word & ~1
                           row["thumb_state_bit"] = bool(word & 1)
+                          # R_ARM_RELATIVE stores the image-relative addend A;
+                          # the runtime pointer is load_bias + A.
+                          target = target_rva
+                          if map_file_backed(target) is None:
+                              target = LOAD_BIAS + target_rva
+                          row["relocation_target_rva"] = f"0x{target_rva:08X}"
                           row["relocation_target"] = f"0x{target:08X}"
                           target_mapping = map_file_backed(target)
                           row["target_file_backed"] = target_mapping is not None
@@ -1376,7 +1400,9 @@ jobs:
           report = {
               "source_binary": str(binary_path),
               "source_binary_sha256": hashlib.sha256(binary).hexdigest(),
-              "relocation_rule": "R_ARM_RELATIVE uses the 32-bit word at the relocation slot as its implicit addend; the low bit is retained as the ARM/Thumb state bit and the remaining address is mapped only against file-backed PT_LOAD segments.",
+              "android_load_bias": f"0x{LOAD_BIAS:08X}",
+              "relocation_rule": "R_ARM_RELATIVE uses the 32-bit word at the relocation slot as image-relative implicit addend A; the low bit is retained as the ARM/Thumb state bit and the runtime address is load_bias + A, then mapped to a file-backed PT_LOAD segment.",
+              "ignored_sub_image_base_constants": "Expressions below 0x04000000 are excluded because they represent small native offsets/constants, not absolute relocated static addresses.",
               "distinct_static_addresses": len(rows),
               "rows": rows,
           }

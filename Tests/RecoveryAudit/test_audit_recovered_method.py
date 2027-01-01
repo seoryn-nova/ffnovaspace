@@ -788,3 +788,85 @@ class GenericParameterAndZeroArgumentRawIlTests(unittest.TestCase):
         )
         self.assertEqual(1, report["method_match_count"])
         self.assertEqual("method_matched", report["raw_il_validation"])
+
+
+class ExactRawIlEndMarkerTests(unittest.TestCase):
+    def test_loadcsv_does_not_match_loadcsv_prefix_variants(self):
+        raw = """.method public hidebysig instance class List<!!T> LoadCSVNoCache<T>(valuetype GCommon.ResourceID resID) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::LoadCSVNoCache
+
+.method public hidebysig instance void LoadCSVCapSize<T>(valuetype GCommon.ResourceID resID) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::LoadCSVCapSize
+
+.method public hidebysig instance class List<!!T> LoadCSVNoCache<T>(valuetype GCommon.ResourceID resID) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::LoadCSV
+"""
+        selected = extract_raw_il_method(
+            raw,
+            "GCommon.ConfigDataManager",
+            "LoadCSV",
+            "void LoadCSV<T>(ResourceID resID)",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("end of method ConfigDataManager::LoadCSV", selected)
+        self.assertNotIn("end of method ConfigDataManager::LoadCSVNoCache", selected)
+
+    def test_openfriendwindow_does_not_match_reunion_or_relationship_suffixes(self):
+        raw = """.method private hidebysig instance void OpenFriendWindow(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow
+
+.method private hidebysig instance void OpenFriendWindow_Reunion(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow_Reunion
+
+.method private hidebysig instance void OpenFriendWindow_Relationship(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow_Relationship
+"""
+        selected = extract_raw_il_method(
+            raw,
+            "COW.UIFrontEndScene",
+            "OpenFriendWindow",
+            "void OpenFriendWindow(object[] data)",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("end of method UIFrontEndScene::OpenFriendWindow", selected)
+        self.assertNotIn("OpenFriendWindow_Reunion", selected)
+        self.assertNotIn("OpenFriendWindow_Relationship", selected)
+
+    def test_start_does_not_match_startgame_or_startlauncher(self):
+        raw = """.method public hidebysig instance void Start() cil managed
+{
+    IL_0000: ret
+} // end of method GameStartup::Start
+
+.method public hidebysig instance void StartGame() cil managed
+{
+    IL_0000: ret
+} // end of method GameStartup::StartGame
+
+.method public hidebysig instance void StartLauncher() cil managed
+{
+    IL_0000: ret
+} // end of method GameStartup::StartLauncher
+"""
+        selected = extract_raw_il_method(
+            raw,
+            "COW.GameStartup",
+            "Start",
+            "void Start()",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("end of method GameStartup::Start\n", selected)
+        self.assertNotIn("StartGame", selected)
+        self.assertNotIn("StartLauncher", selected)

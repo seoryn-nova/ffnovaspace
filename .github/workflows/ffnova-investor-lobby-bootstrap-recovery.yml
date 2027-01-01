@@ -1260,6 +1260,139 @@ jobs:
           print(json.dumps(result, indent=2))
           print("EXIDX_FUNCTION_RANGES", *extra_ranges, sep="\n")
           PY
+          # Resolve absolute static-pointer expressions emitted by ILSpy against the
+          # exact original ELF relocations. Preserve slot bytes and relocation targets;
+          # do not infer managed field semantics from an address alone.
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import re
+          import struct
+          from pathlib import Path
+
+          binary_path = Path("MC2IL_Input/libil2cpp.so")
+          binary = binary_path.read_bytes()
+          if binary[:4] != b"\x7fELF" or binary[4] != 1 or binary[5] != 1:
+              raise SystemExit("Expected ELF32 little-endian original ARMv7 input")
+
+          phoff = struct.unpack_from("<I", binary, 28)[0]
+          phentsize = struct.unpack_from("<H", binary, 42)[0]
+          phnum = struct.unpack_from("<H", binary, 44)[0]
+          if phentsize < 32 or phoff + phentsize * phnum > len(binary):
+              raise SystemExit("Invalid ELF program-header table")
+
+          segments = []
+          for index in range(phnum):
+              values = struct.unpack_from("<IIIIIIII", binary, phoff + index * phentsize)
+              p_type, p_offset, p_vaddr, _paddr, p_filesz, p_memsz, p_flags, _align = values
+              if p_type == 1:
+                  segments.append({
+                      "index": index, "file_offset": p_offset, "virtual_address": p_vaddr,
+                      "file_size": p_filesz, "memory_size": p_memsz, "flags": p_flags,
+                  })
+
+          def map_file_backed(address):
+              matches = [
+                  segment for segment in segments
+                  if segment["virtual_address"] <= address
+                  < segment["virtual_address"] + segment["file_size"]
+              ]
+              if len(matches) != 1:
+                  return None
+              segment = matches[0]
+              return segment["file_offset"] + address - segment["virtual_address"], segment
+
+          relocation_text = Path("lobby-bootstrap/native/armv7-dynamic-relocations.txt").read_text(
+              encoding="utf-8", errors="replace"
+          )
+          relocations = {}
+          for line in relocation_text.splitlines():
+              match = re.match(
+                  r"^\s*([0-9A-Fa-f]+)\s+\S+\s+(R_ARM_[A-Z0-9_]+)\b", line
+              )
+              if match:
+                  relocations[int(match.group(1), 16)] = match.group(2)
+
+          expressions = {}
+          address_patterns = (
+              re.compile(r"0uL\s*\+\s*(\d+)uL"),
+              re.compile(r"\(nuint\)0u\s*\+\s*\(nuint\)(\d+)"),
+          )
+          source_root = Path("lobby-bootstrap/decompiled")
+          for source_path in sorted(source_root.rglob("*.cs")):
+              try:
+                  lines = source_path.read_text(encoding="utf-8", errors="replace").splitlines()
+              except OSError:
+                  continue
+              for line_number, line in enumerate(lines, 1):
+                  for pattern in address_patterns:
+                      for match in pattern.finditer(line):
+                          address = int(match.group(1), 10)
+                          expressions.setdefault(address, []).append({
+                              "file": str(source_path.relative_to(source_root)),
+                              "line": line_number,
+                              "expression": match.group(0),
+                          })
+
+          output = Path("lobby-bootstrap/native/static-pointer-slots")
+          output.mkdir(parents=True, exist_ok=True)
+          rows = []
+          for address, references in sorted(expressions.items()):
+              mapping = map_file_backed(address)
+              row = {
+                  "slot_virtual_address": f"0x{address:08X}",
+                  "references": references,
+                  "relocation": relocations.get(address),
+                  "file_backed": mapping is not None,
+              }
+              if mapping is not None:
+                  file_offset, segment = mapping
+                  raw = binary[file_offset:file_offset + 4]
+                  row["slot_file_offset"] = f"0x{file_offset:08X}"
+                  row["slot_segment"] = segment
+                  row["slot_raw_word_hex"] = raw.hex()
+                  if len(raw) == 4:
+                      word = struct.unpack("<I", raw)[0]
+                      row["slot_raw_word"] = f"0x{word:08X}"
+                      if row["relocation"] == "R_ARM_RELATIVE":
+                          target = word & ~1
+                          row["thumb_state_bit"] = bool(word & 1)
+                          row["relocation_target"] = f"0x{target:08X}"
+                          target_mapping = map_file_backed(target)
+                          row["target_file_backed"] = target_mapping is not None
+                          if target_mapping is not None:
+                              target_offset, target_segment = target_mapping
+                              row["target_segment"] = target_segment
+                              row["target_executable"] = bool(target_segment["flags"] & 1)
+                              target_bytes = binary[target_offset:target_offset + 64]
+                              target_name = f"0x{address:08X}-to-0x{target:08X}"
+                              (output / f"{target_name}.target64.bin").write_bytes(target_bytes)
+                              row["target_window_sha256"] = hashlib.sha256(target_bytes).hexdigest()
+                          else:
+                              row["target_executable"] = False
+                  (output / f"0x{address:08X}.slot.bin").write_bytes(raw)
+              rows.append(row)
+
+          report = {
+              "source_binary": str(binary_path),
+              "source_binary_sha256": hashlib.sha256(binary).hexdigest(),
+              "relocation_rule": "R_ARM_RELATIVE uses the 32-bit word at the relocation slot as its implicit addend; the low bit is retained as the ARM/Thumb state bit and the remaining address is mapped only against file-backed PT_LOAD segments.",
+              "distinct_static_addresses": len(rows),
+              "rows": rows,
+          }
+          Path("lobby-bootstrap/native/static-pointer-relocation-audit.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          print("STATIC_POINTER_RELOCATION_AUDIT", json.dumps({
+              "distinct_addresses": len(rows),
+              "addresses_with_relative_relocation": sum(
+                  row["relocation"] == "R_ARM_RELATIVE" for row in rows
+              ),
+              "file_backed_slots": sum(row["file_backed"] for row in rows),
+              "file_backed_targets": sum(row.get("target_file_backed", False) for row in rows),
+              "executable_targets": sum(row.get("target_executable", False) for row in rows),
+          }, sort_keys=True))
+          PY
           mapfile -t ranges < lobby-bootstrap/native/ranges.txt
           args=()
           for range in "${ranges[@]}"; do

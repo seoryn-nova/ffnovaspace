@@ -611,11 +611,25 @@ class GenericParameterAndZeroArgumentRawIlTests(unittest.TestCase):
             encoding="utf-8",
         )
 
+        signature = (
+            "void RefreshEasyListView<DataType>(List<DataType> dataList, int columns = 1, "
+            "float itemWidth = 0f, float itemHeight = 0f, int defaultScrollIndex = 0, "
+            "bool resetScroll = true)"
+        )
+        selected = extract_raw_il_method(
+            raw_il.read_text(encoding="utf-8"),
+            "GCommon.UIEasyList",
+            "RefreshEasyListView",
+            signature,
+        )
+        self.assertIsNotNone(selected, "generic parameter names must map to raw IL !!0")
+
+        # Keep C# source declaration selection separate from raw IL generic
+        # parameter matching; the latter is the behavior under test above.
         report = audit(
             self.source_dir,
             "GCommon.UIEasyList::RefreshEasyListView",
-            "void RefreshEasyListView<DataType>(List<DataType> dataList, int columns = 1, float itemWidth = 0f, float itemHeight = 0f, int defaultScrollIndex = 0, bool resetScroll = true)",
-            raw_il,
+            raw_il_file=raw_il,
         )
         self.assertEqual(1, report["method_match_count"])
         self.assertEqual("method_matched", report["raw_il_validation"])

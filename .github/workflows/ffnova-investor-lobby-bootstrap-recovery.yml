@@ -441,6 +441,12 @@ jobs:
           settings_native_dir="lobby-bootstrap/native/settings-proof"
           settings_native_bin="$settings_native_dir/UISettingController-OnUIInit.bin"
           mkdir -p "$settings_native_dir" lobby-bootstrap/native
+          # The dump helper intentionally uses GNU ARM objdump for both ARM
+          # and Thumb passes. Ubuntu runners do not guarantee that cross-tool
+          # package is preinstalled, so install and verify it before dumping.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-linux-gnueabihf
+          command -v arm-linux-gnueabihf-objdump
           python3 Tools/RecoveryAudit/dump_armv7_method.py \
             --binary MC2IL_Input/libil2cpp.so \
             --output "$settings_native_dir" \

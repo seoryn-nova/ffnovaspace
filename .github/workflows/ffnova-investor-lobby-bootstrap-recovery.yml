@@ -1029,6 +1029,25 @@ jobs:
             sha256sum "$preload_native_bin"
           fi
 
+          # Preserve exact Unity settings OnUIInit bytes for the delegate-construction
+          # recovery audit. This is the real 4,088-byte ARMv7 method, not a synthetic
+          # test body or a disassembly-only heuristic.
+          settings_native_dir="lobby-bootstrap/native/settings-proof"
+          settings_native_bin="$settings_native_dir/UISettingController-OnUIInit.bin"
+          mkdir -p "$settings_native_dir"
+          python3 Tools/RecoveryAudit/dump_armv7_method.py \
+            --binary MC2IL_Input/libil2cpp.so \
+            --output "$settings_native_dir" \
+            --range "UISettingController-OnUIInit:0x00B44E44:4088" \
+            > lobby-bootstrap/native/settings-onuiinit-dump.log 2>&1
+          settings_dump_code=$?
+          echo "$settings_dump_code" > lobby-bootstrap/native/settings-onuiinit-dump.exit-code.txt
+          if [ "$settings_dump_code" -ne 0 ] || [ ! -s "$settings_native_bin" ]; then
+            echo "SETTINGS_DELEGATE_NATIVE_DUMP=BLOCKED" >&2
+          else
+            sha256sum "$settings_native_bin"
+          fi
+
           for iterator in \
             "<CleanAssets>c__Iterator0" \
             "<LoadLoadingScene>c__Iterator1" \

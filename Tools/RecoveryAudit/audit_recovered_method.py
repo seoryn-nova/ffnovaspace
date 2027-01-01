@@ -506,7 +506,7 @@ def validate_preload_resource_native_field_addresses(
         "'<loaded>__4'",
         "callvirt instance void GCommon.ResourceManager::GetPreloadResouce(valuetype GCommon.ResourceID, bool&, class [UnityEngine.CoreModule]UnityEngine.Object&)",
     )
-    if any(raw_il_method.count(token) != (2 if token.startswith("callvirt") else 1) for token in required_il):
+    if any(raw_il_method.count(token) < (2 if token.startswith("callvirt") else 1) for token in required_il):
         return {}
 
     try:

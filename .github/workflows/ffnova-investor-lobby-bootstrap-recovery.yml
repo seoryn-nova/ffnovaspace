@@ -1,5 +1,5 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Run marker: validate exact generic CreateUI<T> cast-failure and proven dead +0xBE class-init read removal with positive/negative tests on original Free Fire 1.62.2.
+# Run marker: validate generic CreateUI<T>, proven dead +0xBE cleanup, and exact UIBaseScene CreateUI/OpenUI overload matching against raw IL on Free Fire 1.62.2.
 # Engine pin: f074505dd39b414cc89427de17922a8205498f9e (MC2IL-NOVA PR #63 candidate; StartGame receiver uses exact callee CFG R0-overwrite proof; generic CreateUI<T> now reuses the proven InvalidCastException CFG rewrite at native 0x01F10710; ConfigDataManager class-init decisions remain traced. Exact original-game validation required; no blocker closure assumed).
 
 on:
@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-classinit-deadflag-f074505-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-uibase-complete-il-signatures-f074505-20270101
   cancel-in-progress: false
 
 jobs:

@@ -29,9 +29,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Run the Phi-edge-corrected recovery independently of an already-running
-  # pre-fix recovery, so the original-game validation is not queued behind it.
-  group: ffnova-investor-lobby-bootstrap-recovery-phi-edge-744ee
+  # Keep the exact StartGame/StartLauncher receiver candidate independent
+  # of older pinned original-game recovery jobs so deadline-critical validation
+  # starts immediately instead of waiting behind a stale engine pin.
+  group: ffnova-investor-lobby-bootstrap-recovery-startup-r4-captured-this-20270101
   cancel-in-progress: false
 
 jobs:

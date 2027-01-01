@@ -1344,7 +1344,7 @@ jobs:
               if name_offset >= len(section_names):
                   name = f"<section-{index}>"
               else:
-                  end = section_names.find(b"\\x00", name_offset)
+                  end = section_names.find(b"\x00", name_offset)
                   if end < 0:
                       end = len(section_names)
                   name = section_names[name_offset:end].decode("utf-8", "replace")

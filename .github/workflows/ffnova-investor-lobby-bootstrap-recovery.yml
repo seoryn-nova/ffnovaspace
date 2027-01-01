@@ -4,7 +4,7 @@ name: FFNOVA Investor Lobby Bootstrap Recovery
 
 on:
   push:
-    branches: [main, run-b41-cow-cctor-guard-diagnostics-20261229]
+    branches: [main]
     paths:
       - '.github/workflows/ffnova-investor-lobby-bootstrap-recovery.yml'
       - 'Tools/RecoveryAudit/audit_recovered_method.py'
@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-five-overload-false-positives-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-ffano-startup-alias-20270101
   cancel-in-progress: false
 
 jobs:

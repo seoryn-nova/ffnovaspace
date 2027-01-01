@@ -52,8 +52,10 @@ jobs:
             MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_method.py
             Tools/RecoveryAudit/dump_armv7_method.py
+            Tools/RecoveryAudit/repair_settings_tab_delegates.py
             Tests/RecoveryAudit/test_dump_armv7_method.py
             Tests/RecoveryAudit/test_audit_recovered_method.py
+            Tests/RecoveryAudit/test_repair_settings_tab_delegates.py
             Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj
             Tools/RecoveryAudit/MetadataNameSanitizer/Program.cs
           sparse-checkout-cone-mode: false
@@ -86,8 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m unittest discover -s Tests/RecoveryAudit -p test_dump_armv7_method.py -v
-          python3 -m unittest discover -s Tests/RecoveryAudit -p test_audit_recovered_method.py -v
+          python3 -m unittest discover -s Tests/RecoveryAudit -p 'test_*.py' -v
 
       - name: Recover the real lobby bootstrap dependency chain
         shell: bash
@@ -433,6 +434,27 @@ jobs:
             test -s "lobby-bootstrap/raw-il/$safe_type.raw.il"
           done
           find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
+          
+          # Repair seven ILSpy null-pointer delegate expressions only after
+          # validating corresponding instructions in the original ARMv7 method.
+          # The first workflow step already verified the whole libil2cpp.so hash.
+          settings_native_dir="lobby-bootstrap/native/settings-proof"
+          settings_native_bin="$settings_native_dir/UISettingController-OnUIInit.bin"
+          mkdir -p "$settings_native_dir" lobby-bootstrap/native
+          python3 Tools/RecoveryAudit/dump_armv7_method.py \
+            --binary MC2IL_Input/libil2cpp.so \
+            --output "$settings_native_dir" \
+            --range "UISettingController-OnUIInit:0x00B44E44:4088" \
+            > lobby-bootstrap/native/settings-onuiinit-dump.log 2>&1
+          test -s "$settings_native_bin"
+          settings_native_sha256="$(sha256sum "$settings_native_bin" | awk '{print $1}')"
+          echo "SETTINGS_ONUIINIT_NATIVE_SHA256=$settings_native_sha256"
+          python3 Tools/RecoveryAudit/repair_settings_tab_delegates.py \
+            --source lobby-bootstrap/decompiled/COW_UISettingController/COW.UISettingController.decompiled.cs \
+            --raw-il lobby-bootstrap/raw-il/COW_UISettingController.raw.il \
+            --native-method-binary "$settings_native_bin" \
+            --expected-sha256 "$settings_native_sha256" \
+            --report lobby-bootstrap/settings-tab-delegate-repair.json
       - name: Audit every critical lobby bootstrap method
         shell: bash
         run: |

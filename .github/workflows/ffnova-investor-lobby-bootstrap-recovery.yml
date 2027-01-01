@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-full-OnUIInit-helpers-e007-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-full-OnUIInit-hashcheck-e007-20270101
   cancel-in-progress: false
 
 jobs:
@@ -1543,6 +1543,24 @@ jobs:
           else
             echo "No native method ranges were available." > lobby-bootstrap/native/method-dump.log
           fi
+          # The lobby subclass override is larger than the native dumper's
+          # default automatic 8 KiB selection. Fail closed unless its exact full
+          # body is present, byte-for-byte length verified, for the next blocker pass.
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          native = Path("lobby-bootstrap/native/methods/UILobbyNewController-OnUIInit.bin")
+          if not native.is_file():
+              raise SystemExit("Missing full native UILobbyNewController.OnUIInit body")
+          raw = native.read_bytes()
+          if len(raw) != 27056:
+              raise SystemExit(
+                  f"UILobbyNewController.OnUIInit native size mismatch: {len(raw)} != 27056"
+              )
+          print("UILobbyNewController.OnUIInit native bytes:", len(raw))
+          print("UILobbyNewController.OnUIInit SHA256:", hashlib.sha256(raw).hexdigest())
+          PY
           exit 0
 
       - name: Upload complete lobby bootstrap recovery evidence

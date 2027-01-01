@@ -673,20 +673,62 @@ jobs:
               excluded = len(excluded_pattern.findall(source))
               unknown_calls = source.count("Method not found @")
               obfuscated = source.count("__OBFUSCATED_IDENTIFIER__")
-              not_implemented = source.count("NotImplementedException") + source.count("NotImplemented")
-              status = "CLEAR_TYPE_RECOVERY" if not any((excluded, unknown_calls, obfuscated, not_implemented)) else "BLOCKED"
+              # Distinguish original, recovered methods that deliberately throw
+              # NotImplementedException from missing/replacement method bodies.
+              # The native-derived ISIL must contain both allocation and throw.
+              isil_root = Path("lobby-bootstrap/source/IsilDump/Assembly-CSharp")
+              namespace, _, short_type = type_name.rpartition(".")
+              isil_path = isil_root / Path(namespace.replace(".", "/")) / (short_type + ".txt")
+              isil_source = isil_path.read_text(encoding="utf-8", errors="replace") if isil_path.is_file() else ""
+              intentional_not_implemented = []
+              unexplained_not_implemented = []
+              for line_index, line in enumerate(source.splitlines()):
+                  if not re.search(r'\bthrow\s+new\s+NotImplementedException\s*\(', line):
+                      continue
+                  method_name = None
+                  for previous in reversed(source.splitlines()[:line_index]):
+                      signature = re.match(
+                          r'\s*(?:public|private|protected|internal)\s+.+?\b([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(',
+                          previous)
+                      if signature:
+                          method_name = signature.group(1)
+                          break
+                  blocks = re.split(r'(?=^Method: )', isil_source, flags=re.MULTILINE)
+                  confirmed = False
+                  if method_name:
+                      for block in blocks:
+                          header = block.splitlines()[0] if block.splitlines() else ""
+                          if not re.search(r'\b' + re.escape(method_name) + r'\s*\(', header):
+                              continue
+                          if ("NotImplementedException" in block
+                              and re.search(r'\bNewobj\b.*NotImplementedException', block)
+                              and re.search(r'\bThrow\b.*NotImplementedException', block)):
+                              confirmed = True
+                              break
+                  if confirmed:
+                      intentional_not_implemented.append(method_name)
+                  else:
+                      unexplained_not_implemented.append(method_name or f"line:{line_index+1}")
+              other_not_implemented = len(re.findall(r'\bNotImplemented\b(?!Exception)', source))
+              status = "CLEAR_TYPE_RECOVERY" if not any(
+                  (excluded, unknown_calls, obfuscated, unexplained_not_implemented, other_not_implemented)
+              ) else "BLOCKED"
               if status == "BLOCKED":
                   blocked = True
               reports.append({"type": type_name, "source_files": len(files),
                               "excluded_method_bodies": excluded,
                               "unknown_call_placeholders": unknown_calls,
                               "obfuscated_identifiers": obfuscated,
-                              "not_implemented_markers": not_implemented,
+                              "intentional_not_implemented_methods": intentional_not_implemented,
+                              "unexplained_not_implemented_markers": unexplained_not_implemented,
+                              "other_not_implemented_markers": other_not_implemented,
                               "status": status})
               print("FULL_TYPE_AUDIT", type_name, "files", len(files),
                     "excluded_stubs", excluded, "unknown_calls", unknown_calls,
-                    "obfuscated", obfuscated, "not_implemented", not_implemented,
-                    "status", status)
+                    "obfuscated", obfuscated,
+                    "intentional_not_implemented", len(intentional_not_implemented),
+                    "unexplained_not_implemented", len(unexplained_not_implemented),
+                    "other_not_implemented", other_not_implemented, "status", status)
           payload = {
               "scope": "investor-lobby-bootstrap-whole-types",
               "quality": "BLOCKED" if blocked else "CLEAR_TYPE_RECOVERY",

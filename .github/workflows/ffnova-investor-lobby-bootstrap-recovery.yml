@@ -1,5 +1,5 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Run marker: validate StartGame incoming-R0 overwrite proof, generic CreateUI invalid-cast path elimination, and ConfigDataManager CCTOR guards on original Free Fire 1.62.2.
+# Run marker: validate generic CreateUI<T> raw-IL overload match, original ARMv7 cast-failure rewrite, StartGame R0 proof, and ConfigDataManager CCTOR guards.
 # Engine pin: ab9f14c17fae9716e7561cec05426a8460d1d552 (MC2IL-NOVA PR #63 candidate; StartGame receiver uses exact callee CFG R0-overwrite proof; generic CreateUI<T> now reuses the proven InvalidCastException CFG rewrite at native 0x01F10710; ConfigDataManager class-init decisions remain traced. Exact original-game validation required; no blocker closure assumed).
 
 on:
@@ -32,7 +32,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-generic-createui-cast-ab9f14c-20270101
+  group: ffnova-investor-lobby-bootstrap-recovery-generic-il-raw-signature-ab9f14c-20270101
   cancel-in-progress: false
 
 jobs:

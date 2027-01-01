@@ -314,12 +314,31 @@ def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bo
         r"\b[A-Z][A-Za-z0-9_]*\b|\b(?:string|bool|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|object)\b",
         ",".join(csharp_parameters),
     )
+
+    # Generic method parameter names are placeholders, not concrete argument
+    # types in raw IL. For example DataType in List<DataType> becomes !!0 in
+    # the .method header. Exclude every parameter declared on the method name,
+    # not only single-letter T.
+    generic_declaration = re.search(
+        r"\b[A-Za-z_][A-Za-z0-9_]*\s*<([^<>]+)>\s*\(",
+        signature_contains,
+    )
+    generic_parameter_names = set()
+    if generic_declaration:
+        generic_parameter_names = {
+            name.strip()
+            for name in _split_top_level_parameters(generic_declaration.group(1))
+        }
     tokens = [
         token for token in tokens
-        if not (len(token) == 1 and token.isupper())
+        if token not in generic_parameter_names
+        and not (len(token) == 1 and token.isupper())
     ]
     if not tokens:
-        return False
+        # A zero-parameter signature (Show(), Start(), etc.) is unambiguous
+        # once the declaring type and method name have been matched. C# cannot
+        # overload solely by return type, so zero args on both sides is valid.
+        return len(csharp_parameters) == 0 and len(il_parameters) == 0
 
     header_identifiers = {
         token.casefold()

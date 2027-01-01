@@ -379,8 +379,8 @@ def extract_raw_il_method(
 
 def normalize_field_identifier(name: str) -> str:
     """Normalize IL2CPP/ILSpy field names for conservative local-to-field matching."""
-    value = name.strip().strip("'\\\"")
-    generated = re.fullmatch(r"<(?P<name>.+)>__\\d+", value)
+    value = name.strip().strip(chr(39) + chr(34))
+    generated = re.fullmatch(r"<(?P<name>.+)>__\d+", value)
     if generated:
         value = generated.group("name")
     return re.sub(r"[^A-Za-z0-9_]", "", value).replace("_", "").casefold()
@@ -395,7 +395,7 @@ def count_raw_il_field_addresses(raw_il_method: str) -> dict[tuple[str, str], in
         if "ldflda " not in line:
             continue
         operand = line.split("ldflda ", 1)[1].split("//", 1)[0].strip()
-        owner = re.search(r"\\s+\\S+::", operand)
+        owner = re.search(r"\s+\S+::", operand)
         if owner is None:
             continue
         field_type = normalize_pointer_type(operand[:owner.start()].strip())
@@ -410,8 +410,8 @@ def count_csharp_byref_pointer_fields(body: str) -> dict[tuple[str, str], int]:
     from collections import Counter
 
     pattern = re.compile(
-        r"\\bref\\s+[A-Za-z_][\\w.<>]*\\s+(?P<name>[A-Za-z_]\\w*)\\s*=\\s*ref\\s*"
-        r"\\*\\s*\\(\\s*(?P<type>[A-Za-z_][\\w.<>]*)\\s*\\*"
+        r"\bref\s+[A-Za-z_][\w.<>]*\s+(?P<name>[A-Za-z_]\w*)\s*=\s*ref\s*"
+        r"\*\s*\(\s*(?P<type>[A-Za-z_][\w.<>]*)\s*\*"
     )
     return dict(Counter(
         (

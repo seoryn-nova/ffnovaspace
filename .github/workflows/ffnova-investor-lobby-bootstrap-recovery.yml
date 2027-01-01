@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate generic CreateUI<T>, LoadScriptObject<T> generic class-init and InvalidCast failure path (compiler fix), dead +0xBE cleanup and UIBaseScene factory/navigation overloads against original Free Fire 1.62.2.
-# Engine pin: c5e5311c222a18344e0f1d5defa9b33bfc4e2021 (MC2IL-NOVA PR #63 candidate; StartGame receiver uses exact callee CFG R0-overwrite proof; generic CreateUI<T> now reuses the proven InvalidCastException CFG rewrite at native 0x01F10710; ConfigDataManager class-init decisions remain traced. Exact original-game validation required; no blocker closure assumed).
+# Engine pin: 644fa58db4414e3ce1f80429a99bb873fabedc3a (MC2IL-NOVA PR #63 candidate; batch adds conservative ARMv7 Select/Boolean/integer/conversion/call-result type proofs plus paired VMOV and PC-relative LDRD lifting; exact original-game audit is required and no blocker closure is assumed).
 
 on:
   push:

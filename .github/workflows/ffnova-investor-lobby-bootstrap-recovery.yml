@@ -83,7 +83,8 @@ jobs:
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo
-          dotnet test mc2il/MC2IL.slnx --configuration Release --no-build --nologo
+          # Select the repository-pinned Microsoft Testing Platform runner from mc2il/global.json.
+          (cd mc2il && dotnet test MC2IL.slnx --configuration Release --no-build --nologo)
 
       - name: Test exact ARMv7 dump filename handling
         shell: bash

@@ -1,5 +1,6 @@
 import sys
 import tempfile
+import hashlib
 import unittest
 from pathlib import Path
 
@@ -8,7 +9,8 @@ sys.path.insert(0, str(ROOT / "Tools" / "RecoveryAudit"))
 
 from audit_recovered_method import (
     audit, extract_method_bodies, extract_raw_il_method, find_type_files,
-    sanitize_ilspy_obfuscated_identifiers
+    sanitize_ilspy_obfuscated_identifiers,
+    PRELOAD_MOVE_NEXT_NATIVE_INSTRUCTIONS,
 )
 
 
@@ -256,6 +258,91 @@ class RawIlFieldAddressValidationTests(unittest.TestCase):
 
 
 
+class NativeIteratorFieldAddressValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.GameEngine.decompiled.cs"
+        self.raw_il_file = self.root / "GCommon.GameEngine.raw.il"
+        self.native_file = self.root / "LoadPreloadResource.MoveNext.bin"
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class GameEngine
+    {
+        private sealed class <LoadPreloadResource>c__Iterator2
+        {
+            public unsafe bool MoveNext()
+            {
+                ref UnityEngine.Object reference = ref *(UnityEngine.Object*)((int)this + 48);
+                ref bool reference2 = ref *(bool*)((int)(ref reference) + -4);
+                ref UnityEngine.Object reference3 = ref *(UnityEngine.Object*)((int)this + 68);
+                ref bool reference4 = ref *(bool*)((int)(ref reference3) + -4);
+                return reference != null || reference2 || reference3 != null || reference4;
+            }
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """// exact original iterator MoveNext
+.method public hidebysig instance bool MoveNext() cil managed
+{
+    IL_0001: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__4'
+    IL_0002: ldflda class [UnityEngine.CoreModule]UnityEngine.Object GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<loaded>__4'
+    IL_0003: callvirt instance void GCommon.ResourceManager::GetPreloadResouce(valuetype GCommon.ResourceID, bool&, class [UnityEngine.CoreModule]UnityEngine.Object&)
+    IL_0004: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__2'
+    IL_0005: ldflda class [UnityEngine.CoreModule]UnityEngine.Object GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<loaded>__2'
+    IL_0006: callvirt instance void GCommon.ResourceManager::GetPreloadResouce(valuetype GCommon.ResourceID, bool&, class [UnityEngine.CoreModule]UnityEngine.Object&)
+} // end of method '<LoadPreloadResource>c__Iterator2'::MoveNext
+""",
+            encoding="utf-8",
+        )
+        code = bytearray(1948)
+        for offset, instruction in PRELOAD_MOVE_NEXT_NATIVE_INSTRUCTIONS.items():
+            code[offset:offset + 4] = bytes.fromhex(instruction)
+        self.native_file.write_bytes(code)
+        self.expected_sha256 = hashlib.sha256(code).hexdigest()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_native_callsite_layout_proves_all_four_ref_field_addresses(self):
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+            native_method_binary=self.native_file,
+            expected_native_sha256=self.expected_sha256,
+        )
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"], repr(report))
+        self.assertEqual(4, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(0, report["counts"]["raw_pointer_dereferences"])
+        proof = report["native_field_address_proof"]
+        self.assertEqual(4, proof["validated_references"])
+        self.assertEqual("0x01F87E58", proof["callee_address"])
+
+    def test_wrong_native_instruction_keeps_pointer_dereferences_blocked(self):
+        code = bytearray(self.native_file.read_bytes())
+        code[0x348] ^= 0x01
+        self.native_file.write_bytes(code)
+        self.expected_sha256 = hashlib.sha256(code).hexdigest()
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+            native_method_binary=self.native_file,
+            expected_native_sha256=self.expected_sha256,
+        )
+        self.assertEqual("BLOCKED", report["quality"], repr(report))
+        self.assertEqual(0, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(4, report["counts"]["raw_pointer_dereferences"])
+
+ 
 class RawIlOverloadSelectionTests(unittest.TestCase):
     def test_signature_selects_matching_parsecsv_raw_il_overload(self):
         raw_il = """

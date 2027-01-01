@@ -103,7 +103,7 @@ jobs:
           selector="$recycle_type::Recycle,$selector"
           set +e
           MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
-          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView;COW.GameStartup::StartGame;COW.GameStartup::CreateUI;GCommon.UIBaseScene::CreateUI;GCommon.UIEasyList::PrepareQuickChildControllers;GCommon.UIEasyList::PrepareChildControllers;GCommon.UIBaseModel::NotifyDataChanged;GCommon.UIPopupWindowController::AddTweenByConfig;COW.UILobbyNewController::OnUIInit;COW.UILobbyInventoryNewController::UpdateClothContents;COW.UIFrontEndScene::OpenMallWindow;COW.GameStartup+<StartLauncher>c__AnonStorey2::<>m__1" \
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView;COW.GameStartup::StartGame;COW.GameStartup::CreateUI;GCommon.UIBaseScene::CreateUI;GCommon.UIEasyList::PrepareQuickChildControllers;GCommon.UIEasyList::PrepareChildControllers;GCommon.UIBaseModel::NotifyDataChanged;GCommon.UIPopupWindowController::AddTweenByConfig;COW.UILobbyNewController::OnUIInit;COW.UILobbyInventoryNewController::UpdateClothContents;COW.UIFrontEndScene::OpenMallWindow;COW.GameStartup+<StartLauncher>c__AnonStorey2::<>m__1;COW.GameStartup::Start" \
           MC2IL_TRACE_UNKNOWN_NATIVE_ADDRESS=1 \
           timeout --signal=TERM --kill-after=30s 150m \
             dotnet run --no-build --configuration Release \
@@ -120,7 +120,7 @@ jobs:
           code=$?
           set -e
           echo "$code" > lobby-bootstrap/exit-code.txt
-          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|FFNOVA_STARTUP|FFNOVA_NULL_CALL_TRACE|FFNOVA_INTERFACE_MATCH|FFNOVA_INTERFACE_EXCISE|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
+          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|FFNOVA_STARTUP|FFNOVA_NULL_CALL_TRACE|FFNOVA_ARRAYTYPEMISMATCH|FFNOVA_INTERFACE_MATCH|FFNOVA_INTERFACE_EXCISE|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
           test -s lobby-bootstrap/source/Assembly-CSharp.dll
           test -s lobby-bootstrap/source/recovery-audit.json
           test -d lobby-bootstrap/source/IsilDump
@@ -1083,6 +1083,7 @@ jobs:
           # Preserve exact startup/factory functions and the StartLauncher callback.
           cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
           GameStartup-StartGame:0x010E85FC:2060
+          ArrayTypeMismatch-Factory:0x00790DD8:72
           UILobbyNewController-OnUIInit:0x00948B80:27056
           GameStartup-CheckAndAdjustLanguage:0x010E8324:728
           GameStartup-StartLauncher:0x010E8E08:632

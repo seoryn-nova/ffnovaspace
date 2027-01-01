@@ -538,8 +538,8 @@ jobs:
           audit_type GCommon.UIMenuItem "IsMenu,DirectlyRunSelectCallback,SetClickCallback,SetMenuData,SetSelected" uimenuitem
           audit_type COW.GameStartup "Awake,Start,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
           # These two CreateUI overloads are the direct front-end view factories.
-          audit_signature COW.GameStartup CreateUI "T CreateUI(UnityEngine.Transform root, System.String path)" gamestartup-createui-generic
-          audit_signature COW.GameStartup CreateUI "GCommon.UIBaseController CreateUI(UnityEngine.Transform root, System.String path, System.Type classType)" gamestartup-createui-typed
+          audit_signature COW.GameStartup CreateUI "T CreateUI(Transform root, string path)" gamestartup-createui-generic
+          audit_signature COW.GameStartup CreateUI "UIBaseController CreateUI(Transform root, string path, Type classType)" gamestartup-createui-typed
           audit_type COW.UILoginController "OnUIInit,InitLoginButtons,AutoLogin,ManualLogin,GotoLobby,OnDataChanged,GetInterestedPropID,SelectDefaultServer,OnBtnGuestLogin,ProcessStartGame,Refresh,RefreshLoginRegion,InitBG" uilogin
           audit_type COW.UIFrontEndScene "Show,FindUIRoot,OpenFriendWindow,OpenFriendRequestWindow,OpenFriendCallbackWindow,OpenMallWindow,OpenPetWindow,OpenLeaderBoard,OpenAvatarProfile,OpenGroupUI" uifrontend
           audit_type COW.UILobbyNewController "OnUIInit,OnVisibilityChanged,OnBtnAvatarClick,OnBtnCollectionClick,OnBtnGachaClick,OnLiveTvClick,OnNavigationShowed,RefreshDailyTask,OnNavigationClosed,CheckPetLobbyAction,CheckLobbyExtraAdsTips,OpenGroupUI,OnWeaponSkinClick,OnBtnPetClick,OnBtnStoreClick,OnDataChanged,GetInterestedPropID" uilobbynew

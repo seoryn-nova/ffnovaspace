@@ -377,8 +377,17 @@ def extract_raw_il_method(
     return candidates[0] if len(candidates) == 1 else None
 
 
-def count_raw_il_field_addresses(raw_il_method: str) -> dict[str, int]:
-    """Count typed ldflda instructions in one already-isolated method body."""
+def normalize_field_identifier(name: str) -> str:
+    """Normalize IL2CPP/ILSpy field names for conservative local-to-field matching."""
+    value = name.strip().strip("'\\\"")
+    generated = re.fullmatch(r"<(?P<name>.+)>__\\d+", value)
+    if generated:
+        value = generated.group("name")
+    return re.sub(r"[^A-Za-z0-9_]", "", value).replace("_", "").casefold()
+
+
+def count_raw_il_field_addresses(raw_il_method: str) -> dict[tuple[str, str], int]:
+    """Count typed ldflda field identities, not merely same-typed addresses."""
     from collections import Counter
 
     counts = Counter()
@@ -386,24 +395,31 @@ def count_raw_il_field_addresses(raw_il_method: str) -> dict[str, int]:
         if "ldflda " not in line:
             continue
         operand = line.split("ldflda ", 1)[1].split("//", 1)[0].strip()
-        owner = re.search(r"\s+\S+::", operand)
+        owner = re.search(r"\\s+\\S+::", operand)
         if owner is None:
             continue
         field_type = normalize_pointer_type(operand[:owner.start()].strip())
-        if field_type:
-            counts[field_type] += 1
+        field_name = normalize_field_identifier(operand[owner.end():].strip())
+        if field_type and field_name:
+            counts[(field_type, field_name)] += 1
     return dict(counts)
 
 
-def count_csharp_byref_pointer_types(body: str) -> dict[str, int]:
-    """Find decompiler-rendered ref-to-field expressions, not ordinary pointer reads."""
+def count_csharp_byref_pointer_fields(body: str) -> dict[tuple[str, str], int]:
+    """Find pointer-shaped ref locals and retain their normalized field-variable identity."""
     from collections import Counter
 
     pattern = re.compile(
-        r"\bref\s+[A-Za-z_][\w.<>]*\s+[A-Za-z_]\w*\s*=\s*ref\s*"
-        r"\*\s*\(\s*(?P<type>[A-Za-z_][\w.<>]*)\s*\*"
+        r"\\bref\\s+[A-Za-z_][\\w.<>]*\\s+(?P<name>[A-Za-z_]\\w*)\\s*=\\s*ref\\s*"
+        r"\\*\\s*\\(\\s*(?P<type>[A-Za-z_][\\w.<>]*)\\s*\\*"
     )
-    return dict(Counter(normalize_pointer_type(m.group("type")) for m in pattern.finditer(body)))
+    return dict(Counter(
+        (
+            normalize_pointer_type(match.group("type")),
+            normalize_field_identifier(match.group("name")),
+        )
+        for match in pattern.finditer(body)
+    ))
 
 
 def audit(root: Path, selector: str, signature_contains: str | None = None, raw_il_file: Path | None = None) -> dict:
@@ -488,12 +504,18 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
         counts = {name: len(pattern.findall(body)) for name, pattern in PATTERNS.items()}
         raw_pointer_count_before_validation = counts["raw_pointer_dereferences"]
         validated_field_address_refs = 0
+        validated_field_address_fields = []
         if raw_il_method is not None:
-            csharp_byref_counts = count_csharp_byref_pointer_types(body)
-            for field_type, ref_count in csharp_byref_counts.items():
-                validated_field_address_refs += min(
-                    ref_count, raw_il_field_addresses.get(field_type, 0)
-                )
+            csharp_byref_counts = count_csharp_byref_pointer_fields(body)
+            for field_identity, ref_count in csharp_byref_counts.items():
+                matched = min(ref_count, raw_il_field_addresses.get(field_identity, 0))
+                validated_field_address_refs += matched
+                if matched:
+                    validated_field_address_fields.append({
+                        "type": field_identity[0],
+                        "normalized_field_name": field_identity[1],
+                        "matched_references": matched,
+                    })
             counts["raw_pointer_dereferences"] = max(
                 0, raw_pointer_count_before_validation - validated_field_address_refs
             )
@@ -528,7 +550,11 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
             "signature": signature,
             "counts": counts,
             "raw_il_validation": raw_il_validation,
-            "raw_il_field_addresses": raw_il_field_addresses if raw_il_method is not None else {},
+            "raw_il_field_addresses": {
+                f"{field_type}|{field_name}": count
+                for (field_type, field_name), count in raw_il_field_addresses.items()
+            } if raw_il_method is not None else {},
+            "validated_managed_field_address_fields": validated_field_address_fields,
             "blocking_reasons": reasons,
             "body_excerpt": body[:2400],
         })
@@ -549,7 +575,7 @@ def audit(root: Path, selector: str, signature_contains: str | None = None, raw_
         "methods": all_rows,
         "raw_il_file": str(raw_il_file) if raw_il_file is not None else None,
         "raw_il_validation": raw_il_validation,
-        "limitations": "Raw byref field-address expressions are excluded from the raw-pointer blocker only when the exact raw IL method contains matching typed ldflda instructions. A clear static screen is not proof of correct semantics, Unity integration, or runtime behavior.",
+        "limitations": "Raw byref field-address expressions are excluded from the raw-pointer blocker only when the exact raw IL method contains a typed ldflda for the same normalized field identity and type. Same-typed but differently named fields are never interchangeable. A clear static screen is not proof of correct semantics, Unity integration, or runtime behavior.",
     }
 
 

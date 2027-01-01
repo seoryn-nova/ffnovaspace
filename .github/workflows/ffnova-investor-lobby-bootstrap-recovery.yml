@@ -72,14 +72,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: c5e5311c222a18344e0f1d5defa9b33bfc4e2021
+          ref: 644fa58db4414e3ce1f80429a99bb873fabedc3a
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "c5e5311c222a18344e0f1d5defa9b33bfc4e2021"
+          test "$(git -C mc2il rev-parse HEAD)" = "644fa58db4414e3ce1f80429a99bb873fabedc3a"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

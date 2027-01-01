@@ -1083,6 +1083,7 @@ jobs:
           # Preserve exact startup/factory functions and the StartLauncher callback.
           cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
           GameStartup-StartGame:0x010E85FC:2060
+          UILobbyNewController-OnUIInit:0x00948B80:27056
           GameStartup-CheckAndAdjustLanguage:0x010E8324:728
           GameStartup-StartLauncher:0x010E8E08:632
           GameStartup-LaunchGame:0x010E93C4:1080
@@ -1182,6 +1183,14 @@ jobs:
               # from .ARM.exidx and preserve original bytes before naming either helper.
               "load_and_run_call_target_79E0CC": 0x0079E0CC,
               "candidate_object_unbox_or_type_helper_79E300": 0x0079E300,
+              "lobby_onuiinit_helper_774E5C": 0x00774E5C,
+              "lobby_onuiinit_helper_BBF09C": 0x00BBF09C,
+              "lobby_onuiinit_helper_A9A738": 0x00A9A738,
+              "lobby_onuiinit_helper_27F67E8": 0x027F67E8,
+              "lobby_onuiinit_helper_79DD8C": 0x0079DD8C,
+              "lobby_onuiinit_helper_790DD8": 0x00790DD8,
+              "lobby_onuiinit_helper_7C5514": 0x007C5514,
+              "lobby_onuiinit_null_throw_78F71C": 0x0078F71C,
               "load_and_run_call_target_790DD8": 0x00790DD8,
               "cow_game_entry_start_call_target_02799F78": 0x02799F78,
               "cow_game_entry_start_call_target_0277350C": 0x0277350C,

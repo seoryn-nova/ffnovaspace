@@ -375,16 +375,21 @@ def extract_raw_il_method(
     """Extract one exact raw IL method; disambiguate overloads by parameter types."""
     raw_il = normalize_csharp_unicode_escapes(raw_il)
     simple_type = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
-    markers = {
-        f"{simple_type}::{method_name}",
-        f"'{simple_type}'::{method_name}",
-    }
-
     endings = []
     offset = 0
     for line in raw_il.splitlines(keepends=True):
-        if "end of method" in line and any(marker in line for marker in markers):
-            endings.append((offset, offset + len(line)))
+        if "end of method" in line:
+            # Match the complete declaring type and method token. Substring
+            # matching incorrectly treats LoadCSV as LoadCSVNoCache/CapSize,
+            # OpenFriendWindow as its Reunion/Relationship variants, and Start
+            # as StartGame/StartLauncher.
+            marker = line.split("end of method", 1)[1].strip()
+            declaring_type, separator, ending_name = marker.rpartition("::")
+            declaring_type = declaring_type.strip().strip("'")
+            ending_name = ending_name.strip()
+            simple_ending_type = declaring_type.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
+            if separator and simple_ending_type == simple_type and ending_name == method_name:
+                endings.append((offset, offset + len(line)))
         offset += len(line)
 
     candidates = []

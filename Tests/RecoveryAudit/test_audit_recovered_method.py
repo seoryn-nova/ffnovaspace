@@ -1,5 +1,6 @@
 import sys
 import tempfile
+import hashlib
 import unittest
 from pathlib import Path
 
@@ -8,7 +9,8 @@ sys.path.insert(0, str(ROOT / "Tools" / "RecoveryAudit"))
 
 from audit_recovered_method import (
     audit, extract_method_bodies, extract_raw_il_method, find_type_files,
-    sanitize_ilspy_obfuscated_identifiers
+    sanitize_ilspy_obfuscated_identifiers,
+    PRELOAD_MOVE_NEXT_NATIVE_INSTRUCTIONS,
 )
 
 
@@ -256,6 +258,91 @@ class RawIlFieldAddressValidationTests(unittest.TestCase):
 
 
 
+class NativeIteratorFieldAddressValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.GameEngine.decompiled.cs"
+        self.raw_il_file = self.root / "GCommon.GameEngine.raw.il"
+        self.native_file = self.root / "LoadPreloadResource.MoveNext.bin"
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class GameEngine
+    {
+        private sealed class <LoadPreloadResource>c__Iterator2
+        {
+            public unsafe bool MoveNext()
+            {
+                ref UnityEngine.Object reference = ref *(UnityEngine.Object*)((int)this + 48);
+                ref bool reference2 = ref *(bool*)((int)(ref reference) + -4);
+                ref UnityEngine.Object reference3 = ref *(UnityEngine.Object*)((int)this + 68);
+                ref bool reference4 = ref *(bool*)((int)(ref reference3) + -4);
+                return reference != null || reference2 || reference3 != null || reference4;
+            }
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """// exact original iterator MoveNext
+.method public hidebysig instance bool MoveNext() cil managed
+{
+    IL_0001: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__4'
+    IL_0002: ldflda class [UnityEngine.CoreModule]UnityEngine.Object GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<loaded>__4'
+    IL_0003: callvirt instance void GCommon.ResourceManager::GetPreloadResouce(valuetype GCommon.ResourceID, bool&, class [UnityEngine.CoreModule]UnityEngine.Object&)
+    IL_0004: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__2'
+    IL_0005: ldflda class [UnityEngine.CoreModule]UnityEngine.Object GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<loaded>__2'
+    IL_0006: callvirt instance void GCommon.ResourceManager::GetPreloadResouce(valuetype GCommon.ResourceID, bool&, class [UnityEngine.CoreModule]UnityEngine.Object&)
+} // end of method '<LoadPreloadResource>c__Iterator2'::MoveNext
+""",
+            encoding="utf-8",
+        )
+        code = bytearray(1948)
+        for offset, instruction in PRELOAD_MOVE_NEXT_NATIVE_INSTRUCTIONS.items():
+            code[offset:offset + 4] = bytes.fromhex(instruction)
+        self.native_file.write_bytes(code)
+        self.expected_sha256 = hashlib.sha256(code).hexdigest()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_native_callsite_layout_proves_all_four_ref_field_addresses(self):
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+            native_method_binary=self.native_file,
+            expected_native_sha256=self.expected_sha256,
+        )
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"], repr(report))
+        self.assertEqual(4, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(0, report["counts"]["raw_pointer_dereferences"])
+        proof = report["native_field_address_proof"]
+        self.assertEqual(4, proof["validated_references"])
+        self.assertEqual("0x01F87E58", proof["callee_address"])
+
+    def test_wrong_native_instruction_keeps_pointer_dereferences_blocked(self):
+        code = bytearray(self.native_file.read_bytes())
+        code[0x348] ^= 0x01
+        self.native_file.write_bytes(code)
+        self.expected_sha256 = hashlib.sha256(code).hexdigest()
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+            native_method_binary=self.native_file,
+            expected_native_sha256=self.expected_sha256,
+        )
+        self.assertEqual("BLOCKED", report["quality"], repr(report))
+        self.assertEqual(0, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(4, report["counts"]["raw_pointer_dereferences"])
+
+ 
 class RawIlOverloadSelectionTests(unittest.TestCase):
     def test_signature_selects_matching_parsecsv_raw_il_overload(self):
         raw_il = """
@@ -496,3 +583,290 @@ class RawIlFieldIdentityValidationTests(unittest.TestCase):
         self.assertEqual("BLOCKED", report["quality"], repr(report))
         self.assertEqual(0, report["counts"]["validated_managed_field_address_refs"])
         self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
+class GenericConstraintRawIlSignatureTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "COW.GameStartup.decompiled.cs"
+        self.raw_il_file = self.root / "COW_GameStartup.raw.il"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_generic_constraint_parentheses_do_not_hide_raw_il_method(self):
+        self.source_file.write_text(
+            """namespace COW
+{
+    public class GameStartup
+    {
+        private unsafe T CreateUI<T>(Transform root, string path)
+            where T : UIBaseController
+        {
+            uint value = *(uint*)((byte*)root + 32);
+            return default;
+        }
+
+        private UIBaseController CreateUI(Transform root, string path, Type classType)
+        {
+            return null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """.method private hidebysig
+    instance !!T CreateUI<(GCommon.UIBaseController) T> (
+        class [UnityEngine.CoreModule]UnityEngine.Transform root,
+        string path
+    ) cil managed
+{
+    IL_0000: ldarg.0
+    IL_0001: ret
+} // end of method GameStartup::CreateUI
+
+.method private hidebysig
+    instance class GCommon.UIBaseController CreateUI (
+        class [UnityEngine.CoreModule]UnityEngine.Transform root,
+        string path,
+        class [mscorlib]System.Type classType
+    ) cil managed
+{
+    IL_0000: ldnull
+    IL_0001: ret
+} // end of method GameStartup::CreateUI
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "COW.GameStartup::CreateUI",
+            "T CreateUI<T>(Transform root, string path)",
+            self.raw_il_file,
+        )
+
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual(2, report["candidate_method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+        self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
+class GenericParameterAndZeroArgumentRawIlTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_generic_parameter_name_is_not_required_in_raw_il_header(self):
+        (self.source_dir / "GCommon.UIEasyList.decompiled.cs").write_text(
+            """namespace GCommon
+{
+    public class UIEasyList
+    {
+        public unsafe void RefreshEasyListView<DataType>(
+            List<DataType> dataList, int columns = 1, float itemWidth = 0f,
+            float itemHeight = 0f, int defaultScrollIndex = 0, bool resetScroll = true)
+        {
+            uint value = *(uint*)null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        raw_il = self.root / "GCommon_UIEasyList.raw.il"
+        raw_il.write_text(
+            """.method public hidebysig instance void RefreshEasyListView<!!0> (
+                class [mscorlib]System.Collections.Generic.List\u00601<!!0> dataList,
+                int32 columns, float32 itemWidth, float32 itemHeight,
+                int32 defaultScrollIndex, bool resetScroll
+            ) cil managed
+{
+    IL_0000: ret
+} // end of method UIEasyList::RefreshEasyListView
+""",
+            encoding="utf-8",
+        )
+
+        signature = (
+            "void RefreshEasyListView<DataType>(List<DataType> dataList, int columns = 1, "
+            "float itemWidth = 0f, float itemHeight = 0f, int defaultScrollIndex = 0, "
+            "bool resetScroll = true)"
+        )
+        selected = extract_raw_il_method(
+            raw_il.read_text(encoding="utf-8"),
+            "GCommon.UIEasyList",
+            "RefreshEasyListView",
+            signature,
+        )
+        self.assertIsNotNone(selected, "generic parameter names must map to raw IL !!0")
+
+        # Keep C# source declaration selection separate from raw IL generic
+        # parameter matching; the latter is the behavior under test above.
+        report = audit(
+            self.source_dir,
+            "GCommon.UIEasyList::RefreshEasyListView",
+            raw_il_file=raw_il,
+        )
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+
+    def test_zero_argument_method_matches_exact_zero_argument_raw_il(self):
+        (self.source_dir / "COW.UIFrontEndScene.decompiled.cs").write_text(
+            """namespace COW
+{
+    public class UIFrontEndScene
+    {
+        public unsafe void Show()
+        {
+            uint value = *(uint*)null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        raw_il = self.root / "COW_UIFrontEndScene.raw.il"
+        raw_il.write_text(
+            """.method public hidebysig instance void Show() cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::Show
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "COW.UIFrontEndScene::Show",
+            "void Show()",
+            raw_il,
+        )
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+
+    def test_object_array_overload_matches_raw_il_array_parameter(self):
+        (self.source_dir / "COW.UIFrontEndScene.decompiled.cs").write_text(
+            """namespace COW
+{
+    public class UIFrontEndScene
+    {
+        private unsafe void OpenFriendWindow(object[] data)
+        {
+            uint value = *(uint*)null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        raw_il = self.root / "COW_UIFrontEndScene.raw.il"
+        raw_il.write_text(
+            """.method private hidebysig instance void OpenFriendWindow(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "COW.UIFrontEndScene::OpenFriendWindow",
+            "void OpenFriendWindow(object[] data)",
+            raw_il,
+        )
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+
+
+class ExactRawIlEndMarkerTests(unittest.TestCase):
+    def test_loadcsv_does_not_match_loadcsv_prefix_variants(self):
+        raw = """.method public hidebysig instance class List<!!T> LoadCSVNoCache<T>(valuetype GCommon.ResourceID resID) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::LoadCSVNoCache
+
+.method public hidebysig instance void LoadCSVCapSize<T>(valuetype GCommon.ResourceID resID) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::LoadCSVCapSize
+
+.method public hidebysig instance class List<!!T> LoadCSVNoCache<T>(valuetype GCommon.ResourceID resID) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::LoadCSV
+"""
+        selected = extract_raw_il_method(
+            raw,
+            "GCommon.ConfigDataManager",
+            "LoadCSV",
+            "void LoadCSV<T>(ResourceID resID)",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("end of method ConfigDataManager::LoadCSV", selected)
+        self.assertNotIn("end of method ConfigDataManager::LoadCSVNoCache", selected)
+
+    def test_openfriendwindow_does_not_match_reunion_or_relationship_suffixes(self):
+        raw = """.method private hidebysig instance void OpenFriendWindow(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow
+
+.method private hidebysig instance void OpenFriendWindow_Reunion(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow_Reunion
+
+.method private hidebysig instance void OpenFriendWindow_Relationship(object[] data) cil managed
+{
+    IL_0000: ret
+} // end of method UIFrontEndScene::OpenFriendWindow_Relationship
+"""
+        selected = extract_raw_il_method(
+            raw,
+            "COW.UIFrontEndScene",
+            "OpenFriendWindow",
+            "void OpenFriendWindow(object[] data)",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("end of method UIFrontEndScene::OpenFriendWindow", selected)
+        self.assertNotIn("OpenFriendWindow_Reunion", selected)
+        self.assertNotIn("OpenFriendWindow_Relationship", selected)
+
+    def test_start_does_not_match_startgame_or_startlauncher(self):
+        raw = """.method public hidebysig instance void Start() cil managed
+{
+    IL_0000: ret
+} // end of method GameStartup::Start
+
+.method public hidebysig instance void StartGame() cil managed
+{
+    IL_0000: ret
+} // end of method GameStartup::StartGame
+
+.method public hidebysig instance void StartLauncher() cil managed
+{
+    IL_0000: ret
+} // end of method GameStartup::StartLauncher
+"""
+        selected = extract_raw_il_method(
+            raw,
+            "COW.GameStartup",
+            "Start",
+            "void Start()",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("end of method GameStartup::Start\n", selected)
+        self.assertNotIn("StartGame", selected)
+        self.assertNotIn("StartLauncher", selected)

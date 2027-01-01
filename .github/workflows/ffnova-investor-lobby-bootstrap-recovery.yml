@@ -1,10 +1,10 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Run marker: raw-IL cross-check for every investor lobby type with blocked methods.
-# Engine pin: b0a0ea0e0b0024eb3ec5331da85d9c12e58837b5 (PR #58 CI passed; original-game Run 356 validation is in progress).
+# Run marker: validate generic CreateUI<T>, LoadScriptObject<T> generic class-init and InvalidCast failure path (compiler fix), dead +0xBE cleanup and UIBaseScene factory/navigation overloads against original Free Fire 1.62.2.
+# Engine pin: 6da2e1054fad29118504401b66a4f5eb6dd41aac (MC2IL-NOVA PR #63 candidate; batch adds ARMv7 Select/Boolean/integer/conversion/call-result proofs, paired VMOV/LDRD lifting, managed object-header recognition, and symbol-free R_ARM_RELATIVE metadata-slot resolution with direct-ELF then Android 0x04000000 load-bias fallback; exact original-game audit required).
 
 on:
   push:
-    branches: [main, run-b41-cow-cctor-guard-diagnostics-20261229]
+    branches: [main]
     paths:
       - '.github/workflows/ffnova-investor-lobby-bootstrap-recovery.yml'
       - 'Tools/RecoveryAudit/audit_recovered_method.py'
@@ -29,9 +29,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Run the Phi-edge-corrected recovery independently of an already-running
-  # pre-fix recovery, so the original-game validation is not queued behind it.
-  group: ffnova-investor-lobby-bootstrap-recovery-phi-edge-744ee
+  # Keep the latest exact receiver recovery independent of older pinned runs.
+  # The active run is bound to the exact engine SHA below; no stale engine job
+  # may block the deadline-critical original-game validation.
+  group: ffnova-investor-lobby-bootstrap-recovery-6da2e10-audit-20270101
   cancel-in-progress: false
 
 jobs:
@@ -51,8 +52,10 @@ jobs:
             MC2IL_Input/global-metadata.dat
             Tools/RecoveryAudit/audit_recovered_method.py
             Tools/RecoveryAudit/dump_armv7_method.py
+            Tools/RecoveryAudit/repair_settings_tab_delegates.py
             Tests/RecoveryAudit/test_dump_armv7_method.py
             Tests/RecoveryAudit/test_audit_recovered_method.py
+            Tests/RecoveryAudit/test_repair_settings_tab_delegates.py
             Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj
             Tools/RecoveryAudit/MetadataNameSanitizer/Program.cs
           sparse-checkout-cone-mode: false
@@ -69,14 +72,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: b0a0ea0e0b0024eb3ec5331da85d9c12e58837b5
+          ref: 6da2e1054fad29118504401b66a4f5eb6dd41aac
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "b0a0ea0e0b0024eb3ec5331da85d9c12e58837b5"
+          test "$(git -C mc2il rev-parse HEAD)" = "6da2e1054fad29118504401b66a4f5eb6dd41aac"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo
@@ -85,15 +88,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m unittest discover -s Tests/RecoveryAudit -p test_dump_armv7_method.py -v
-          python3 -m unittest discover -s Tests/RecoveryAudit -p test_audit_recovered_method.py -v
+          python3 -m unittest discover -s Tests/RecoveryAudit -p 'test_*.py' -v
 
       - name: Recover the real lobby bootstrap dependency chain
         shell: bash
         run: |
           set -uo pipefail
           mkdir -p lobby-bootstrap
-          selector='COW.UITaskController,COW.UITaskView,COW.UIActivityMasterController,COW.UIActivityMasterView,COW.UIActivityOverviewController,COW.UIActivityOverviewView,COW.UIActivityStandardController,COW.UIActivityStandardView,COW.UIActivityAnnouncementController,COW.UIActivityAnnouncementView,COW.UIActivitySignInController,COW.UIActivitySignInView,COW.UIActivityCollectionEventController,COW.UIActivityCollectionEventView,COW.UIPaymentShopController,COW.UIPaymentShopView,COW.UIDownloadCentreController,COW.UIDownloadCentreView,COW.UIAnniversaryLobbyEnterWndControler,COW.UIAnniversaryLobbyEnterWndView,COW.UIAvatarWindowController,COW.UIAvatarWindowView,COW.UIAvatarProfileController,COW.UIAvatarProfileView,COW.UIAvatarProfileNavigationController,COW.UIAvatarProfileNavigationView,COW.UIAvatarListController,COW.UIAvatarListView,COW.UIAvatarSuitListController,COW.UIAvatarSuitListView,COW.UIAvatar,COW.UIAvatarBase,UIAvatarInputHandler,COW.COWGameEntry,COW.GamePlay.iQToUcv,COW.COWGameBase,COW.GameStartup,GCommon.ConfigDataManager,GCommon.GameEngine,GCommon.ResourceManager,GCommon.UIBaseScene,GCommon.UIBaseController,GCommon.UIBaseView,GCommon.UIEasyList,GCommon.UIEasyListItemController,GCommon.IEasyList,GCommon.UIWrapContentExtend,GCommon.UIBaseNavigationController,GCommon.UIPopupWindowController,GCommon.UIBaseModel,GCommon.UIMenu,GCommon.UIStackMenu,GCommon.UIMenuItem,GCommon.UIMenuItemData,GCommon.UINavigationData,COW.UILauncherController,COW.UILauncherView,COW.UILauncherMaxController,COW.UILauncherMaxView,COW.UILoginController,COW.UILoginView,COW.UIModelLogin,COW.UIFrontEndScene,COW.UILobbyNewController,COW.UILobbyNewView,COW.UISettingController,COW.UISettingView,COW.UISettingRoomController,COW.UIFriendController,COW.UIFriendView,COW.UIFriendRequestController,COW.UIFriendRequestView,COW.UIFriendCallbackController,COW.UIFriendCallbackView,COW.UIMailController,COW.UIMailView,COW.UILuckyWheelController,COW.UILuckyWheelView,COW.UILuckyBagController,COW.UILuckyBagView,COW.UIWeaponSkinLobbyMainController,COW.UIWeaponSkinLobbyMainView,COW.UIPetInfoController,COW.UIPetView,COW.UIPetDetailController,COW.UIEmoteListController,COW.UIEmoteListView,COW.UIEmoteShowPanelController,COW.UIEmoteShowPanelView,COW.UINavigationController,COW.LobbyBgSwitchManager,COW.LobbyServiceConnectionHandler,COW.UIElitePassLobbyIconController,COW.UIElitePassLobbyIconView,COW.UILobbyInventoryNewController,COW.UILobbyInventoryNewView,COW.UILobbyProfileController,COW.UILobbyProfileView,COW.UILobbyLoadoutController,COW.UILobbyLoadoutView,COW.UILobbyChatController,COW.UILobbyChatView,COW.UILobbyGroupNewController,COW.UILobbyGroupNewView,COW.UILobbyAdsController,COW.UILobbyAdsView,COW.UILobbyCoinsController,COW.UILobbyCoinsView,COW.UILobbyOptionalDownloaderController,COW.UILobbyOptionalDownloaderView,COW.UILobbyLeaderBoardController,COW.UILobbyLeaderBoardView,COW.UILobbyWeaponRackController,COW.UILobbyWeaponRackView,COW.UILobbyWeaponRackItemController,COW.UILobbyWeaponRackItemView,COW.UILobbyWeaponSlotController,COW.UILobbyWeaponSlotView,COW.UILobbyVehicleDisplayController,COW.UILobbyVehicleDisplayView,COW.UILobbyVehicleDisplayItemController,COW.UILobbyVehicleDisplayItemView,COW.UILobbyMapContainerController,COW.UILobbyMapContainerView,COW.UILobbyBonusEventInfoController,COW.UILobbyBonusEventInfoView,COW.UIProfileController,COW.UIProfileView,COW.UILobbyIAPBundleController,COW.UILobbyIAPBundleView,COW.UIHDLobbyYardController,COW.UIHDLobbyYardView,COW.UIHDLobbyYardGuideController,COW.UIHDLobbyYardGuideView,COW.UIHDLobbyArmAnimController,COW.UIHDLobbyEPController,UIHDLobbyInputHandler,UIHDLobbySceneManager,COW.PetConfigDataManager,COW.VehicleConfigDataManager,COW.PaymentConfigDataManager,COW.AudioConfigDataManager,COW.ClanConfigDataManager,COW.LocStyleConfigDataManager,COW.GameFunctionSwitchDataManager,COW.LoginQualityBgDataManager,COW.GamePlay.iQToUcv::.cctor,COW.GamePlay.iQToUcv::[ihLE[O,COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,GCommon.ConfigDataManager::.ctor,GCommon.ConfigDataManager::AcquireSharedBuffer,GCommon.ConfigDataManager::GetDataDictionary,GCommon.ConfigDataManager::GetDataList,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::LineCount,GCommon.ConfigDataManager::GetDataItemKey,GCommon.ConfigDataManager::GetDataListsKey,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::OnCleanup,GCommon.ConfigDataManager::OnInit,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,GCommon.ConfigDataManager::ReleaseSharedBuffer,GCommon.ConfigDataManager::ReloadCachedConfigs,GCommon.ConfigDataManager::UnLoadCachedConfigByDataType,GCommon.ConfigDataManager::UnloadCachedConfigs,GCommon.ConfigDataManager::GetData,GCommon.ConfigDataManager::LoadScriptObject,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
+          selector='COW.UITaskController,COW.UITaskView,COW.UIActivityMasterController,COW.UIActivityMasterView,COW.UIActivityOverviewController,COW.UIActivityOverviewView,COW.UIActivityStandardController,COW.UIActivityStandardView,COW.UIActivityAnnouncementController,COW.UIActivityAnnouncementView,COW.UIActivitySignInController,COW.UIActivitySignInView,COW.UIActivityCollectionEventController,COW.UIActivityCollectionEventView,COW.UIPaymentShopController,COW.UIPaymentShopView,COW.UIDownloadCentreController,COW.UIDownloadCentreView,COW.UIAnniversaryLobbyEnterWndControler,COW.UIAnniversaryLobbyEnterWndView,COW.UIAvatarWindowController,COW.UIAvatarWindowView,COW.UIAvatarProfileController,COW.UIAvatarProfileView,COW.UIAvatarProfileNavigationController,COW.UIAvatarProfileNavigationView,COW.UIAvatarListController,COW.UIAvatarListView,COW.UIAvatarSuitListController,COW.UIAvatarSuitListView,COW.UIAvatar,COW.UIAvatarBase,UIAvatarInputHandler,COW.COWGameEntry,COW.GamePlay.iQToUcv,COW.COWGameBase,COW.GameStartup,COW.GameConfig,GCommon.ConfigDataManager,GCommon.GameEngine,GCommon.ResourceManager,GCommon.UIBaseScene,GCommon.UIBaseController,GCommon.UIBaseView,GCommon.UIEasyList,GCommon.UIEasyListItemController,GCommon.IEasyList,GCommon.UIWrapContentExtend,GCommon.UIBaseNavigationController,GCommon.UIPopupWindowController,GCommon.UIBaseModel,GCommon.UIMenu,GCommon.UIStackMenu,GCommon.UIMenuItem,GCommon.UIMenuItemData,GCommon.UINavigationData,COW.UILauncherController,COW.UILauncherView,COW.UILauncherMaxController,COW.UILauncherMaxView,COW.UILoginController,COW.UILoginView,COW.UIModelLogin,COW.UIFrontEndScene,COW.UILobbyNewController,COW.UILobbyNewView,COW.UISettingController,COW.UISettingView,COW.UISettingRoomController,COW.UIFriendController,COW.UIFriendView,COW.UIFriendRequestController,COW.UIFriendRequestView,COW.UIFriendCallbackController,COW.UIFriendCallbackView,COW.UIMailController,COW.UIMailView,COW.UILuckyWheelController,COW.UILuckyWheelView,COW.UILuckyBagController,COW.UILuckyBagView,COW.UIWeaponSkinLobbyMainController,COW.UIWeaponSkinLobbyMainView,COW.UIPetInfoController,COW.UIPetView,COW.UIPetDetailController,COW.UIEmoteListController,COW.UIEmoteListView,COW.UIEmoteShowPanelController,COW.UIEmoteShowPanelView,COW.UINavigationController,COW.LobbyBgSwitchManager,COW.LobbyServiceConnectionHandler,COW.UIElitePassLobbyIconController,COW.UIElitePassLobbyIconView,COW.UILobbyInventoryNewController,COW.UILobbyInventoryNewView,COW.UILobbyProfileController,COW.UILobbyProfileView,COW.UILobbyLoadoutController,COW.UILobbyLoadoutView,COW.UILobbyChatController,COW.UILobbyChatView,COW.UILobbyGroupNewController,COW.UILobbyGroupNewView,COW.UILobbyAdsController,COW.UILobbyAdsView,COW.UILobbyCoinsController,COW.UILobbyCoinsView,COW.UILobbyOptionalDownloaderController,COW.UILobbyOptionalDownloaderView,COW.UILobbyLeaderBoardController,COW.UILobbyLeaderBoardView,COW.UILobbyWeaponRackController,COW.UILobbyWeaponRackView,COW.UILobbyWeaponRackItemController,COW.UILobbyWeaponRackItemView,COW.UILobbyWeaponSlotController,COW.UILobbyWeaponSlotView,COW.UILobbyVehicleDisplayController,COW.UILobbyVehicleDisplayView,COW.UILobbyVehicleDisplayItemController,COW.UILobbyVehicleDisplayItemView,COW.UILobbyMapContainerController,COW.UILobbyMapContainerView,COW.UILobbyBonusEventInfoController,COW.UILobbyBonusEventInfoView,COW.UIProfileController,COW.UIProfileView,COW.UILobbyIAPBundleController,COW.UILobbyIAPBundleView,COW.UIHDLobbyYardController,COW.UIHDLobbyYardView,COW.UIHDLobbyYardGuideController,COW.UIHDLobbyYardGuideView,COW.UIHDLobbyArmAnimController,COW.UIHDLobbyEPController,UIHDLobbyInputHandler,UIHDLobbySceneManager,COW.PetConfigDataManager,COW.VehicleConfigDataManager,COW.PaymentConfigDataManager,COW.AudioConfigDataManager,COW.ClanConfigDataManager,COW.LocStyleConfigDataManager,COW.GameFunctionSwitchDataManager,COW.LoginQualityBgDataManager,COW.GamePlay.iQToUcv::.cctor,COW.GamePlay.iQToUcv::[ihLE[O,COW.COWGameEntry::.ctor,COW.COWGameEntry::get_Paused,COW.COWGameEntry::set_Paused,COW.COWGameEntry::Awake,COW.COWGameEntry::Start,COW.COWGameEntry::EnterFrontEndGame,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::.ctor,COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::<>m__0,COW.COWGameEntry::RefreshConfigData,COW.COWGameEntry::RefreshPrezEnable,GCommon.ConfigDataManager::.ctor,GCommon.ConfigDataManager::AcquireSharedBuffer,GCommon.ConfigDataManager::GetDataDictionary,GCommon.ConfigDataManager::GetDataList,GCommon.ConfigDataManager::LoadCSVNoCache,GCommon.ConfigDataManager::LoadCSVNoCacheCapSize,GCommon.ConfigDataManager::ParseCSV,GCommon.ConfigDataManager::ParseCSVCapSize,GCommon.ConfigDataManager::LoadCsvText,GCommon.ConfigDataManager::LineCount,GCommon.ConfigDataManager::GetDataItemKey,GCommon.ConfigDataManager::GetDataListsKey,GCommon.ConfigDataManager::InitCsvDecryptionCache,GCommon.ConfigDataManager::LoadCSV,GCommon.ConfigDataManager::LoadCSVCapSize,GCommon.ConfigDataManager::OnCleanup,GCommon.ConfigDataManager::OnInit,GCommon.ConfigDataManager::ReleaseCsvDecryptionCache,GCommon.ConfigDataManager::ReleaseSharedBuffer,GCommon.ConfigDataManager::ReloadCachedConfigs,GCommon.ConfigDataManager::UnLoadCachedConfigByDataType,GCommon.ConfigDataManager::UnloadCachedConfigs,GCommon.ConfigDataManager::GetData,GCommon.ConfigDataManager::LoadScriptObject,COW.COWGameBase::.ctor,COW.COWGameBase::OnAwake,COW.COWGameBase::OnDestroy,COW.COWGameBase::OnSceneLoaded,COW.COWGameBase::IsMatchGame,GCommon.GameEngine::.ctor,GCommon.GameEngine::.cctor,GCommon.GameEngine::Awake,GCommon.GameEngine::SetLoadingSceneResourceID,GCommon.GameEngine::LoadAndRun,GCommon.GameEngine::LoadPendingGame,GCommon.GameEngine::LoadLoadingScene,GCommon.GameEngine::LoadGameProcess,GCommon.GameEngine::LoadPreloadResource,GCommon.GameEngine::CleanAssets,GCommon.GameEngine::AfterCleanAssets,GCommon.ResourceManager::Init,GCommon.ResourceManager::GetResource,GCommon.ResourceManager::GetResourceNoCache,GCommon.ResourceManager::LauncherLoadResource,GCommon.UIBaseScene::.ctor,GCommon.UIBaseScene::Init,GCommon.UIBaseScene::FindUIRoot,GCommon.UIBaseScene::GetNavigationTransferMask,GCommon.UIBaseController::Awake,GCommon.UIBaseController::UIOpen,GCommon.UIBaseController::CreateView,GCommon.UIBaseController::GetViewRootObject,GCommon.UIBaseController::GetViewRootTransform,GCommon.GameEngine+<CleanAssets>c__Iterator0::.ctor,GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext,GCommon.GameEngine+<CleanAssets>c__Iterator0::Dispose,GCommon.GameEngine+<CleanAssets>c__Iterator0::Reset,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<CleanAssets>c__Iterator0::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::.ctor,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::MoveNext,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Dispose,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::Reset,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadLoadingScene>c__Iterator1::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::.ctor,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Dispose,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::Reset,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::System.Collections.IEnumerator.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::.ctor,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Dispose,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::Reset,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.Generic.IEnumerator<object>.get_Current,GCommon.GameEngine+<LoadGameProcess>c__Iterator3::System.Collections.IEnumerator.get_Current,GCommon.UIBaseController::Show,GCommon.UIBaseController::Hide'
 
 
           # U+007F is part of the obfuscated metadata type name; construct it
@@ -102,7 +104,7 @@ jobs:
           selector="$recycle_type::Recycle,$selector"
           set +e
           MC2IL_FFNOVA_SEMANTIC_TRACE=1 \
-          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView" \
+          MC2IL_FFNOVA_SEMANTIC_TRACE_TARGET="$recycle_type::Recycle;GCommon.ResourceManager::Init;GCommon.GameEngine::LoadPendingGame;GCommon.GameEngine+<CleanAssets>c__Iterator0::MoveNext;GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext;GCommon.GameEngine+<LoadGameProcess>c__Iterator3::MoveNext;COW.COWGameEntry::Awake;COW.COWGameEntry::RefreshConfigData;COW.GamePlay.iQToUcv::[ihLE[O;GCommon.ResourceManager::GetResource;GCommon.GameEngine::LoadAndRun;GCommon.UIBaseController::Awake;GCommon.UIBaseController::UIOpen;GCommon.UIBaseController::CreateView;GCommon.ConfigDataManager::LoadCSV;GCommon.ConfigDataManager::GetDataItemKey;COW.COWGameBase::IsMatchGame;GCommon.ConfigDataManager::ParseCSV;GCommon.ResourceManager::GetResourceNoCache;GCommon.ResourceManager::LauncherLoadResource;GCommon.UIBaseController::CreateView;COW.GameStartup::StartGame;COW.GameStartup::CreateUI;GCommon.UIBaseScene::CreateUI;GCommon.UIEasyList::PrepareQuickChildControllers;GCommon.UIEasyList::PrepareChildControllers;GCommon.UIBaseModel::NotifyDataChanged;GCommon.UIPopupWindowController::AddTweenByConfig;COW.UILobbyNewController::OnUIInit;COW.UILobbyInventoryNewController::UpdateClothContents;COW.UIFrontEndScene::OpenMallWindow;COW.GameStartup+<StartLauncher>c__AnonStorey2::<>m__1;COW.GameStartup::Start" \
           MC2IL_TRACE_UNKNOWN_NATIVE_ADDRESS=1 \
           timeout --signal=TERM --kill-after=30s 150m \
             dotnet run --no-build --configuration Release \
@@ -119,7 +121,7 @@ jobs:
           code=$?
           set -e
           echo "$code" > lobby-bootstrap/exit-code.txt
-          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
+          grep -E "Generated CIL bodies:|CIL_STACK_AUDIT|NotImplemented|AnalysisOrCodegenFailed|FFNOVA_STARTUP|FFNOVA_NULL_CALL_TRACE|FFNOVA_ARRAYTYPEMISMATCH|FFNOVA_INTERFACE_MATCH|FFNOVA_INTERFACE_EXCISE|ERROR|Exception|Failed|WARNING" lobby-bootstrap/recovery.run.log | tail -n 180 || true
           test -s lobby-bootstrap/source/Assembly-CSharp.dll
           test -s lobby-bootstrap/source/recovery-audit.json
           test -d lobby-bootstrap/source/IsilDump
@@ -144,16 +146,17 @@ jobs:
           dotnet run --project Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj \
             --configuration Release --no-build -- \
             lobby-bootstrap/source/Assembly-CSharp.dll \
-            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message,COW.GamePlay,COW
+            lobby-bootstrap/source/Assembly-CSharp.safe-names.dll message,COW.GamePlay,COW,ffano
 
           # Resolve exact original metadata identities from the alias map; never guess names.
           python3 - <<'PY'
           import json
           import shlex
           from pathlib import Path
-          mapping = json.loads(Path(
+          sanitizer_report = json.loads(Path(
               "lobby-bootstrap/source/Assembly-CSharp.safe-names.dll.names.json"
-          ).read_text(encoding="utf-8"))["typeRenames"]
+          ).read_text(encoding="utf-8"))
+          mapping = sanitizer_report["typeRenames"]
           expected = {
               "recycle_type_safe": "message.kMHI\x7fCZ",
               "item_type_safe": "message.~\x7fhV~\x81d",
@@ -176,6 +179,31 @@ jobs:
                   + repr(mapping.get(quality_type))
               )
           resolved["quality_type_safe"] = "COW.GamePlay." + mapping[quality_type]
+
+          # GameStartup.Start calls this exact obfuscated type and one method
+          # from namespace ffano. Sanitize the owning TypeDef and its MemberRef
+          # before ILSpy; otherwise it emits __OBFUSCATED_IDENTIFIER__ at both
+          # call sites even though the underlying IL bodies are present.
+          ffano_type = "ffano.Vx~mE\x7fG"
+          expected_ffano_alias = "ObfType_Vx_u007E_mE_u007F_G"
+          if mapping.get(ffano_type) != expected_ffano_alias:
+              raise SystemExit(
+                  "Missing or unexpected ffano startup type alias: "
+                  + repr(mapping.get(ffano_type))
+              )
+          resolved["ffano_type_safe"] = "ffano." + mapping[ffano_type]
+          expected_method = "eNQU\x81\x7ff"
+          method_aliases = [
+              item for item in sanitizer_report["memberNameChanges"]
+              if item.get("kind") == "method"
+              and item.get("owner") == ffano_type
+              and item.get("original") == expected_method
+          ]
+          if len(method_aliases) != 1 or method_aliases[0].get("sanitized") != "ObfMethod_eNQU_u0081__u007F_f":
+              raise SystemExit(
+                  "Missing or unexpected ffano startup method alias: "
+                  + repr(method_aliases)
+              )
           with Path("lobby-bootstrap/safe-message-types.env").open("w", encoding="utf-8") as stream:
               for key, value in resolved.items():
                   stream.write(key + "=" + shlex.quote(value) + "\n")
@@ -189,6 +217,7 @@ jobs:
             COW.GamePlay.iQToUcv
             COW.COWGameBase
             COW.GameStartup
+            COW.GameConfig
             GCommon.ConfigDataManager
             GCommon.GameEngine
             GCommon.ResourceManager
@@ -332,7 +361,7 @@ jobs:
             COW.UIAvatarBase
             UIAvatarInputHandler
           )
-          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" "${lobby_types[@]}"; do            safe_type="$(printf '%s' "$type" | tr '.' '_')"
+          for type in "$recycle_type_safe" "$item_type_safe" "$pool_type_safe" "$quality_type_safe" "$ffano_type_safe" "${lobby_types[@]}"; do            safe_type="$(printf '%s' "$type" | tr '.' '_')"
             .tools/ilspycmd --disable-updatecheck --ignore-decompilation-errors \
               --no-dead-code --type "$type" --languageversion CSharp7_3 \
               --outputdir "lobby-bootstrap/decompiled/$safe_type" \
@@ -386,9 +415,15 @@ jobs:
             COW.UISettingController
             GCommon.UIBaseModel
             GCommon.UIBaseController
+            GCommon.UIBaseView
+            GCommon.UIEasyListItemController
+            GCommon.UIMenu
+            GCommon.UIMenuItem
             COW.COWGameEntry
+            COW.COWGameBase
             GCommon.UIBaseNavigationController
             GCommon.UIStackMenu
+            COW.GameConfig
           )
           for type in "${raw_il_types[@]}"; do
             safe_type="$(printf '%s' "$type" | tr '.' '_')"
@@ -399,6 +434,34 @@ jobs:
             test -s "lobby-bootstrap/raw-il/$safe_type.raw.il"
           done
           find lobby-bootstrap/decompiled -type f -name '*.cs' -size +0c -print | sort
+          
+          # Repair seven ILSpy null-pointer delegate expressions only after
+          # validating corresponding instructions in the original ARMv7 method.
+          # The first workflow step already verified the whole libil2cpp.so hash.
+          settings_native_dir="lobby-bootstrap/native/settings-proof"
+          settings_native_bin="$settings_native_dir/UISettingController-OnUIInit.bin"
+          mkdir -p "$settings_native_dir" lobby-bootstrap/native
+          # The dump helper intentionally uses GNU ARM objdump for both ARM
+          # and Thumb passes. Ubuntu runners do not guarantee that cross-tool
+          # package is preinstalled, so install and verify it before dumping.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils-arm-linux-gnueabihf
+          command -v arm-linux-gnueabihf-objdump
+          python3 Tools/RecoveryAudit/dump_armv7_method.py \
+            --binary MC2IL_Input/libil2cpp.so \
+            --output "$settings_native_dir" \
+            --range "UISettingController-OnUIInit:0x00B44E44:4088" \
+            > lobby-bootstrap/native/settings-onuiinit-dump.log 2>&1
+          test -s "$settings_native_bin"
+          settings_native_sha256="$(sha256sum "$settings_native_bin" | awk '{print $1}')"
+          test "$settings_native_sha256" = "90f3ccc72f54407e10740f2c839b3b62314b3981a68d2004486708638595245e"
+          echo "SETTINGS_ONUIINIT_NATIVE_SHA256=$settings_native_sha256"
+          python3 Tools/RecoveryAudit/repair_settings_tab_delegates.py \
+            --source lobby-bootstrap/decompiled/COW_UISettingController/COW.UISettingController.decompiled.cs \
+            --raw-il lobby-bootstrap/raw-il/COW_UISettingController.raw.il \
+            --native-method-binary "$settings_native_bin" \
+            --expected-sha256 "90f3ccc72f54407e10740f2c839b3b62314b3981a68d2004486708638595245e" \
+            --report lobby-bootstrap/settings-tab-delegate-repair.json
       - name: Audit every critical lobby bootstrap method
         shell: bash
         run: |
@@ -479,7 +542,12 @@ jobs:
             echo "AUDIT_EXIT=$code selector=COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::$method"
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           done
-          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataItemKey,GetDataListsKey,InitCsvDecryptionCache,LoadCSV,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,GetData,LoadScriptObject" configdatamanager
+          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataListsKey,InitCsvDecryptionCache,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,LoadScriptObject" configdatamanager
+          audit_signature GCommon.ConfigDataManager GetData "T GetData<T>(string key)" configdatamanager-getdata-generic
+          audit_signature GCommon.ConfigDataManager LoadCSV "void LoadCSV<T>(ResourceID resID)" configdatamanager-loadcsv-generic
+          audit_signature GCommon.UIEasyList RefreshEasyListView "void RefreshEasyListView<DataType>(List<DataType> dataList, int columns = 1, float itemWidth = 0f, float itemHeight = 0f, int defaultScrollIndex = 0, bool resetScroll = true)" uieasylist-refresh-easylist-view
+          audit_signature COW.UIFrontEndScene Show "void Show()" uifrontend-show
+          audit_signature COW.UIFrontEndScene OpenFriendWindow "void OpenFriendWindow(object[] data)" uifrontend-open-friend-window
           python3 Tools/RecoveryAudit/audit_recovered_method.py lobby-bootstrap/decompiled/GCommon_ConfigDataManager \
             --selector "GCommon.ConfigDataManager::GetDataItemKey" \
             --raw-il-file lobby-bootstrap/GCommon.ConfigDataManager.raw.il \
@@ -516,13 +584,14 @@ jobs:
           audit_signature GCommon.ResourceManager GetResourceNoCache "UnityEngine.Object GetResourceNoCache(ResourceID id)" resourcemanager-getresource-nocache-resourceid
           audit_signature GCommon.ResourceManager GetResourceNoCache "UnityEngine.Object GetResourceNoCache(string path, bool notUsingABForcefully = false)" resourcemanager-getresource-nocache-string
           audit_type GCommon.UIBaseScene ".ctor,Init,FindUIRoot,GetNavigationTransferMask,PopNavigation,PushNavigation,SetActiveGroup,SetActiveGroupInternal,CloseNavigation" uibasescene
-          audit_signature GCommon.UIBaseScene CreateUI "UIBaseController CreateUI(Type uiBaseControllerType, bool noCache" uibasescene-createui-type
-          audit_signature GCommon.UIBaseScene CreateUI "T CreateUI<T>(bool noCache" uibasescene-createui-generic
-          audit_signature GCommon.UIBaseScene OpenUI "UIBaseController OpenUI(Type uiBaseControllerType, Transform parent" uibasescene-openui-type
-          audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, bool isChildCon" uibasescene-openui-generic
+          audit_signature GCommon.UIBaseScene CreateUI "UIBaseController CreateUI(Type uiBaseControllerType, bool noCache = false)" uibasescene-createui-type
+          audit_signature GCommon.UIBaseScene CreateUI "T CreateUI<T>(bool noCache = false)" uibasescene-createui-generic
+          audit_signature GCommon.UIBaseScene OpenUI "UIBaseController OpenUI(Type uiBaseControllerType, Transform parent, bool isChildCon = false, bool noCache = false)" uibasescene-openui-type
+          audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, bool isChildCon = false, bool noCache = false)" uibasescene-openui-generic
+          audit_signature GCommon.UIBaseScene OpenUI "T OpenUI<T>(Transform parent, Vector3 localPosition, EUIAnchor anchor, bool isChildCon = false, bool noCache = false)" uibasescene-openui-position
           audit_type GCommon.UIBaseController "Awake,UIOpen,CreateView,GetViewRootObject,GetViewRootTransform,Show,Hide,OpenChildController,OpenChildControllerWith3DUI,OnChildControllerOpenChildController" uibasecontroller
           audit_type GCommon.UIBaseView "Init,OnInit" uibaseview
-          audit_type GCommon.UIEasyList "InitEasyList,CheckInitial,PrepareChildControllers,PrepareQuickChildControllers,RefreshEasyListView,RefreshEasyListViewNoClear,RefreshEasyListViewQuickNoClear,SetItemsCount,ClearAllEasyListItem,ItemClickCallBack,ItemSelectCallBack,ScrollTo,SelectItem,UnSelectItem,onWrapInitializeItem" uieasylist
+          audit_type GCommon.UIEasyList "InitEasyList,CheckInitial,PrepareChildControllers,PrepareQuickChildControllers,RefreshEasyListViewNoClear,RefreshEasyListViewQuickNoClear,SetItemsCount,ClearAllEasyListItem,ItemClickCallBack,ItemSelectCallBack,ScrollTo,SelectItem,UnSelectItem,onWrapInitializeItem" uieasylist
           audit_type GCommon.UIEasyListItemController "SetEasyListData,EasyListClickItem,EasyListSelectItem,OnItemBtnSelect,OnItemBtnUnSelect" uieasylistitem
           audit_type GCommon.UIWrapContentExtend "InitEasyList,Refresh,ResetChildPositions,ResetChilds,SortBasedOnScrollMovement,GetCurrentRealIndex,GetRealIndex" uiwrapcontent
           audit_type GCommon.UIBaseNavigationController "OnUIInit,OnNavigationShowed,OnNavigationClosed,ShowPopupWindow,CloseAllPopupWindows,ClosePopupWindowsByType,OnPopupWindowListChange" uibasnavigation
@@ -531,9 +600,138 @@ jobs:
           audit_type GCommon.UIMenu "AddMenu,Awake,Build,Clear,OnMenuSelected,TrySelectByID,Reposion" uimenu
           audit_type GCommon.UIStackMenu "AddMenu,Awake,Build,Clear,OnMainMenuSelected,OnSubMenuSelected,TrySelectByID,Reposion" uistackmenu
           audit_type GCommon.UIMenuItem "IsMenu,DirectlyRunSelectCallback,SetClickCallback,SetMenuData,SetSelected" uimenuitem
-          audit_type COW.GameStartup "Awake,Start,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
+          # ILSpy replaces metadata identifiers containing control characters with
+          # __OBFUSCATED_IDENTIFIER__. Normalize only those identifier tokens in
+          # generated C# (never string literals/comments); do not alter the CIL DLL
+          # or the original IL2CPP binary/metadata inputs.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          marker = "__OBFUSCATED_IDENTIFIER__"
+          ident_start = re.compile(r"[A-Za-z_]")
+          ident_continue = re.compile(r"[A-Za-z0-9_]")
+
+          def skip_quote(text, start, quote, verbatim=False):
+              i = start + 1
+              while i < len(text):
+                  ch = text[i]
+                  if verbatim and ch == quote and i + 1 < len(text) and text[i + 1] == quote:
+                      i += 2
+                      continue
+                  if ch == "\\" and not verbatim:
+                      i += 2
+                      continue
+                  if ch == quote:
+                      return i + 1
+                  i += 1
+              return len(text)
+
+          def sanitize(text):
+              output, mapping, i = [], {}, 0
+              while i < len(text):
+                  if text.startswith("//", i):
+                      end = text.find("\n", i)
+                      if end < 0:
+                          output.append(text[i:])
+                          break
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text.startswith("/*", i):
+                      end = text.find("*/", i + 2)
+                      if end < 0:
+                          output.append(text[i:])
+                          break
+                      end += 2
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text.startswith('$@"', i) or text.startswith('@$"', i) or text.startswith('@"', i):
+                      quote = text.find('"', i)
+                      end = skip_quote(text, quote, '"', True)
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text[i] == '"' or (text[i] == "$" and i + 1 < len(text) and text[i + 1] == '"'):
+                      quote = i if text[i] == '"' else i + 1
+                      end = skip_quote(text, quote, '"')
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text[i] == "'":
+                      end = skip_quote(text, i, "'")
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if ident_start.fullmatch(text[i]):
+                      j = i + 1
+                      while j < len(text) and ident_continue.fullmatch(text[j]):
+                          j += 1
+                      token = text[i:j]
+                      if marker in token:
+                          prefix, suffix = token.split(marker, 1)
+                          prefix = prefix.rstrip("_") or "FFNOVA"
+                          replacement = prefix + "__Recovered" + suffix
+                          mapping[token] = replacement
+                          output.append(replacement)
+                      else:
+                          output.append(token)
+                      i = j
+                      continue
+                  output.append(text[i])
+                  i += 1
+              return "".join(output), mapping
+
+          sample = 'class Vx__OBFUSCATED_IDENTIFIER__ { string Keep = "Vx__OBFUSCATED_IDENTIFIER__"; // Keep__OBFUSCATED_IDENTIFIER__\n }'
+          test, test_map = sanitize(sample)
+          assert "class Vx__Recovered" in test and '"Vx__OBFUSCATED_IDENTIFIER__"' in test
+          assert "// Keep__OBFUSCATED_IDENTIFIER__" in test and len(test_map) == 1
+
+          root = Path("lobby-bootstrap/decompiled")
+          files = sorted(root.rglob("*.cs"))
+          changed = 0
+          mappings = {}
+          for path in files:
+              original = path.read_text(encoding="utf-8-sig", errors="replace")
+              updated, local_map = sanitize(original)
+              mappings.update(local_map)
+              if updated != original:
+                  path.write_text(updated, encoding="utf-8")
+                  changed += 1
+          remaining = sum(
+              len(sanitize(path.read_text(encoding="utf-8", errors="replace"))[1])
+              for path in files
+          )
+          print(
+              "FFNOVA_OBFUSCATED_IDENTIFIER_SANITIZER",
+              f"files={len(files)} changed={changed} mappings={len(mappings)} remaining={remaining}",
+              flush=True,
+          )
+          for old, new in sorted(mappings.items()):
+              print(f"FFNOVA_IDENTIFIER_MAP {old} -> {new}", flush=True)
+          if remaining:
+              raise SystemExit("Unnormalized ILSpy identifier placeholders remain")
+          PY
+          audit_type COW.GameStartup "Awake,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
+          audit_signature COW.GameStartup Start "void Start()" gamestartup-start-void
+          # Audit the callback captured by StartLauncher separately; its body contains the final lobby message-box UI factory call.
+          for method in "<>m__0" "<>m__1"; do
+            name="${method//[^A-Za-z0-9]/-}"
+            python3 Tools/RecoveryAudit/audit_recovered_method.py \
+              lobby-bootstrap/decompiled/COW_GameStartup \
+              --selector "COW.GameStartup+<StartLauncher>c__AnonStorey2::$method" \
+              --raw-il-file lobby-bootstrap/raw-il/COW_GameStartup.raw.il \
+              --output "lobby-bootstrap/gamestartup-startlauncher-closure-$name.quality.json"
+            code=$?
+            echo "AUDIT_EXIT=$code selector=COW.GameStartup+<StartLauncher>c__AnonStorey2::$method raw_il=lobby-bootstrap/raw-il/COW_GameStartup.raw.il"
+            if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
+          done
+          # These two CreateUI overloads are the direct front-end view factories.
+          audit_signature COW.GameStartup CreateUI "T CreateUI<T>(Transform root, string path)" gamestartup-createui-generic
+          audit_signature COW.GameStartup CreateUI "UIBaseController CreateUI(Transform root, string path, Type classType)" gamestartup-createui-typed
           audit_type COW.UILoginController "OnUIInit,InitLoginButtons,AutoLogin,ManualLogin,GotoLobby,OnDataChanged,GetInterestedPropID,SelectDefaultServer,OnBtnGuestLogin,ProcessStartGame,Refresh,RefreshLoginRegion,InitBG" uilogin
-          audit_type COW.UIFrontEndScene "Show,FindUIRoot,OpenFriendWindow,OpenFriendRequestWindow,OpenFriendCallbackWindow,OpenMallWindow,OpenPetWindow,OpenLeaderBoard,OpenAvatarProfile,OpenGroupUI" uifrontend
+          audit_type COW.UIFrontEndScene "FindUIRoot,OpenFriendRequestWindow,OpenFriendCallbackWindow,OpenMallWindow,OpenPetWindow,OpenLeaderBoard,OpenAvatarProfile,OpenGroupUI" uifrontend
           audit_type COW.UILobbyNewController "OnUIInit,OnVisibilityChanged,OnBtnAvatarClick,OnBtnCollectionClick,OnBtnGachaClick,OnLiveTvClick,OnNavigationShowed,RefreshDailyTask,OnNavigationClosed,CheckPetLobbyAction,CheckLobbyExtraAdsTips,OpenGroupUI,OnWeaponSkinClick,OnBtnPetClick,OnBtnStoreClick,OnDataChanged,GetInterestedPropID" uilobbynew
           audit_type COW.UISettingController "OnUIInit,OnUIClose,GetContent,OnTopTabClick,OnDataChanged,GetInterestedPropID" uisetting
           audit_type COW.UIFriendController "OnUIInit,OnNavigationShowed,RefreshList,RefreshViewInfo,GetInterestedPropID,OnDataChanged,OpenItemController,CloseItemController" uifriend
@@ -829,6 +1027,56 @@ jobs:
                   print("  BLOCKED: one or more iterator property/method bodies remain excluded.")
           PY
 
+          # Extract the exact original LoadPreloadResource.MoveNext bytes before
+          # the iterator audit. The validator requires the pinned 1,948-byte
+          # ARMv7 body, exact SHA-256, instruction encodings and both BL targets.
+          preload_native_dir="lobby-bootstrap/native/preload-proof"
+          preload_native_bin="$preload_native_dir/LoadPreloadResource-MoveNext.bin"
+          # Create the parent before redirecting the dump log into it.
+          mkdir -p lobby-bootstrap/native "$preload_native_dir"
+          if ! command -v arm-linux-gnueabihf-objdump >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y binutils-arm-linux-gnueabihf
+          fi
+          if command -v arm-linux-gnueabihf-objdump >/dev/null 2>&1; then
+            python3 Tools/RecoveryAudit/dump_armv7_method.py \
+              --binary MC2IL_Input/libil2cpp.so \
+              --output "$preload_native_dir" \
+              --range "LoadPreloadResource-MoveNext:0x01F6641C:1948" \
+              > lobby-bootstrap/native/preload-move-next-dump.log 2>&1
+            preload_dump_code=$?
+          else
+            preload_dump_code=127
+            echo "ARMv7 objdump unavailable; cannot validate preload field-address proof." \
+              > lobby-bootstrap/native/preload-move-next-dump.log
+          fi
+          echo "$preload_dump_code" > lobby-bootstrap/native/preload-move-next-dump.exit-code.txt
+          if [ "$preload_dump_code" -ne 0 ] || [ ! -s "$preload_native_bin" ]; then
+            echo "BLOCKED: exact LoadPreloadResource.MoveNext ARMv7 bytes unavailable." >&2
+            blocked=$((blocked+1))
+          else
+            sha256sum "$preload_native_bin"
+          fi
+
+          # Preserve exact Unity settings OnUIInit bytes for the delegate-construction
+          # recovery audit. This is the real 4,088-byte ARMv7 method, not a synthetic
+          # test body or a disassembly-only heuristic.
+          settings_native_dir="lobby-bootstrap/native/settings-proof"
+          settings_native_bin="$settings_native_dir/UISettingController-OnUIInit.bin"
+          mkdir -p "$settings_native_dir"
+          python3 Tools/RecoveryAudit/dump_armv7_method.py \
+            --binary MC2IL_Input/libil2cpp.so \
+            --output "$settings_native_dir" \
+            --range "UISettingController-OnUIInit:0x00B44E44:4088" \
+            > lobby-bootstrap/native/settings-onuiinit-dump.log 2>&1
+          settings_dump_code=$?
+          echo "$settings_dump_code" > lobby-bootstrap/native/settings-onuiinit-dump.exit-code.txt
+          if [ "$settings_dump_code" -ne 0 ] || [ ! -s "$settings_native_bin" ]; then
+            echo "SETTINGS_DELEGATE_NATIVE_DUMP=BLOCKED" >&2
+          else
+            sha256sum "$settings_native_bin"
+          fi
+
           for iterator in \
             "<CleanAssets>c__Iterator0" \
             "<LoadLoadingScene>c__Iterator1" \
@@ -836,12 +1084,27 @@ jobs:
             "<LoadGameProcess>c__Iterator3"; do
             for method in MoveNext Dispose Reset; do
               name="${iterator//[^A-Za-z0-9]/-}-$method"
-              python3 Tools/RecoveryAudit/audit_recovered_method.py \
-                lobby-bootstrap/decompiled/GCommon_GameEngine \
-                --selector "GCommon.GameEngine+$iterator::$method" \
-                --raw-il-file "lobby-bootstrap/GCommon.GameEngine.raw.il" \
-                --output "lobby-bootstrap/iterator-$name.quality.json"
-              code=$?
+              if [[ "$iterator" == "<LoadPreloadResource>c__Iterator2" && "$method" == "MoveNext" ]]; then
+                if [ -s "$preload_native_bin" ]; then
+                  python3 Tools/RecoveryAudit/audit_recovered_method.py \
+                    lobby-bootstrap/decompiled/GCommon_GameEngine \
+                    --selector "GCommon.GameEngine+$iterator::$method" \
+                    --raw-il-file "lobby-bootstrap/GCommon.GameEngine.raw.il" \
+                    --native-method-binary "$preload_native_bin" \
+                    --output "lobby-bootstrap/iterator-$name.quality.json"
+                  code=$?
+                else
+                  code=1
+                  echo "Missing pinned native method bytes for $iterator::$method" >&2
+                fi
+              else
+                python3 Tools/RecoveryAudit/audit_recovered_method.py \
+                  lobby-bootstrap/decompiled/GCommon_GameEngine \
+                  --selector "GCommon.GameEngine+$iterator::$method" \
+                  --raw-il-file "lobby-bootstrap/GCommon.GameEngine.raw.il" \
+                  --output "lobby-bootstrap/iterator-$name.quality.json"
+                code=$?
+              fi
               echo "AUDIT_EXIT=$code selector=GCommon.GameEngine+$iterator::$method"
               if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
             done
@@ -1057,6 +1320,19 @@ jobs:
           print("Native method ranges prepared:", len(interesting))
           print(output.read_text(encoding="utf-8"))
           PY
+          # Preserve exact startup/factory functions and the StartLauncher callback.
+          cat >> lobby-bootstrap/native/ranges.txt <<'EOF'
+          GameStartup-StartGame:0x010E85FC:2060
+          ArrayTypeMismatch-Factory:0x00790DD8:72
+          UILobbyNewController-OnUIInit:0x00948B80:27056
+          GameStartup-CheckAndAdjustLanguage:0x010E8324:728
+          GameStartup-StartLauncher:0x010E8E08:632
+          GameStartup-LaunchGame:0x010E93C4:1080
+          GameStartup-CreateUI-generic:0x01F10710:664
+          GameStartup-CreateUI-typed:0x010E9904:716
+          StartLauncher-closure-m0:0x010EA3E8:56
+          StartLauncher-closure-m1:0x010EA420:196
+          EOF
           # Only retain raw instruction windows for targets not represented in ARM.exidx.
           # These are context windows, not claimed whole-function boundaries; both ARM
           # and Thumb decodes are emitted and must be interpreted with their call-site mode.
@@ -1147,6 +1423,15 @@ jobs:
               # 0x01F63CC8 and 0x01F63CD4. Resolve their true function boundaries
               # from .ARM.exidx and preserve original bytes before naming either helper.
               "load_and_run_call_target_79E0CC": 0x0079E0CC,
+              "candidate_object_unbox_or_type_helper_79E300": 0x0079E300,
+              "lobby_onuiinit_helper_774E5C": 0x00774E5C,
+              "lobby_onuiinit_helper_BBF09C": 0x00BBF09C,
+              "lobby_onuiinit_helper_A9A738": 0x00A9A738,
+              "lobby_onuiinit_helper_27F67E8": 0x027F67E8,
+              "lobby_onuiinit_helper_79DD8C": 0x0079DD8C,
+              "lobby_onuiinit_helper_790DD8": 0x00790DD8,
+              "lobby_onuiinit_helper_7C5514": 0x007C5514,
+              "lobby_onuiinit_null_throw_78F71C": 0x0078F71C,
               "load_and_run_call_target_790DD8": 0x00790DD8,
               "cow_game_entry_start_call_target_02799F78": 0x02799F78,
               "cow_game_entry_start_call_target_0277350C": 0x0277350C,
@@ -1255,6 +1540,229 @@ jobs:
           print(json.dumps(result, indent=2))
           print("EXIDX_FUNCTION_RANGES", *extra_ranges, sep="\n")
           PY
+          # Resolve absolute static-pointer expressions emitted by ILSpy against the
+          # exact original ELF relocations. Preserve slot bytes and relocation targets;
+          # do not infer managed field semantics from an address alone.
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import re
+          import struct
+          from pathlib import Path
+
+          binary_path = Path("MC2IL_Input/libil2cpp.so")
+          binary = binary_path.read_bytes()
+          if binary[:4] != b"\x7fELF" or binary[4] != 1 or binary[5] != 1:
+              raise SystemExit("Expected ELF32 little-endian original ARMv7 input")
+
+          phoff = struct.unpack_from("<I", binary, 28)[0]
+          phentsize = struct.unpack_from("<H", binary, 42)[0]
+          phnum = struct.unpack_from("<H", binary, 44)[0]
+          if phentsize < 32 or phoff + phentsize * phnum > len(binary):
+              raise SystemExit("Invalid ELF program-header table")
+
+          segments = []
+          for index in range(phnum):
+              values = struct.unpack_from("<IIIIIIII", binary, phoff + index * phentsize)
+              p_type, p_offset, p_vaddr, _paddr, p_filesz, p_memsz, p_flags, _align = values
+              if p_type == 1:
+                  segments.append({
+                      "index": index, "file_offset": p_offset, "virtual_address": p_vaddr,
+                      "file_size": p_filesz, "memory_size": p_memsz, "flags": p_flags,
+                  })
+
+          # The Android loader's FF 1.62.2 image base is 0x04000000,
+          # while ELF PT_LOAD p_vaddr values are image-relative (the first is 0).
+          # Decompiler constants such as 0x0409690C must therefore be mapped as RVA
+          # 0x0009690C, not treated as file offsets or decimal small constants.
+          LOAD_BIAS = 0x04000000
+
+          # Parse ELF section names/flags as well. PT_LOAD PF_X may cover
+          # headers or non-code bytes in packed Unity images; an executable
+          # target is only one that lands inside a section with SHF_EXECINSTR.
+          shoff = struct.unpack_from("<I", binary, 32)[0]
+          shentsize = struct.unpack_from("<H", binary, 46)[0]
+          shnum = struct.unpack_from("<H", binary, 48)[0]
+          shstrndx = struct.unpack_from("<H", binary, 50)[0]
+          sections = []
+          if shentsize < 40 or shoff + shentsize * shnum > len(binary) or shstrndx >= shnum:
+              raise SystemExit("Invalid ELF section-header table")
+          shstr = struct.unpack_from(
+              "<IIIIIIIIII", binary, shoff + shstrndx * shentsize
+          )
+          shstr_offset, shstr_size = shstr[4], shstr[5]
+          section_names = binary[shstr_offset:shstr_offset + shstr_size]
+          for index in range(shnum):
+              values = struct.unpack_from("<IIIIIIIIII", binary, shoff + index * shentsize)
+              name_offset, section_type, flags, address, file_offset, size = values[:6]
+              if name_offset >= len(section_names):
+                  name = f"<section-{index}>"
+              else:
+                  end = section_names.find(b"\x00", name_offset)
+                  if end < 0:
+                      end = len(section_names)
+                  name = section_names[name_offset:end].decode("utf-8", "replace")
+              sections.append({
+                  "index": index, "name": name, "type": section_type,
+                  "flags": flags, "virtual_address": address,
+                  "file_offset": file_offset, "size": size,
+                  "allocated": bool(flags & 0x2),
+                  "executable": bool(flags & 0x4),
+              })
+
+          def section_for_file_offset(file_offset):
+              matches = [
+                  section for section in sections
+                  if section["allocated"]
+                  and section["type"] != 8
+                  and section["file_offset"] <= file_offset
+                  < section["file_offset"] + section["size"]
+              ]
+              if len(matches) == 1:
+                  return matches[0]
+              return None
+
+          def map_file_backed(address):
+              # Some ELF images encode the load base in p_vaddr; others keep
+              # PT_LOAD image-relative while native traces report relocated slot VAs.
+              # Prefer the ELF's direct virtual-address mapping; only fall back to
+              # subtracting the known Android image-base candidate when no segment
+              # covers the direct address.
+              candidates = [(address, "direct-elf-virtual-address")]
+              if address >= LOAD_BIAS:
+                  candidates.append((
+                      address - LOAD_BIAS,
+                      "subtract-android-load-bias-fallback"
+                  ))
+              for image_address, mode in candidates:
+                  matches = [
+                      segment for segment in segments
+                      if segment["virtual_address"] <= image_address
+                      < segment["virtual_address"] + segment["file_size"]
+                  ]
+                  if len(matches) == 1:
+                      segment = matches[0]
+                      return (
+                          segment["file_offset"] + image_address - segment["virtual_address"],
+                          segment,
+                          mode,
+                      )
+              return None
+
+          relocation_text = Path("lobby-bootstrap/native/armv7-dynamic-relocations.txt").read_text(
+              encoding="utf-8", errors="replace"
+          )
+          relocations = {}
+          for line in relocation_text.splitlines():
+              match = re.match(
+                  r"^\s*([0-9A-Fa-f]+)\s+\S+\s+(R_ARM_[A-Z0-9_]+)\b", line
+              )
+              if match:
+                  relocations[int(match.group(1), 16)] = match.group(2)
+
+          expressions = {}
+          address_patterns = (
+              re.compile(r"0uL\s*\+\s*(\d+)uL"),
+              re.compile(r"\(nuint\)0u\s*\+\s*\(nuint\)(\d+)"),
+          )
+          source_root = Path("lobby-bootstrap/decompiled")
+          for source_path in sorted(source_root.rglob("*.cs")):
+              try:
+                  lines = source_path.read_text(encoding="utf-8", errors="replace").splitlines()
+              except OSError:
+                  continue
+              for line_number, line in enumerate(lines, 1):
+                  for pattern in address_patterns:
+                      for match in pattern.finditer(line):
+                          address = int(match.group(1), 10)
+                          # Values below the Android image base are ordinary
+                          # offsets/constants (for example +40); they are not
+                          # absolute relocated static addresses.
+                          if address < LOAD_BIAS:
+                              continue
+                          expressions.setdefault(address, []).append({
+                              "file": str(source_path.relative_to(source_root)),
+                              "line": line_number,
+                              "expression": match.group(0),
+                          })
+
+          output = Path("lobby-bootstrap/native/static-pointer-slots")
+          output.mkdir(parents=True, exist_ok=True)
+          rows = []
+          for address, references in sorted(expressions.items()):
+              mapping = map_file_backed(address)
+              row = {
+                  "slot_virtual_address": f"0x{address:08X}",
+                  "references": references,
+                  "relocation": relocations.get(address),
+                  "file_backed": mapping is not None,
+              }
+              if mapping is not None:
+                  file_offset, segment, mapping_mode = mapping
+                  raw = binary[file_offset:file_offset + 4]
+                  row["slot_file_offset"] = f"0x{file_offset:08X}"
+                  row["slot_segment"] = segment
+                  row["slot_mapping_mode"] = mapping_mode
+                  row["slot_raw_word_hex"] = raw.hex()
+                  if len(raw) == 4:
+                      word = struct.unpack("<I", raw)[0]
+                      row["slot_raw_word"] = f"0x{word:08X}"
+                      if row["relocation"] == "R_ARM_RELATIVE":
+                          target_rva = word & ~1
+                          row["thumb_state_bit"] = bool(word & 1)
+                          # R_ARM_RELATIVE stores the image-relative addend A;
+                          # the runtime pointer is load_bias + A.
+                          target = target_rva
+                          if map_file_backed(target) is None:
+                              target = LOAD_BIAS + target_rva
+                          row["relocation_target_rva"] = f"0x{target_rva:08X}"
+                          row["relocation_target"] = f"0x{target:08X}"
+                          target_mapping = map_file_backed(target)
+                          row["target_file_backed"] = target_mapping is not None
+                          if target_mapping is not None:
+                              target_offset, target_segment, target_mapping_mode = target_mapping
+                              row["target_segment"] = target_segment
+                              row["target_mapping_mode"] = target_mapping_mode
+                              row["target_segment_executable"] = bool(target_segment["flags"] & 1)
+                              target_section = section_for_file_offset(target_offset)
+                              row["target_section"] = target_section
+                              row["target_executable"] = bool(
+                                  target_section and target_section["executable"]
+                              )
+                              target_bytes = binary[target_offset:target_offset + 64]
+                              target_name = f"0x{address:08X}-to-0x{target:08X}"
+                              (output / f"{target_name}.target64.bin").write_bytes(target_bytes)
+                              row["target_window_sha256"] = hashlib.sha256(target_bytes).hexdigest()
+                          else:
+                              row["target_segment_executable"] = False
+                              row["target_section"] = None
+                              row["target_executable"] = False
+                  (output / f"0x{address:08X}.slot.bin").write_bytes(raw)
+              rows.append(row)
+
+          report = {
+              "source_binary": str(binary_path),
+              "source_binary_sha256": hashlib.sha256(binary).hexdigest(),
+              "android_load_bias_fallback_candidate": f"0x{LOAD_BIAS:08X}",
+              "relocation_rule": "R_ARM_RELATIVE uses the 32-bit word at the relocation slot as implicit addend A. Map A directly against PT_LOAD p_vaddr first; only if no direct mapping exists, try 0x04000000 + A. The low bit is retained separately as the ARM/Thumb state bit.",
+              "ignored_sub_image_base_constants": "Expressions below 0x04000000 are excluded because they represent small native offsets/constants, not absolute relocated static addresses.",
+              "distinct_static_addresses": len(rows),
+              "rows": rows,
+          }
+          Path("lobby-bootstrap/native/static-pointer-relocation-audit.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          print("STATIC_POINTER_RELOCATION_AUDIT", json.dumps({
+              "distinct_addresses": len(rows),
+              "addresses_with_relative_relocation": sum(
+                  row["relocation"] == "R_ARM_RELATIVE" for row in rows
+              ),
+              "file_backed_slots": sum(row["file_backed"] for row in rows),
+              "file_backed_targets": sum(row.get("target_file_backed", False) for row in rows),
+              "executable_targets_in_sections": sum(row.get("target_executable", False) for row in rows),
+              "file_backed_target_sections": sum(row.get("target_section") is not None for row in rows),
+          }, sort_keys=True))
+          PY
           mapfile -t ranges < lobby-bootstrap/native/ranges.txt
           args=()
           for range in "${ranges[@]}"; do
@@ -1276,6 +1784,24 @@ jobs:
           else
             echo "No native method ranges were available." > lobby-bootstrap/native/method-dump.log
           fi
+          # The lobby subclass override is larger than the native dumper's
+          # default automatic 8 KiB selection. Fail closed unless its exact full
+          # body is present, byte-for-byte length verified, for the next blocker pass.
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          native = Path("lobby-bootstrap/native/methods/UILobbyNewController-OnUIInit.bin")
+          if not native.is_file():
+              raise SystemExit("Missing full native UILobbyNewController.OnUIInit body")
+          raw = native.read_bytes()
+          if len(raw) != 27056:
+              raise SystemExit(
+                  f"UILobbyNewController.OnUIInit native size mismatch: {len(raw)} != 27056"
+              )
+          print("UILobbyNewController.OnUIInit native bytes:", len(raw))
+          print("UILobbyNewController.OnUIInit SHA256:", hashlib.sha256(raw).hexdigest())
+          PY
           exit 0
 
       - name: Upload complete lobby bootstrap recovery evidence

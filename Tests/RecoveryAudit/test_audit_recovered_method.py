@@ -496,3 +496,75 @@ class RawIlFieldIdentityValidationTests(unittest.TestCase):
         self.assertEqual("BLOCKED", report["quality"], repr(report))
         self.assertEqual(0, report["counts"]["validated_managed_field_address_refs"])
         self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
+class GenericConstraintRawIlSignatureTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "COW.GameStartup.decompiled.cs"
+        self.raw_il_file = self.root / "COW_GameStartup.raw.il"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_generic_constraint_parentheses_do_not_hide_raw_il_method(self):
+        self.source_file.write_text(
+            """namespace COW
+{
+    public class GameStartup
+    {
+        private unsafe T CreateUI<T>(Transform root, string path)
+            where T : UIBaseController
+        {
+            uint value = *(uint*)((byte*)root + 32);
+            return default;
+        }
+
+        private UIBaseController CreateUI(Transform root, string path, Type classType)
+        {
+            return null;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """.method private hidebysig
+    instance !!T CreateUI<(GCommon.UIBaseController) T> (
+        class [UnityEngine.CoreModule]UnityEngine.Transform root,
+        string path
+    ) cil managed
+{
+    IL_0000: ldarg.0
+    IL_0001: ret
+} // end of method GameStartup::CreateUI
+
+.method private hidebysig
+    instance class GCommon.UIBaseController CreateUI (
+        class [UnityEngine.CoreModule]UnityEngine.Transform root,
+        string path,
+        class [mscorlib]System.Type classType
+    ) cil managed
+{
+    IL_0000: ldnull
+    IL_0001: ret
+} // end of method GameStartup::CreateUI
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "COW.GameStartup::CreateUI",
+            "T CreateUI<T>(Transform root, string path)",
+            self.raw_il_file,
+        )
+
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual(2, report["candidate_method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+        self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])

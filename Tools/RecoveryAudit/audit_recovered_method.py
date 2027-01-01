@@ -44,6 +44,7 @@ PATTERNS = {
         r'NotSupportedException\(\s*"Method body excluded by --recover-only\."\s*\)'
     ),
     "not_implemented_markers": re.compile(r"NotImplementedException|NotImplemented"),
+    "unresolved_obfuscated_identifiers": re.compile(r"__OBFUSCATED_IDENTIFIER__"),
 }
 
 MODIFIERS = re.compile(
@@ -79,6 +80,56 @@ def skip_literal_or_comment(source: str, index: int) -> int | None:
             cursor += 1
     return None
 
+
+def normalize_csharp_unicode_escapes(source: str) -> str:
+    """Decode C#/ILSpy Unicode escapes before matching obfuscated metadata names."""
+    def decode(match: re.Match[str]) -> str:
+        value = match.group(1) or match.group(2)
+        return chr(int(value, 16))
+
+    return re.sub(
+        r"(?<!\\)\\u([0-9A-Fa-f]{4})|(?<!\\)\\U([0-9A-Fa-f]{8})",
+        decode,
+        source,
+    )
+
+
+def sanitize_ilspy_obfuscated_identifiers(source: str) -> str:
+    """Replace unspellable obfuscated tokens in C# code, never inside literals/comments.
+
+    String interpolation braces are syntax, so rewriting an identifier immediately
+    before an interpolation brace can unbalance the containing method and contaminate
+    every subsequent method audit. Keep the complete literal untouched; ordinary code
+    tokens are sanitized and counted as blockers later.
+    """
+    placeholder = "__OBFUSCATED_IDENTIFIER__"
+    patterns = (
+        r"~[^\s<>;,()]+",
+        r"\b[A-Za-z_]\w*}[^\s<>;,()]*",
+        r"\b[A-Za-z_]\w*\`[^\s<>;,()]*",
+        r"\b[A-Za-z_][A-Za-z0-9_]*[\x7f-\x9f][A-Za-z0-9_\x7f-\x9f]*",
+    )
+
+    def sanitize_code(chunk: str) -> str:
+        for pattern in patterns:
+            chunk = re.sub(pattern, placeholder, chunk)
+        return chunk
+
+    output: list[str] = []
+    cursor = 0
+    code_start = 0
+    while cursor < len(source):
+        skipped = skip_literal_or_comment(source, cursor)
+        if skipped is None:
+            cursor += 1
+            continue
+        output.append(sanitize_code(source[code_start:cursor]))
+        output.append(source[cursor:skipped])
+        cursor = skipped
+        code_start = skipped
+
+    output.append(sanitize_code(source[code_start:]))
+    return "".join(output)
 
 def balanced_end(source: str, start: int, opening: str, closing: str) -> int | None:
     depth = 0
@@ -152,9 +203,10 @@ def find_type_files(root: Path, full_type_name: str) -> list[Path]:
             source = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if re.search(r"\bclass\s+" + re.escape(simple_name) + r"\b", source):
+        searchable_source = normalize_csharp_unicode_escapes(source)
+        if re.search(r"\bclass\s+" + re.escape(simple_name) + r"\b", searchable_source):
             if not namespace or re.search(
-                r"\bnamespace\s+" + re.escape(namespace) + r"\b", source
+                r"\bnamespace\s+" + re.escape(namespace) + r"\b", searchable_source
             ):
                 candidates.append(path)
     return candidates
@@ -193,7 +245,184 @@ def normalize_signature(signature: str) -> str:
     return " ".join(signature.split())
 
 
-def audit(root: Path, selector: str, signature_contains: str | None = None) -> dict:
+
+def normalize_pointer_type(type_name: str) -> str:
+    value = type_name.strip()
+    value = re.sub(r"\b(?:class|valuetype)\s+", "", value)
+    value = re.sub(r"\[[^\]]+\]", "", value)
+    value = value.replace("&", "").replace("*", "").strip()
+    aliases = {
+        "bool": "System.Boolean", "byte": "System.Byte", "sbyte": "System.SByte",
+        "short": "System.Int16", "ushort": "System.UInt16", "int": "System.Int32",
+        "uint": "System.UInt32", "long": "System.Int64", "ulong": "System.UInt64",
+        "float": "System.Single", "double": "System.Double",
+        "string": "System.String", "object": "System.Object",
+    }
+    return aliases.get(value, value)
+
+
+def _split_top_level_parameters(parameters: str) -> list[str]:
+    """Split a method parameter list without splitting generic type arguments."""
+    if not parameters.strip():
+        return []
+    pieces: list[str] = []
+    start = 0
+    angle = square = paren = 0
+    for index, char in enumerate(parameters):
+        if char == "<":
+            angle += 1
+        elif char == ">":
+            angle = max(0, angle - 1)
+        elif char == "[":
+            square += 1
+        elif char == "]":
+            square = max(0, square - 1)
+        elif char == "(":
+            paren += 1
+        elif char == ")":
+            paren = max(0, paren - 1)
+        elif char == "," and angle == 0 and square == 0 and paren == 0:
+            pieces.append(parameters[start:index].strip())
+            start = index + 1
+    pieces.append(parameters[start:].strip())
+    return [piece for piece in pieces if piece]
+
+
+def _raw_il_header_matches_signature(header: str, signature_contains: str) -> bool:
+    """Match a raw IL overload by parameter count and short parameter type names."""
+    signature_open = signature_contains.find("(")
+    signature_close = signature_contains.rfind(")")
+    header_open = header.find("(")
+    header_close = header.rfind(")")
+    if (signature_open < 0 or signature_close <= signature_open
+            or header_open < 0 or header_close <= header_open):
+        return False
+
+    csharp_parameters = _split_top_level_parameters(
+        signature_contains[signature_open + 1:signature_close]
+    )
+    il_parameters = _split_top_level_parameters(header[header_open + 1:header_close])
+    if len(csharp_parameters) != len(il_parameters):
+        return False
+
+    tokens = re.findall(
+        r"\b[A-Z][A-Za-z0-9_]*\b|\b(?:string|bool|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|object)\b",
+        ",".join(csharp_parameters),
+    )
+    tokens = [
+        token for token in tokens
+        if not (len(token) == 1 and token.isupper())
+    ]
+    if not tokens:
+        return False
+
+    header_identifiers = {
+        token.casefold()
+        for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", header)
+    }
+    aliases = {
+        "string": {"string", "system.string"},
+        "bool": {"bool", "boolean"},
+        "byte": {"byte", "uint8"},
+        "sbyte": {"sbyte", "int8"},
+        "short": {"short", "int16"},
+        "ushort": {"ushort", "uint16"},
+        "int": {"int", "int32"},
+        "uint": {"uint", "uint32"},
+        "long": {"long", "int64"},
+        "ulong": {"ulong", "uint64"},
+        "float": {"float", "float32"},
+        "double": {"double", "float64"},
+        "object": {"object"},
+    }
+    return all(
+        bool(aliases.get(token.casefold(), {token.casefold()}).intersection(header_identifiers))
+        for token in tokens
+    )
+
+
+def extract_raw_il_method(
+    raw_il: str,
+    type_name: str,
+    method_name: str,
+    signature_contains: str | None = None,
+) -> str | None:
+    """Extract one exact raw IL method; disambiguate overloads by parameter types."""
+    raw_il = normalize_csharp_unicode_escapes(raw_il)
+    simple_type = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
+    markers = {
+        f"{simple_type}::{method_name}",
+        f"'{simple_type}'::{method_name}",
+    }
+
+    endings = []
+    offset = 0
+    for line in raw_il.splitlines(keepends=True):
+        if "end of method" in line and any(marker in line for marker in markers):
+            endings.append((offset, offset + len(line)))
+        offset += len(line)
+
+    candidates = []
+    for end_start, end_after in endings:
+        method_start = raw_il.rfind(".method", 0, end_start)
+        if method_start < 0:
+            continue
+        method_text = raw_il[method_start:end_after]
+        body_start = method_text.find("{")
+        header = method_text if body_start < 0 else method_text[:body_start]
+        if signature_contains is not None and not _raw_il_header_matches_signature(header, signature_contains):
+            continue
+        candidates.append(method_text)
+
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def normalize_field_identifier(name: str) -> str:
+    """Normalize IL2CPP/ILSpy field names for conservative local-to-field matching."""
+    value = name.strip().strip(chr(39) + chr(34))
+    generated = re.fullmatch(r"<(?P<name>.+)>__\d+", value)
+    if generated:
+        value = generated.group("name")
+    return re.sub(r"[^A-Za-z0-9_]", "", value).replace("_", "").casefold()
+
+
+def count_raw_il_field_addresses(raw_il_method: str) -> dict[tuple[str, str], int]:
+    """Count typed ldflda field identities, not merely same-typed addresses."""
+    from collections import Counter
+
+    counts = Counter()
+    for line in raw_il_method.splitlines():
+        if "ldflda " not in line:
+            continue
+        operand = line.split("ldflda ", 1)[1].split("//", 1)[0].strip()
+        owner = re.search(r"\s+\S+::", operand)
+        if owner is None:
+            continue
+        field_type = normalize_pointer_type(operand[:owner.start()].strip())
+        field_name = normalize_field_identifier(operand[owner.end():].strip())
+        if field_type and field_name:
+            counts[(field_type, field_name)] += 1
+    return dict(counts)
+
+
+def count_csharp_byref_pointer_fields(body: str) -> dict[tuple[str, str], int]:
+    """Find pointer-shaped ref locals and retain their normalized field-variable identity."""
+    from collections import Counter
+
+    pattern = re.compile(
+        r"\bref\s+[A-Za-z_][\w.<>]*\s+(?P<name>[A-Za-z_]\w*)\s*=\s*ref\s*"
+        r"\*\s*\(\s*(?P<type>[A-Za-z_][\w.<>]*)\s*\*"
+    )
+    return dict(Counter(
+        (
+            normalize_pointer_type(match.group("type")),
+            normalize_field_identifier(match.group("name")),
+        )
+        for match in pattern.finditer(body)
+    ))
+
+
+def audit(root: Path, selector: str, signature_contains: str | None = None, raw_il_file: Path | None = None) -> dict:
     if "::" not in selector:
         raise ValueError("Selector must use Namespace.Type::MethodName")
     type_name, method_name = selector.split("::", 1)
@@ -208,9 +437,12 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
         csharp_method_name = type_name.rsplit("+", 1)[-1].rsplit(".", 1)[-1]
         constructor_kind = method_name
     for path in files:
-        source = path.read_text(encoding="utf-8", errors="replace")
+        source = normalize_csharp_unicode_escapes(
+            path.read_text(encoding="utf-8", errors="replace")
+        )
         if "+" in type_name:
             source = scope_to_nested_type(source, type_name)
+        source = sanitize_ilspy_obfuscated_identifiers(source)
         matches = extract_method_bodies(source, csharp_method_name)
         for signature, body in matches:
             if constructor_kind == ".ctor" and re.search(r"\bstatic\b", signature):
@@ -254,10 +486,41 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
                 "limitations": "Static screening only; no Unity compilation or runtime equivalence is implied.",
             }
 
+    raw_il_validation = "not_requested"
+    raw_il_method = None
+    raw_il_text = None
+    if raw_il_file is not None:
+        try:
+            raw_il_text = raw_il_file.read_text(encoding="utf-8", errors="replace")
+            raw_il_method = extract_raw_il_method(raw_il_text, type_name, method_name, signature_contains)
+            raw_il_validation = "method_matched" if raw_il_method is not None else "method_not_uniquely_matched"
+        except OSError:
+            raw_il_validation = "file_unavailable"
+
+    raw_il_field_addresses = count_raw_il_field_addresses(raw_il_method) if raw_il_method else {}
     all_rows = []
     blocking_reasons = set()
     for path, signature, body in extracted:
         counts = {name: len(pattern.findall(body)) for name, pattern in PATTERNS.items()}
+        raw_pointer_count_before_validation = counts["raw_pointer_dereferences"]
+        validated_field_address_refs = 0
+        validated_field_address_fields = []
+        if raw_il_method is not None:
+            csharp_byref_counts = count_csharp_byref_pointer_fields(body)
+            for field_identity, ref_count in csharp_byref_counts.items():
+                matched = min(ref_count, raw_il_field_addresses.get(field_identity, 0))
+                validated_field_address_refs += matched
+                if matched:
+                    validated_field_address_fields.append({
+                        "type": field_identity[0],
+                        "normalized_field_name": field_identity[1],
+                        "matched_references": matched,
+                    })
+            counts["raw_pointer_dereferences"] = max(
+                0, raw_pointer_count_before_validation - validated_field_address_refs
+            )
+        counts["validated_managed_field_address_refs"] = validated_field_address_refs
+        counts["raw_pointer_dereferences_before_field_address_validation"] = raw_pointer_count_before_validation
         reasons = []
         for name, count in counts.items():
             if not count:
@@ -276,11 +539,22 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
                 reasons.append("Generated method contains unresolved static-data placeholders.")
             elif name == "not_implemented_markers":
                 reasons.append("Generated method contains NotImplemented markers.")
+            elif name == "unresolved_obfuscated_identifiers":
+                reasons.append(
+                    "Method body exists, but ILSpy emitted obfuscated type/member identifiers "
+                    "that are not valid compilable C#; resolve or safely rename them from metadata."
+                )
         blocking_reasons.update(reasons)
         all_rows.append({
             "file": str(path.relative_to(root)),
             "signature": signature,
             "counts": counts,
+            "raw_il_validation": raw_il_validation,
+            "raw_il_field_addresses": {
+                f"{field_type}|{field_name}": count
+                for (field_type, field_name), count in raw_il_field_addresses.items()
+            } if raw_il_method is not None else {},
+            "validated_managed_field_address_fields": validated_field_address_fields,
             "blocking_reasons": reasons,
             "body_excerpt": body[:2400],
         })
@@ -299,7 +573,9 @@ def audit(root: Path, selector: str, signature_contains: str | None = None) -> d
         "counts": all_rows[0]["counts"] if len(all_rows) == 1 else {},
         "blocking_reasons": sorted(blocking_reasons),
         "methods": all_rows,
-        "limitations": "A clear static screen is not proof of correct semantics, Unity integration, field layout, or runtime behavior.",
+        "raw_il_file": str(raw_il_file) if raw_il_file is not None else None,
+        "raw_il_validation": raw_il_validation,
+        "limitations": "Raw byref field-address expressions are excluded from the raw-pointer blocker only when the exact raw IL method contains a typed ldflda for the same normalized field identity and type. Same-typed but differently named fields are never interchangeable. A clear static screen is not proof of correct semantics, Unity integration, or runtime behavior.",
     }
 
 
@@ -312,10 +588,16 @@ def main() -> int:
         default=None,
         help="Optional normalized C# declaration substring to select one overload.",
     )
+    parser.add_argument(
+        "--raw-il-file",
+        type=Path,
+        default=None,
+        help="Optional ILSpy raw IL file used to validate decompiler-rendered ref-to-field addresses.",
+    )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
-    report = audit(args.source_dir, args.selector, args.signature_contains)
+    report = audit(args.source_dir, args.selector, args.signature_contains, args.raw_il_file)
     payload = json.dumps(report, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

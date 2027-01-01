@@ -6,7 +6,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Tools" / "RecoveryAudit"))
 
-from audit_recovered_method import audit, extract_method_bodies, find_type_files
+from audit_recovered_method import (
+    audit, extract_method_bodies, extract_raw_il_method, find_type_files,
+    sanitize_ilspy_obfuscated_identifiers
+)
 
 
 class NestedRecoveredMethodTests(unittest.TestCase):
@@ -177,5 +180,319 @@ class ConstructorNameMappingTests(unittest.TestCase):
         self.assertIn("static UIBaseScene()", report["methods"][0]["signature"])
 
 
+
+
+class RawIlFieldAddressValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.GameEngine.decompiled.cs"
+        self.raw_il_file = self.root / "GCommon.GameEngine.raw.il"
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class GameEngine
+    {
+        private sealed class <LoadPreloadResource>c__Iterator2
+        {
+            public unsafe bool MoveNext()
+            {
+                ref bool havePreloaded = ref *(bool*)((int)this + 44);
+                ref UnityEngine.Object loaded = ref *(UnityEngine.Object*)((int)this + 48);
+                return havePreloaded && loaded != null;
+            }
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """// method listing
+.method public hidebysig instance bool MoveNext() cil managed
+{
+    IL_0000: ldarg.0
+    IL_0001: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__2'
+    IL_0006: pop
+    IL_0007: ldarg.0
+    IL_0008: ldflda class [UnityEngine.CoreModule]UnityEngine.Object GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<loaded>__2'
+    IL_000d: pop
+} // end of method '<LoadPreloadResource>c__Iterator2'::MoveNext
+""",
+            encoding="utf-8",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_matching_ldflda_proves_ref_field_addresses_are_not_raw_dereferences(self):
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+        )
+        self.assertEqual("CLEAR_STATIC_SCREEN", report["quality"], repr(report))
+        self.assertEqual(2, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(0, report["counts"]["raw_pointer_dereferences"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+
+    def test_unmatched_typed_pointer_read_remains_blocking(self):
+        source = self.source_file.read_text(encoding="utf-8")
+        source = source.replace(
+            "return havePreloaded && loaded != null;",
+            "uint nativeWord = *(uint*)((int)this + 416);\\n                return havePreloaded && loaded != null && nativeWord != 0;",
+        )
+        self.source_file.write_text(source, encoding="utf-8")
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+        )
+        self.assertEqual("BLOCKED", report["quality"])
+        self.assertEqual(2, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])
+
+
+
+class RawIlOverloadSelectionTests(unittest.TestCase):
+    def test_signature_selects_matching_parsecsv_raw_il_overload(self):
+        raw_il = """
+.method public hidebysig instance void ParseCSV<T, P>(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.ICollection<!!1> result) cil managed
+{
+    IL_0000: ldarg.1
+    IL_0001: callvirt instance string [mscorlib]System.IO.TextReader::ReadLine()
+    IL_0006: pop
+    IL_0007: ret
+} // end of method ConfigDataManager::ParseCSV
+
+.method public hidebysig instance void ParseCSV<T>(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.IDictionary<uint32, !!0> result) cil managed
+{
+    IL_0000: ldarg.2
+    IL_0001: callvirt instance int32 class [mscorlib]System.Collections.Generic.IDictionary<uint32, !!0>::get_Count()
+    IL_0006: pop
+    IL_0007: ret
+} // end of method ConfigDataManager::ParseCSV
+"""
+        collection = extract_raw_il_method(
+            raw_il,
+            "GCommon.ConfigDataManager",
+            "ParseCSV",
+            "void ParseCSV<T, P>(TextReader reader, ICollection<P> result)",
+        )
+        dictionary = extract_raw_il_method(
+            raw_il,
+            "GCommon.ConfigDataManager",
+            "ParseCSV",
+            "void ParseCSV<T>(TextReader reader, IDictionary<uint, T> result)",
+        )
+        self.assertIsNotNone(collection)
+        self.assertIn("ICollection", collection)
+        self.assertIn("ReadLine", collection)
+        self.assertNotIn("get_Count", collection)
+        self.assertIsNotNone(dictionary)
+        self.assertIn("IDictionary", dictionary)
+        self.assertIn("get_Count", dictionary)
+        self.assertNotIn("ReadLine", dictionary)
+
+    def test_parameter_count_prevents_one_parameter_overload_matching_two_parameter_method(self):
+        raw_il = """
+.method public hidebysig instance class [mscorlib]System.Collections.Generic.List<!!0> ParseCSV<T>(class [mscorlib]System.IO.TextReader csvText) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+
+.method public hidebysig instance void ParseCSV<T, P>(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.ICollection<!!1> result) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+"""
+        selected = extract_raw_il_method(
+            raw_il,
+            "GCommon.ConfigDataManager",
+            "ParseCSV",
+            "List<T> ParseCSV<T>(TextReader csvText)",
+        )
+        self.assertIsNotNone(selected)
+        self.assertIn("System.Collections.Generic.List", selected)
+        self.assertNotIn("ICollection", selected)
+
+    def test_ambiguous_raw_il_overloads_remain_unmatched_without_signature(self):
+        raw_il = """
+.method public hidebysig instance void ParseCSV(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.ICollection<object> result) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+
+.method public hidebysig instance void ParseCSV(class [mscorlib]System.IO.TextReader reader, class [mscorlib]System.Collections.Generic.IDictionary<uint32, object> result) cil managed
+{
+    IL_0000: ret
+} // end of method ConfigDataManager::ParseCSV
+"""
+        self.assertIsNone(extract_raw_il_method(
+            raw_il, "GCommon.ConfigDataManager", "ParseCSV"
+        ))
+
+
+
+
+class InterpolatedStringSanitizerTests(unittest.TestCase):
+    def test_interpolation_closing_brace_is_not_sanitized_as_an_obfuscated_token(self):
+        source = """namespace GCommon
+{
+    public class ConfigDataManager
+    {
+        private unsafe string GetDataItemKey<T>(string pKey)
+        {
+            uint num = *(uint*)null;
+            return $"{GetDataListsKey<T>()}|{pKey}";
+        }
+
+        public static List<T> ParseCSV<T>(string csvText)
+        {
+            return new List<T>();
+        }
+    }
+}
+"""
+        sanitized = sanitize_ilspy_obfuscated_identifiers(source)
+        self.assertIn('return $"{GetDataListsKey<T>()}|{pKey}";', sanitized)
+        matches = extract_method_bodies(sanitized, "GetDataItemKey")
+        self.assertEqual(1, len(matches))
+        self.assertIn("GetDataListsKey<T>()", matches[0][1])
+        self.assertNotIn("ParseCSV", matches[0][1])
+        self.assertNotIn("__OBFUSCATED_IDENTIFIER__", matches[0][1])
+
+    def test_obfuscated_code_tokens_are_still_replaced_outside_literals(self):
+        source = """class C
+{
+    void M()
+    {
+        List<~badType> values = badMember}\\u0082;
+        string literal = "do not change ~badType or pKey}";
+    }
+}
+"""
+        sanitized = sanitize_ilspy_obfuscated_identifiers(source)
+        self.assertGreaterEqual(sanitized.count("__OBFUSCATED_IDENTIFIER__"), 2)
+        self.assertIn('"do not change ~badType or pKey}"', sanitized)
+
+
+
+
+class EscapedObfuscatedIdentifierTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "message.kMHI_CZ.decompiled.cs"
+        self.raw_il_file = self.root / "message.kMHI-CZ.raw.il"
+        self.source_file.write_text(
+            """namespace message
+{
+    internal class kMHI\\u007fCZ : UDPClientMessageBase
+    {
+        public override void Recycle()
+        {
+            List<~\\u007fhV~\\u0081d> items = NsULK}\\u0082;
+            UDPMessagePool<~\\u007fhV~\\u0081d> pool = MBWAtq\\u0080.pcy`c{[;
+            pool.Put(items.get_Item(0));
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """.method public hidebysig virtual instance void Recycle() cil managed
+{
+    IL_0000: ret
+} // end of method 'kMHI\\u007fCZ'::Recycle
+""",
+            encoding="utf-8",
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_unicode_escaped_type_and_raw_il_selector_are_matched(self):
+        selector = "message.kMHI\x7fCZ::Recycle"
+        files = find_type_files(self.source_dir, "message.kMHI\x7fCZ")
+        self.assertEqual([self.source_file], files)
+
+        report = audit(
+            self.source_dir,
+            selector,
+            raw_il_file=self.raw_il_file,
+        )
+
+        self.assertEqual("BLOCKED", report["quality"], repr(report))
+        self.assertEqual(1, report["file_count"])
+        self.assertEqual(1, report["method_match_count"])
+        self.assertEqual("method_matched", report["raw_il_validation"])
+        self.assertGreater(
+            report["counts"]["unresolved_obfuscated_identifiers"], 0
+        )
+        self.assertTrue(any(
+            "Method body exists" in reason
+            for reason in report["blocking_reasons"]
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class RawIlFieldIdentityValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source_dir = self.root / "decompiled"
+        self.source_dir.mkdir()
+        self.source_file = self.source_dir / "GCommon.GameEngine.decompiled.cs"
+        self.raw_il_file = self.root / "GCommon.GameEngine.raw.il"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_same_typed_but_differently_named_field_does_not_validate_pointer(self):
+        self.source_file.write_text(
+            """namespace GCommon
+{
+    public class GameEngine
+    {
+        private sealed class <LoadPreloadResource>c__Iterator2
+        {
+            public unsafe bool MoveNext()
+            {
+                ref bool unrelatedFlag = ref *(bool*)((int)this + 44);
+                return unrelatedFlag;
+            }
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        self.raw_il_file.write_text(
+            """.method public hidebysig instance bool MoveNext() cil managed
+{
+    IL_0000: ldarg.0
+    IL_0001: ldflda bool GCommon.GameEngine/'<LoadPreloadResource>c__Iterator2'::'<have_preloaded>__2'
+    IL_0006: pop
+} // end of method '<LoadPreloadResource>c__Iterator2'::MoveNext
+""",
+            encoding="utf-8",
+        )
+
+        report = audit(
+            self.source_dir,
+            "GCommon.GameEngine+<LoadPreloadResource>c__Iterator2::MoveNext",
+            raw_il_file=self.raw_il_file,
+        )
+        self.assertEqual("BLOCKED", report["quality"], repr(report))
+        self.assertEqual(0, report["counts"]["validated_managed_field_address_refs"])
+        self.assertEqual(1, report["counts"]["raw_pointer_dereferences"])

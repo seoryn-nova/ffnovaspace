@@ -386,7 +386,12 @@ jobs:
             COW.UISettingController
             GCommon.UIBaseModel
             GCommon.UIBaseController
+            GCommon.UIBaseView
+            GCommon.UIEasyListItemController
+            GCommon.UIMenu
+            GCommon.UIMenuItem
             COW.COWGameEntry
+            COW.COWGameBase
             GCommon.UIBaseNavigationController
             GCommon.UIStackMenu
           )
@@ -479,7 +484,7 @@ jobs:
             echo "AUDIT_EXIT=$code selector=COW.COWGameEntry+<EnterFrontEndGame>c__AnonStorey0::$method"
             if [ "$code" -ne 0 ]; then blocked=$((blocked+1)); fi
           done
-          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataItemKey,GetDataListsKey,InitCsvDecryptionCache,LoadCSV,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,GetData,LoadScriptObject" configdatamanager
+          audit_type GCommon.ConfigDataManager ".ctor,AcquireSharedBuffer,GetDataDictionary,GetDataList,ParseCSVCapSize,LoadCsvText,LineCount,GetDataListsKey,InitCsvDecryptionCache,LoadCSV,LoadCSVCapSize,OnCleanup,OnInit,ReleaseCsvDecryptionCache,ReleaseSharedBuffer,ReloadCachedConfigs,UnLoadCachedConfigByDataType,UnloadCachedConfigs,GetData,LoadScriptObject" configdatamanager
           python3 Tools/RecoveryAudit/audit_recovered_method.py lobby-bootstrap/decompiled/GCommon_ConfigDataManager \
             --selector "GCommon.ConfigDataManager::GetDataItemKey" \
             --raw-il-file lobby-bootstrap/GCommon.ConfigDataManager.raw.il \

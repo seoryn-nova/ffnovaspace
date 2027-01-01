@@ -142,8 +142,11 @@ def validate_raw_il(raw_il: str) -> dict:
         raise RepairError("Raw IL does not contain exactly seven matching tab delegate initializers: %r" % counts)
     enum_values = [
         int(value) for value in re.findall(
-            r"ldloc \d+\s+ldloc \d+\s+ldc\.i4 (\d+)\s+ldloc \d+\s+"
-            r"newobj instance void COW\.UISettingTabButton::\.ctor",
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldc\.i4 (\\d+)\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?newobj instance void COW\.UISettingTabButton::\.ctor",
             raw_il,
         )
     ]

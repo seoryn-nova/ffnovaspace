@@ -608,9 +608,10 @@ jobs:
                       while j < len(text) and ident_continue.fullmatch(text[j]):
                           j += 1
                       token = text[i:j]
-                      if marker in token and token.endswith(marker):
-                          prefix = token[:-len(marker)].rstrip("_") or "FFNOVA"
-                          replacement = prefix + "__Recovered"
+                      if marker in token:
+                          prefix, suffix = token.split(marker, 1)
+                          prefix = prefix.rstrip("_") or "FFNOVA"
+                          replacement = prefix + "__Recovered" + suffix
                           mapping[token] = replacement
                           output.append(replacement)
                       else:
@@ -638,7 +639,7 @@ jobs:
                   path.write_text(updated, encoding="utf-8")
                   changed += 1
           remaining = sum(
-              path.read_text(encoding="utf-8", errors="replace").count(marker)
+              len(sanitize(path.read_text(encoding="utf-8", errors="replace"))[1])
               for path in files
           )
           print(

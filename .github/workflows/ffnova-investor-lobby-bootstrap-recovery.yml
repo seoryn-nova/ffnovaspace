@@ -539,6 +539,118 @@ jobs:
           audit_type GCommon.UIMenu "AddMenu,Awake,Build,Clear,OnMenuSelected,TrySelectByID,Reposion" uimenu
           audit_type GCommon.UIStackMenu "AddMenu,Awake,Build,Clear,OnMainMenuSelected,OnSubMenuSelected,TrySelectByID,Reposion" uistackmenu
           audit_type GCommon.UIMenuItem "IsMenu,DirectlyRunSelectCallback,SetClickCallback,SetMenuData,SetSelected" uimenuitem
+          # ILSpy replaces metadata identifiers containing control characters with
+          # __OBFUSCATED_IDENTIFIER__. Normalize only those identifier tokens in
+          # generated C# (never string literals/comments); do not alter the CIL DLL
+          # or the original IL2CPP binary/metadata inputs.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          marker = "__OBFUSCATED_IDENTIFIER__"
+          ident_start = re.compile(r"[A-Za-z_]")
+          ident_continue = re.compile(r"[A-Za-z0-9_]")
+
+          def skip_quote(text, start, quote, verbatim=False):
+              i = start + 1
+              while i < len(text):
+                  ch = text[i]
+                  if verbatim and ch == quote and i + 1 < len(text) and text[i + 1] == quote:
+                      i += 2
+                      continue
+                  if ch == "\\" and not verbatim:
+                      i += 2
+                      continue
+                  if ch == quote:
+                      return i + 1
+                  i += 1
+              return len(text)
+
+          def sanitize(text):
+              output, mapping, i = [], {}, 0
+              while i < len(text):
+                  if text.startswith("//", i):
+                      end = text.find("\n", i)
+                      if end < 0:
+                          output.append(text[i:])
+                          break
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text.startswith("/*", i):
+                      end = text.find("*/", i + 2)
+                      if end < 0:
+                          output.append(text[i:])
+                          break
+                      end += 2
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text.startswith('$@"', i) or text.startswith('@$"', i) or text.startswith('@"', i):
+                      quote = text.find('"', i)
+                      end = skip_quote(text, quote, '"', True)
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text[i] == '"' or (text[i] == "$" and i + 1 < len(text) and text[i + 1] == '"'):
+                      quote = i if text[i] == '"' else i + 1
+                      end = skip_quote(text, quote, '"')
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if text[i] == "'":
+                      end = skip_quote(text, i, "'")
+                      output.append(text[i:end])
+                      i = end
+                      continue
+                  if ident_start.fullmatch(text[i]):
+                      j = i + 1
+                      while j < len(text) and ident_continue.fullmatch(text[j]):
+                          j += 1
+                      token = text[i:j]
+                      if marker in token and token.endswith(marker):
+                          prefix = token[:-len(marker)].rstrip("_") or "FFNOVA"
+                          replacement = prefix + "__Recovered"
+                          mapping[token] = replacement
+                          output.append(replacement)
+                      else:
+                          output.append(token)
+                      i = j
+                      continue
+                  output.append(text[i])
+                  i += 1
+              return "".join(output), mapping
+
+          sample = 'class Vx__OBFUSCATED_IDENTIFIER__ { string Keep = "Vx__OBFUSCATED_IDENTIFIER__"; // Keep__OBFUSCATED_IDENTIFIER__\n }'
+          test, test_map = sanitize(sample)
+          assert "class Vx__Recovered" in test and '"Vx__OBFUSCATED_IDENTIFIER__"' in test
+          assert "// Keep__OBFUSCATED_IDENTIFIER__" in test and len(test_map) == 1
+
+          root = Path("lobby-bootstrap/decompiled")
+          files = sorted(root.rglob("*.cs"))
+          changed = 0
+          mappings = {}
+          for path in files:
+              original = path.read_text(encoding="utf-8-sig", errors="replace")
+              updated, local_map = sanitize(original)
+              mappings.update(local_map)
+              if updated != original:
+                  path.write_text(updated, encoding="utf-8")
+                  changed += 1
+          remaining = sum(
+              path.read_text(encoding="utf-8", errors="replace").count(marker)
+              for path in files
+          )
+          print(
+              "FFNOVA_OBFUSCATED_IDENTIFIER_SANITIZER",
+              f"files={len(files)} changed={changed} mappings={len(mappings)} remaining={remaining}",
+              flush=True,
+          )
+          for old, new in sorted(mappings.items()):
+              print(f"FFNOVA_IDENTIFIER_MAP {old} -> {new}", flush=True)
+          if remaining:
+              raise SystemExit("Unnormalized ILSpy identifier placeholders remain")
+          PY
           audit_type COW.GameStartup "Awake,Start,StartGame,Restart,CloseLauncher,StartLauncher,LaunchGame,GetConfigServerData" gamestartup
           # Audit the callback captured by StartLauncher separately; its body contains the final lobby message-box UI factory call.
           for method in "<>m__0" "<>m__1"; do

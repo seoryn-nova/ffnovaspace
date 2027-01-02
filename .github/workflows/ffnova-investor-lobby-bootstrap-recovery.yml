@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate sealed ARMv7 object-header class comparisons as managed isinst and accept equivalent jump-only hierarchy failure continuations with explicit branch-CFG test coverage, alongside the full lobby bootstrap chain against original Free Fire 1.62.2.
-# Engine pin: 3e319cb39c8fc59c452981c51cbf5d620783ceb6 (MC2IL-NOVA PR #67 draft; adds conservatively proven sealed ARMv7 object-header class checks as managed isinst; full original-game audit required).
+# Engine pin: 3e319cb39c8fc59c452981c51cbf5d620783ceb6 (MC2IL-NOVA PR #69 combined ARMv7 recovery; full original-game audit required).
 
 on:
   push:
@@ -35,7 +35,7 @@ permissions:
 concurrency:
   # Keep this exact sealed-runtime-type recovery independent of earlier pinned runs.
   # The job is bound to the exact engine SHA below.
-  group: ffnova-investor-lobby-bootstrap-sealed-runtime-class-comparison-20270102
+  group: ffnova-investor-lobby-bootstrap-semantic-delegate-proof-20270102
   cancel-in-progress: false
 
 jobs:

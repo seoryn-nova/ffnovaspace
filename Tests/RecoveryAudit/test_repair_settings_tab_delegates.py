@@ -233,6 +233,14 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         with self.assertRaises(RepairError):
             repair(self.source, bad_il, self.isil, self.native, self.expected_sha)
 
+    def test_rejects_consistent_but_wrong_methodof_target(self):
+        bad_isil = self.isil.replace(
+            "COW.UISettingController::OnTopTabClick",
+            "COW.UISettingController::OnQuitButtonClick",
+        )
+        with self.assertRaises(RepairError):
+            repair(self.source, self.raw_il, bad_isil, self.native, self.expected_sha)
+
     def test_rejects_delegate_method_field_for_a_different_target(self):
         bad_isil = self.isil.replace(
             "methodof(COW.UISettingController::OnTopTabClick)",

@@ -94,7 +94,7 @@ def make_csharp_fixture():
             f"        ((Delegate){callback}).method = (IntPtr)(void*)(uint)(long){method_info};",
             f"        uint {metadata_value} = *(uint*){metadata_pointer};",
         ])
-    return "\\n".join([
+    return "\n".join([
         "public unsafe class UISettingController",
         "{",
         "    public unsafe void OnUIInit()",

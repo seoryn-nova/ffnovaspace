@@ -64,7 +64,7 @@ def make_isil_fixture():
             f"{i} Newobj {callback} @ r0_v{i + 1} (COW.UISettingTabButton+ClickCallback), v0",
             f"{i} Move {method_info} @ r0_v{i + 1} (Il2CppMethodInfo), methodof(COW.UISettingController::OnTopTabClick)",
             f"{i} Move {method_value} @ r0_v{i + 2} (System.IntPtr), [{method_info} @ r0_v{i + 1} (Il2CppMethodInfo)]",
-            f"{i} Move {callback}.method_ptr (System.IntPtr), v{40 + i} @ r2_v{i + 1} (System.IntPtr)",
+            f"{i} Move {callback}.method_ptr (System.IntPtr), {method_value} @ r2_v{i + 1} (System.IntPtr)",
             f"{i} Move {callback}.m_target (System.Object), this @ r0 (COW.UISettingController)",
             f"{i} Move {callback}.method (System.IntPtr), methodof(COW.UISettingController::OnTopTabClick)",
             f"{i} CallVoid UISettingTabButton..ctor, v{50 + i} @ r0_v{i + 3} (COW.UISettingTabButton), v0, {i if i < 6 else 9}, {callback} @ r0_v{i + 1} (COW.UISettingTabButton+ClickCallback)",
@@ -214,6 +214,15 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         self.assertEqual(7, report["rewritten_delegate_blocks"])
         self.assertEqual(7, report["isil_proof"]["resolved_OnTopTabClick_methodof"])
         self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["isil_proof"]["enum_values"])
+
+    def test_fixture_links_method_info_value_to_delegate_method_ptr(self):
+        proof = validate_isil(self.isil)
+        self.assertEqual(7, proof["method_info_methodof_refs"])
+        self.assertEqual(7, proof["delegate_methodof_bindings"])
+        self.assertTrue(all(
+            chain["method_info_value"] == chain["delegate_method_pointer_value"]
+            for chain in proof["chains"]
+        ))
 
     def test_accepts_indirect_method_info_value_in_delegate_method(self):
         isil = self.isil

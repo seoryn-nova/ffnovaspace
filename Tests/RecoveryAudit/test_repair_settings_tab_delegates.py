@@ -113,7 +113,9 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         self.assertEqual(21, report["native_proof"]["verified_field_stores"])
         self.assertEqual(7, report["raw_il_proof"]["ldftn_OnTopTabClick"])
         self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["raw_il_proof"]["enum_values"])
-        self.assertEqual(7, report["isil_proof"]["resolved_OnTopTabClick_methodof"])
+        self.assertEqual(14, report["isil_proof"]["resolved_OnTopTabClick_methodof"])
+        self.assertEqual(7, report["isil_proof"]["method_info_methodof_refs"])
+        self.assertEqual(7, report["isil_proof"]["delegate_methodof_bindings"])
         self.assertEqual(7, repaired.count(
             "new UISettingTabButton.ClickCallback(this.OnTopTabClick)"
         ))

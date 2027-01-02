@@ -221,7 +221,7 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         self.assertEqual(7, proof["method_info_methodof_refs"])
         self.assertEqual(7, proof["delegate_methodof_bindings"])
         self.assertTrue(all(
-            chain["method_info_value"] == chain["delegate_method_pointer_value"]
+            chain["method_info_value"] == chain["method_pointer_value"]
             for chain in proof["chains"]
         ))
 

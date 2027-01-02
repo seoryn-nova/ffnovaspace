@@ -219,7 +219,7 @@ def validate_isil(isil_text: str) -> dict:
     }
     enum_values = [
         int(value) for value in re.findall(
-            r"(?m)^\\s*\\d+ CallVoid UISettingTabButton\\.\\.ctor,\\s*[^,]+,\\s*[^,]+,\\s*(\\d+),\\s*",
+            r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor,\s*[^,]+,\s*[^,]+,\s*(\d+),\s*",
             method,
         )
     ]

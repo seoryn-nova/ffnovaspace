@@ -343,7 +343,7 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
         matched_block = match.group(0)
         for name, expected_uses in expected_local_uses.items():
             local = match.group(name)
-            actual_uses = len(re.findall(r"\\b" + re.escape(local) + r"\\b", matched_block))
+            actual_uses = len(re.findall(r"\b" + re.escape(local) + r"\b", matched_block))
             if actual_uses != expected_uses:
                 raise RepairError(
                     "The proven delegate pointer local %s has %d uses, expected %d."

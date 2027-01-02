@@ -78,14 +78,37 @@ jobs:
           ref: ab5d9b674b7e2a0f71ec422d4d1618785dbc2342
           path: mc2il
 
-      - name: Verify and build the exact engine commit before original-game recovery
+      - name: Verify exact MC2IL-NOVA engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "ab5d9b674b7e2a0f71ec422d4d1618785dbc2342"
+          expected_engine_sha="ab5d9b674b7e2a0f71ec422d4d1618785dbc2342"
+          actual_engine_sha="$(git -C mc2il rev-parse HEAD)"
+          test "$actual_engine_sha" = "$expected_engine_sha"
+          echo "VERIFIED_MC2IL_ENGINE_SHA=$actual_engine_sha"
+
+      - name: Build pinned Disarm package
+        shell: bash
+        run: |
+          set -euo pipefail
           bash mc2il/scripts/build-disarm-package.sh
+
+      - name: Restore MC2IL-NOVA dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
+
+      - name: Build exact MC2IL-NOVA solution
+        shell: bash
+        run: |
+          set -euo pipefail
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo
+
+      - name: Run exact MC2IL-NOVA engine test suite
+        shell: bash
+        run: |
+          set -euo pipefail
           # Select the repository-pinned Microsoft Testing Platform runner from mc2il/global.json.
           (cd mc2il && dotnet test MC2IL.slnx --configuration Release --no-build --nologo)
 

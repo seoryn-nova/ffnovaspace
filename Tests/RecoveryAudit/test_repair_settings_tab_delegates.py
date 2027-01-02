@@ -66,7 +66,7 @@ def make_isil_fixture():
             f"{i} Move {method_value} @ r0_v{i + 2} (System.IntPtr), [{method_info} @ r0_v{i + 1} (Il2CppMethodInfo)]",
             f"{i} Move {callback}.method_ptr (System.IntPtr), v{40 + i} @ r2_v{i + 1} (System.IntPtr)",
             f"{i} Move {callback}.m_target (System.Object), this @ r0 (COW.UISettingController)",
-            f"{i} Move {callback}.method (System.IntPtr), {method_value} @ r0_v{i + 2} (System.IntPtr)",
+            f"{i} Move {callback}.method (System.IntPtr), methodof(COW.UISettingController::OnTopTabClick)",
             f"{i} CallVoid UISettingTabButton..ctor, v{50 + i} @ r0_v{i + 3} (COW.UISettingTabButton), v0, {i if i < 6 else 9}, {callback} @ r0_v{i + 1} (COW.UISettingTabButton+ClickCallback)",
         ])
     lines.append("Method: System.Void InitNotifications()")
@@ -164,6 +164,30 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["isil_proof"]["enum_values"])
         self.assertEqual(7, repaired.count(
             "new UISettingTabButton.ClickCallback(this.OnTopTabClick)"
+        ))
+
+    def test_accepts_indirect_method_info_value_in_delegate_method(self):
+        isil = self.isil
+        for i in range(7):
+            callback = f"v{10 + i}"
+            method_value = f"v{30 + i}"
+            direct = (
+                f"{i} Move {callback}.method (System.IntPtr), "
+                "methodof(COW.UISettingController::OnTopTabClick)"
+            )
+            indirect = (
+                f"{i} Move {callback}.method (System.IntPtr), {method_value} "
+                f"@ r0_v{i + 2} (System.IntPtr)"
+            )
+            self.assertIn(direct, isil)
+            isil = isil.replace(direct, indirect, 1)
+        repaired, report = repair(
+            self.source, self.raw_il, isil, self.native, self.expected_sha
+        )
+        self.assertEqual(7, report["rewritten_delegate_blocks"])
+        self.assertTrue(all(
+            chain["delegate_method_encoding"] == "method_info_value"
+            for chain in report["isil_proof"]["chains"]
         ))
 
     def test_incomplete_raw_il_blocks_all_rewrites(self):

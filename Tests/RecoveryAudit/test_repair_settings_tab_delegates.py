@@ -205,7 +205,7 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
     def test_ignores_unrelated_methodof_reference_in_on_ui_init(self):
         isil = self.isil.replace(
             "Method: System.Void InitNotifications()",
-            "7 Move v77 @ r0_v99 (Il2CppMethodInfo), methodof(GCommon.UIBaseController::OpenChildController)\\n"
+            "7 Move v77 @ r0_v99 (Il2CppMethodInfo), methodof(GCommon.UIBaseController::OpenChildController)\n"
             "Method: System.Void InitNotifications()",
         )
         repaired, report = repair(

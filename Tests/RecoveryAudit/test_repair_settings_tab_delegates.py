@@ -106,6 +106,31 @@ def make_csharp_fixture():
     ])
 
 
+def make_csharp_direct_fixture():
+    blocks = []
+    for index in range(7):
+        suffix = "" if index == 0 else str(index + 1)
+        callback = f"clickCallback{suffix}"
+        pointer = f"intPtr{suffix}"
+        blocks.extend([
+            f"        UISettingTabButton.ClickCallback {callback} = null;",
+            f"        IntPtr {pointer} = (IntPtr)(void*)(uint)(long)(*(IntPtr*)null);",
+            f"        ((Delegate){callback}).method_ptr = (IntPtr)(void*)(uint)(long){pointer};",
+            f"        ((Delegate){callback}).m_target = this;",
+            f"        ((Delegate){callback}).method = (IntPtr)(void*)(uint)__ldftn(UISettingController.OnTopTabClick);",
+        ])
+    return "\n".join([
+        "public unsafe class UISettingController",
+        "{",
+        "    public unsafe void OnUIInit()",
+        "    {",
+        *blocks,
+        "    }",
+        "    public void OtherMethod() { var p = *(IntPtr*)null; }",
+        "}",
+    ])
+
+
 class SettingsTabDelegateRepairTests(unittest.TestCase):
     def setUp(self):
         self.native = make_native_fixture()
@@ -132,6 +157,17 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
             "new UISettingTabButton.ClickCallback(this.OnTopTabClick)"
         ))
         self.assertNotIn("((Delegate)clickCallback", repaired)
+        self.assertEqual(1, repaired.count("*(IntPtr*)"))  # unrelated method retained
+
+    def test_repairs_direct_null_pointer_form_used_by_run559(self):
+        source = make_csharp_direct_fixture()
+        repaired, report = repair(
+            source, self.raw_il, self.isil, self.native, self.expected_sha
+        )
+        self.assertEqual(7, report["rewritten_delegate_blocks"])
+        self.assertEqual(7, repaired.count(
+            "new UISettingTabButton.ClickCallback(this.OnTopTabClick)"
+        ))
         self.assertEqual(1, repaired.count("*(IntPtr*)"))  # unrelated method retained
 
     def test_wrong_native_instruction_blocks_all_rewrites(self):

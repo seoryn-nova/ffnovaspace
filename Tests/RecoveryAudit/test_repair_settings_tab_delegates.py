@@ -58,13 +58,16 @@ def make_isil_fixture():
     lines = ["Method: System.Void OnUIInit()"]
     for i in range(7):
         callback = f"v{10 + i}"
+        method_info = f"v{20 + i}"
+        method_value = f"v{30 + i}"
         lines.extend([
-            f"{i} Newobj {callback} @ r0_v1 (COW.UISettingTabButton+ClickCallback), v0",
-            f"{i} Move v{20+i} @ r0_v2 (Il2CppMethodInfo), methodof(COW.UISettingController::OnTopTabClick)",
-            f"{i} Move {callback}.method_ptr (System.IntPtr), v1 @ r2_v1 (System.IntPtr)",
+            f"{i} Newobj {callback} @ r0_v{i + 1} (COW.UISettingTabButton+ClickCallback), v0",
+            f"{i} Move {method_info} @ r0_v{i + 1} (Il2CppMethodInfo), methodof(COW.UISettingController::OnTopTabClick)",
+            f"{i} Move {method_value} @ r0_v{i + 2} (System.IntPtr), [{method_info} @ r0_v{i + 1} (Il2CppMethodInfo)]",
+            f"{i} Move {callback}.method_ptr (System.IntPtr), v{40 + i} @ r2_v{i + 1} (System.IntPtr)",
             f"{i} Move {callback}.m_target (System.Object), this @ r0 (COW.UISettingController)",
-            f"{i} Move {callback}.method (System.IntPtr), methodof(COW.UISettingController::OnTopTabClick)",
-            f"{i} CallVoid UISettingTabButton..ctor, v3 @ r0_v3 (COW.UISettingTabButton), v0, {i}, {callback}",
+            f"{i} Move {callback}.method (System.IntPtr), {method_value} @ r0_v{i + 2} (System.IntPtr)",
+            f"{i} CallVoid UISettingTabButton..ctor, v{50 + i} @ r0_v{i + 3} (COW.UISettingTabButton), v0, {i if i < 6 else 9}, {callback} @ r0_v{i + 1} (COW.UISettingTabButton+ClickCallback)",
         ])
     lines.append("Method: System.Void InitNotifications()")
     return "\n".join(lines) + "\n"
@@ -112,8 +115,9 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         self.assertEqual(7, report["native_proof"]["verified_delegate_allocations"])
         self.assertEqual(21, report["native_proof"]["verified_field_stores"])
         self.assertEqual(7, report["raw_il_proof"]["ldftn_OnTopTabClick"])
-        self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["raw_il_proof"]["enum_values"])
-        self.assertEqual(14, report["isil_proof"]["resolved_OnTopTabClick_methodof"])
+        self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["raw_il_proof"]["enum_values_from_raw_il"])
+        self.assertEqual(7, report["isil_proof"]["resolved_OnTopTabClick_methodof"])
+        self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["isil_proof"]["enum_values"])
         self.assertEqual(7, report["isil_proof"]["method_info_methodof_refs"])
         self.assertEqual(7, report["isil_proof"]["delegate_methodof_bindings"])
         self.assertEqual(7, repaired.count(
@@ -132,6 +136,27 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
     def test_wrong_original_binary_hash_blocks_all_rewrites(self):
         with self.assertRaises(RepairError):
             repair(self.source, self.raw_il, self.isil, self.native, "0" * 64)
+
+    def test_ilspy_null_callback_and_raw_enum_placeholders_are_proven_by_isil(self):
+        raw_il = self.raw_il.replace(
+            "ldftn instance void COW.UISettingController::OnTopTabClick(valuetype COW.SettingPageType)",
+            "ldc.i4.0",
+        )
+        for enum_value in (0, 1, 2, 3, 4, 5, 9):
+            raw_il = raw_il.replace(
+                f"ldc.i4 {enum_value}\\n",
+                "ldc.i4.0\\n",
+            )
+        repaired, report = repair(
+            self.source, raw_il, self.isil, self.native, self.expected_sha
+        )
+        self.assertEqual(7, report["rewritten_delegate_blocks"])
+        self.assertEqual(0, report["raw_il_proof"]["ldftn_OnTopTabClick"])
+        self.assertEqual([], report["raw_il_proof"]["enum_values_from_raw_il"])
+        self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["isil_proof"]["enum_values"])
+        self.assertEqual(7, repaired.count(
+            "new UISettingTabButton.ClickCallback(this.OnTopTabClick)"
+        ))
 
     def test_incomplete_raw_il_blocks_all_rewrites(self):
         bad_il = self.raw_il.replace(

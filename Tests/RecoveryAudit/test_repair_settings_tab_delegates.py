@@ -25,18 +25,30 @@ def make_native_fixture():
 
 def make_raw_il_fixture():
     blocks = []
-    for _ in range(7):
+    for index, enum_value in enumerate((0, 1, 2, 3, 4, 5, 9)):
+        callback = 10 + index * 7
+        pointer = callback + 2
         blocks.append(
-            "ldc.i4 67483700\nldobj [mscorlib]System.UInt32\n"
-            "ldnull\nstloc 33\nldc.i4.0\nstloc 34\n"
-            "ldc.i4 67483708\nldobj [mscorlib]System.UInt32\n"
+            f"ldnull\nstloc {callback}\n"
+            "ldc.i4.0\nconv.i\nconv.u4\nconv.u\nldind.i\nconv.u4\nconv.u\n"
+            f"stloc {pointer}\n"
+            f"ldloc {callback}\nldloc {pointer}\nconv.u4\nconv.u\n"
             "stfld native int [mscorlib]System.Delegate::method_ptr\n"
+            f"ldloc {callback}\nldarg.0\n"
             "stfld object [mscorlib]System.Delegate::m_target\n"
+            f"ldloc {callback}\n"
+            "ldftn instance void COW.UISettingController::OnTopTabClick(valuetype COW.SettingPageType)\n"
+            "conv.u4\nconv.u\n"
             "stfld native int [mscorlib]System.Delegate::'method'\n"
+            f"ldloc {5 + index}\n"
+            f"ldloc {6 + index}\n"
+            f"ldc.i4 {enum_value}\n"
+            f"ldloc {callback}\n"
             "newobj instance void COW.UISettingTabButton::.ctor(class GCommon.UIToggleButton, valuetype COW.SettingPageType, class COW.UISettingTabButton/ClickCallback)\n"
         )
     return (
-        ".method family hidebysig virtual\n\tinstance void OnUIInit () cil managed\n{\n"
+        ".method family hidebysig virtual\n"
+        "\tinstance void OnUIInit () cil managed\n{\n"
         + "\n".join(blocks)
         + "} // end of method UISettingController::OnUIInit\n"
     )
@@ -51,7 +63,7 @@ def make_isil_fixture():
             f"{i} Move v{20+i} @ r0_v2 (Il2CppMethodInfo), methodof(COW.UISettingController::OnTopTabClick)",
             f"{i} Move {callback}.method_ptr (System.IntPtr), v1 @ r2_v1 (System.IntPtr)",
             f"{i} Move {callback}.m_target (System.Object), this @ r0 (COW.UISettingController)",
-            f"{i} Move {callback}.method (System.IntPtr), v2 @ r0_v2 (System.IntPtr)",
+            f"{i} Move {callback}.method (System.IntPtr), methodof(COW.UISettingController::OnTopTabClick)",
             f"{i} CallVoid UISettingTabButton..ctor, v3 @ r0_v3 (COW.UISettingTabButton), v0, {i}, {callback}",
         ])
     lines.append("Method: System.Void InitNotifications()")
@@ -63,21 +75,13 @@ def make_csharp_fixture():
     for index in range(7):
         suffix = "" if index == 0 else str(index + 1)
         callback = f"clickCallback{suffix}"
-        zero = f"intPtr{index * 3 + 1}"
-        method_info = f"intPtr{index * 3 + 2}"
-        method_ptr = f"intPtr{index * 3 + 3}"
-        slot = f"num{index * 2 + 5}"
-        slot_value = f"num{index * 2 + 6}"
+        pointer = f"intPtr{suffix}"
         blocks.extend([
             f"        UISettingTabButton.ClickCallback {callback} = null;",
-            f"        IntPtr {zero} = (IntPtr)0;",
-            f"        uint {slot} = *(uint*)(0uL + 67483708uL);",
-            f"        IntPtr {method_info} = (IntPtr)(void*)(uint)(long)(*(IntPtr*){zero});",
-            f"        IntPtr {method_ptr} = (IntPtr)(void*)(uint){method_info}.m_value;",
-            f"        ((Delegate){callback}).method_ptr = (IntPtr)(void*)(uint)(long){method_ptr};",
+            f"        IntPtr {pointer} = (IntPtr)(void*)(uint)(long)(*(IntPtr*)null);",
+            f"        ((Delegate){callback}).method_ptr = (IntPtr)(void*)(uint)(long){pointer};",
             f"        ((Delegate){callback}).m_target = this;",
-            f"        ((Delegate){callback}).method = (IntPtr)(void*)(uint)(long){method_info};",
-            f"        uint {slot_value} = *(uint*){slot};",
+            f"        ((Delegate){callback}).method = (IntPtr)(void*)(uint)__ldftn(UISettingController.OnTopTabClick);",
         ])
     return "\n".join([
         "public unsafe class UISettingController",
@@ -107,7 +111,8 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         self.assertEqual(7, report["rewritten_delegate_blocks"])
         self.assertEqual(7, report["native_proof"]["verified_delegate_allocations"])
         self.assertEqual(21, report["native_proof"]["verified_field_stores"])
-        self.assertEqual(7, report["raw_il_proof"]["ui_setting_tab_button_constructors"])
+        self.assertEqual(7, report["raw_il_proof"]["ldftn_OnTopTabClick"])
+        self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["raw_il_proof"]["enum_values"])
         self.assertEqual(7, report["isil_proof"]["resolved_OnTopTabClick_methodof"])
         self.assertEqual(7, repaired.count(
             "new UISettingTabButton.ClickCallback(this.OnTopTabClick)"
@@ -142,7 +147,7 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
             repair(self.source, self.raw_il, bad_isil, self.native, self.expected_sha)
 
     def test_unexpected_csharp_null_block_count_blocks_all_rewrites(self):
-        bad_source = self.source.replace("*(IntPtr*)intPtr1", "IntPtr.Zero", 1)
+        bad_source = self.source.replace("*(IntPtr*)null", "IntPtr.Zero", 1)
         with self.assertRaises(RepairError):
             repair(bad_source, self.raw_il, self.isil, self.native, self.expected_sha)
 

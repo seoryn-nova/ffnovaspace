@@ -201,18 +201,24 @@ def validate_isil(isil_text: str) -> dict:
     method = _on_ui_init_isil(isil_text)
     method_info_pattern = re.compile(
         r"(?m)^\s*\d+ Move (?P<method_info>v\d+) @ [^\n]*\(Il2CppMethodInfo\), "
-        r"methodof\(COW\.UISettingController::OnTopTabClick\)"
+        r"methodof\((?P<target>[^)]+)\)"
     )
     method_info_refs = list(method_info_pattern.finditer(method))
     chains = []
     used_callbacks = set()
 
-    # ISIL preserves the true IL2CPP semantic chain:
-    # methodof -> Il2CppMethodInfo* -> MethodInfo.method -> Delegate.method,
-    # alongside the native delegate method_ptr/target stores and tab constructor.
-    # Do not expect ILSpy's raw IL to contain a textual ldftn or enum literal.
+    # The recovered ARMv7 IL2CPP delegate stores MethodInfo.method_ptr and
+    # Delegate.method separately:
+    #   method_info = methodof(Target)
+    #   method_ptr  = *(IntPtr*)method_info
+    #   Delegate.method_ptr = method_ptr
+    #   Delegate.method = methodof(Target)
+    # Some ISIL producers instead expose the same MethodInfo value directly in
+    # Delegate.method. Accept both exact forms, but require the same callback,
+    # the same target identity, a target-this write, and the matching tab ctor.
     for info_match in method_info_refs:
         method_info_local = info_match.group("method_info")
+        target = info_match.group("target")
         value_match = re.search(
             r"(?m)^\s*\d+ Move (?P<method_value>v\d+) @ [^\n]*\(System\.IntPtr\), "
             r"\[" + re.escape(method_info_local) + r" @ [^\n]*\(Il2CppMethodInfo\)\]",
@@ -224,33 +230,52 @@ def validate_isil(isil_text: str) -> dict:
                 % method_info_local
             )
         method_value = value_match.group("method_value")
-        method_store = re.search(
-            r"(?m)^\s*\d+ Move (?P<callback>v\d+)\.method \(System\.IntPtr\), "
+        pointer_store = re.search(
+            r"(?m)^\s*\d+ Move (?P<callback>v\d+)\.method_ptr \(System\.IntPtr\), "
             + re.escape(method_value) + r" @",
             method,
         )
-        if not method_store:
+        if not pointer_store:
             raise RepairError(
-                "ISIL MethodInfo value %s is not written into a delegate method field."
+                "ISIL MethodInfo value %s is not written into a delegate method_ptr field."
                 % method_value
             )
-        callback = method_store.group("callback")
+        callback = pointer_store.group("callback")
         if callback in used_callbacks:
             raise RepairError("ISIL reuses delegate local %s for multiple tab callbacks." % callback)
         used_callbacks.add(callback)
 
-        required_writes = (
-            ("method_ptr", r"\.method_ptr \(System\.IntPtr\),"),
-            ("target", r"\.m_target \(System\.Object\), this @ r0 \(COW\.UISettingController\)"),
+        direct_method_write = re.search(
+            r"(?m)^\s*\d+ Move " + re.escape(callback)
+            + r"\.method \(System\.IntPtr\), methodof\("
+            + re.escape(target) + r"\)",
+            method,
         )
-        for label, suffix in required_writes:
-            if not re.search(
-                r"(?m)^\s*\d+ Move " + re.escape(callback) + suffix,
-                method,
-            ):
-                raise RepairError(
-                    "ISIL delegate %s has no matching %s field write." % (callback, label)
-                )
+        indirect_method_write = re.search(
+            r"(?m)^\s*\d+ Move " + re.escape(callback)
+            + r"\.method \(System\.IntPtr\), " + re.escape(method_value) + r" @",
+            method,
+        )
+        if not direct_method_write and not indirect_method_write:
+            raise RepairError(
+                "ISIL delegate %s does not store the same methodof target in Delegate.method."
+                % callback
+            )
+
+        if not re.search(
+            r"(?m)^\s*\d+ Move " + re.escape(callback)
+            + r"\.m_target \(System\.Object\), this @ r0 \(COW\.UISettingController\)",
+            method,
+        ):
+            raise RepairError("ISIL delegate %s has no matching this-target field write." % callback)
+
+        allocation = re.search(
+            r"(?m)^\s*\d+ Newobj " + re.escape(callback)
+            + r" @ [^\n]*\(COW\.UISettingTabButton\+ClickCallback\)",
+            method,
+        )
+        if not allocation:
+            raise RepairError("ISIL delegate %s has no matching ClickCallback allocation." % callback)
 
         constructor = re.search(
             r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor, [^\n]*,\s*"
@@ -259,13 +284,15 @@ def validate_isil(isil_text: str) -> dict:
         )
         if not constructor:
             raise RepairError(
-                "ISIL delegate %s is not passed to a UISettingTabButton constructor."
-                % callback
+                "ISIL delegate %s is not passed to a UISettingTabButton constructor." % callback
             )
+
         chains.append({
             "method_info": method_info_local,
             "method_info_value": method_value,
             "delegate": callback,
+            "method_target": target,
+            "delegate_method_encoding": "direct_methodof" if direct_method_write else "method_info_value",
             "enum_value": int(constructor.group("enum")),
         })
 
@@ -315,7 +342,7 @@ def validate_isil(isil_text: str) -> dict:
         "enum_values": enum_values,
         "chains": chains,
         "method": "System.Void OnUIInit()",
-        "proof": "methodof -> Il2CppMethodInfo method pointer -> Delegate.method + native field writes + exact tab constructor enum",
+        "proof": "methodof(Target) -> Il2CppMethodInfo method_ptr load -> Delegate.method_ptr + matching Delegate.methodof(Target) + this target + exact tab constructor enum",
     }
 
 def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,

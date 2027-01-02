@@ -337,7 +337,7 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
     for match in matches:
         for name in ("null_pointer", "method_info", "method_pointer"):
             local = match.group(name)
-            if len(re.findall(r"\\b" + re.escape(local) + r"\\b", source)) != 2:
+            if len(re.findall(r"\b" + re.escape(local) + r"\b", source)) != 2:
                 raise RepairError(
                     "The proven delegate pointer local %s has unexpected uses." % local
                 )
@@ -352,7 +352,7 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
         raise RepairError("The source is missing the seven expected raw delegate pointer expressions.")
 
     def replace_delegate_block(match: re.Match[str]) -> str:
-        newline = "\\r\\n" if "\\r\\n" in match.group(0) else "\\n"
+        newline = "\r\n" if "\r\n" in match.group(0) else "\n"
         return (
             match.group("indent")
             + "UISettingTabButton.ClickCallback "

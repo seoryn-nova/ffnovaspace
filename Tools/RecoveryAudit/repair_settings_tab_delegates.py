@@ -177,7 +177,6 @@ def validate_raw_il(raw_il: str) -> dict:
     return {**counts, "enum_values": enum_values}
 
 
-def _on_ui_init_isil
 def _on_ui_init_isil(isil_text: str) -> str:
     match = re.search(r"(?m)^Method: System\.Void OnUIInit\(\)\s*$", isil_text)
     if not match:

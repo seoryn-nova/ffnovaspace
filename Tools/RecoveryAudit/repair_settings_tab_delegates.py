@@ -232,6 +232,11 @@ def validate_isil(isil_text: str) -> dict:
     for info_match in method_info_refs:
         method_info_local = info_match.group("method_info")
         target = info_match.group("target")
+        if target != "COW.UISettingController::OnTopTabClick":
+            raise RepairError(
+                "ISIL callback target %s does not match the native OnTopTabClick handler."
+                % target
+            )
         value_match = re.search(
             r"(?m)^\s*\d+ Move (?P<method_value>v\d+) @ [^\n]*\(System\.IntPtr\), "
             r"\[" + re.escape(method_info_local) + r" @ [^\n]*\(Il2CppMethodInfo\)\]",

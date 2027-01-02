@@ -193,6 +193,14 @@ def validate_isil(isil_text: str) -> dict:
         "resolved_OnTopTabClick_methodof": method.count(
             "methodof(COW.UISettingController::OnTopTabClick)"
         ),
+        "method_info_methodof_refs": len(re.findall(
+            r"(?m)^\s*\d+ Move v\d+ @ [^\n]*\(Il2CppMethodInfo\), "
+            r"methodof\(COW\.UISettingController::OnTopTabClick\)", method
+        )),
+        "delegate_methodof_bindings": len(re.findall(
+            r"(?m)^\s*\d+ Move v\d+\.method \(System\.IntPtr\), "
+            r"methodof\(COW\.UISettingController::OnTopTabClick\)", method
+        )),
         "delegate_allocations": len(re.findall(
             r"(?m)^\s*\d+ Newobj v\d+ @ [^\n]*\(COW\.UISettingTabButton\+ClickCallback\)", method
         )),
@@ -203,8 +211,19 @@ def validate_isil(isil_text: str) -> dict:
         "method_writes": len(re.findall(r"(?m)^\s*\d+ Move v\d+\.method \(System\.IntPtr\),", method)),
         "tab_button_constructors": len(re.findall(r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor,", method)),
     }
-    if any(value != 7 for value in counts.values()):
-        raise RepairError("ISIL does not prove exactly seven OnTopTabClick delegate constructions: %r" % counts)
+    seven_proofs = (
+        "method_info_methodof_refs",
+        "delegate_methodof_bindings",
+        "delegate_allocations",
+        "method_ptr_writes",
+        "target_writes",
+        "method_writes",
+        "tab_button_constructors",
+    )
+    if any(counts[key] != 7 for key in seven_proofs) or counts["resolved_OnTopTabClick_methodof"] != 14:
+        raise RepairError(
+            "ISIL does not prove seven MethodInfo references and seven delegate bindings: %r" % counts
+        )
     return {
         **counts,
         "method": "System.Void OnUIInit()",

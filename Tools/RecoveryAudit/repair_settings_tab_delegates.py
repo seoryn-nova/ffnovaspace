@@ -162,19 +162,26 @@ def validate_raw_il(raw_il: str) -> dict:
         )
     ]
     counts["tab_enum_values"] = len(enum_values)
+    # ILSpy represents the callback method pointer as a null native pointer
+    # and can lower the enum argument into raw memory loads. Those are not
+    # evidence that the original method/enum was null: the native instructions
+    # and independent ISIL preserve the semantic information. Raw IL is used
+    # only to prove the delegate object layout stores and seven tab constructors.
     if any(counts[key] != 7 for key in (
-        "ldftn_OnTopTabClick",
         "delegate_method_ptr_stores",
         "delegate_target_stores",
         "delegate_method_stores",
         "ui_setting_tab_button_constructors",
-        "tab_enum_values",
-    )) or enum_values != list(EXPECTED_ENUM_VALUES):
+    )):
         raise RepairError(
-            "Raw IL does not prove all seven original tab delegate constructions: "
-            + repr({**counts, "enum_values": enum_values})
+            "Raw IL does not prove all seven delegate object constructions: "
+            + repr(counts)
         )
-    return {**counts, "enum_values": enum_values}
+    return {
+        **counts,
+        "enum_values_from_raw_il": enum_values,
+        "proof_scope": "delegate fields and tab constructors only; callback identity and enum values are validated independently from ISIL",
+    }
 
 
 def _on_ui_init_isil(isil_text: str) -> str:
@@ -210,6 +217,13 @@ def validate_isil(isil_text: str) -> dict:
         "method_writes": len(re.findall(r"(?m)^\s*\d+ Move v\d+\.method \(System\.IntPtr\),", method)),
         "tab_button_constructors": len(re.findall(r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor,", method)),
     }
+    enum_values = [
+        int(value) for value in re.findall(
+            r"(?m)^\\s*\\d+ CallVoid UISettingTabButton\\.\\.ctor,\\s*[^,]+,\\s*[^,]+,\\s*(\\d+),\\s*",
+            method,
+        )
+    ]
+    counts["tab_enum_values_from_isil"] = len(enum_values)
     seven_proofs = (
         "method_info_methodof_refs",
         "delegate_methodof_bindings",
@@ -218,15 +232,19 @@ def validate_isil(isil_text: str) -> dict:
         "target_writes",
         "method_writes",
         "tab_button_constructors",
+        "tab_enum_values_from_isil",
     )
-    if any(counts[key] != 7 for key in seven_proofs) or counts["resolved_OnTopTabClick_methodof"] != 14:
+    if (any(counts[key] != 7 for key in seven_proofs)
+            or enum_values != list(EXPECTED_ENUM_VALUES)
+            or counts["resolved_OnTopTabClick_methodof"] != 14):
         raise RepairError(
             "ISIL does not prove seven MethodInfo references and seven delegate bindings: %r" % counts
         )
     return {
         **counts,
         "method": "System.Void OnUIInit()",
-        "proof": "methodof + delegate object + three field writes + tab constructor",
+        "enum_values": enum_values,
+        "proof": "native ARMv7 call/stores + ISIL methodof + delegate object + three field writes + exact seven tab enum constructor arguments",
     }
 
 
@@ -243,8 +261,9 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
     if len(set(callbacks)) != 7 or len(set(pointers)) != 7:
         raise RepairError("The seven delegate blocks do not have unique compiler-generated local names.")
 
-    # The native prologue, raw IL and ISIL all prove these seven values are
-    # compiler-generated delegate placeholders. Do not touch unrelated pointer
+    # Native bytes prove the seven delegate allocation/store sites; raw IL
+    # proves the delegate object layout and button constructors; ISIL proves
+    # callback identity and enum arguments. Do not touch unrelated pointer
     # expressions or any other unsafe operation in this class.
     original_pointer_count = source.count("*(IntPtr*)")
     original_delegate_field_count = source.count("((Delegate)")

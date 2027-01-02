@@ -13,6 +13,7 @@ from repair_settings_tab_delegates import (
     METHOD_SIZE,
     RepairError,
     repair,
+    validate_isil,
 )
 
 

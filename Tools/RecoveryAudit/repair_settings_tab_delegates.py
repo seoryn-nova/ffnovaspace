@@ -216,7 +216,14 @@ def validate_isil(isil_text: str) -> dict:
         r"(?m)^\s*\d+ Move (?P<method_info>v\d+) @ [^\n]*\(Il2CppMethodInfo\), "
         r"methodof\((?P<target>[^)]+)\)"
     )
-    method_info_refs = list(method_info_pattern.finditer(method))
+    # OnUIInit also contains unrelated methodof() references (for example
+    # the UIBaseController.OpenChildController MethodInfo). Count only the exact
+    # callback target under repair; a missing or substituted target then leaves
+    # fewer than the seven proven button constructions and fails closed.
+    method_info_refs = [
+        match for match in method_info_pattern.finditer(method)
+        if match.group("target") == "COW.UISettingController::OnTopTabClick"
+    ]
     chains = []
     used_callbacks = set()
 

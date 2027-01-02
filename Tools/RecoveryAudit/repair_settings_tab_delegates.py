@@ -334,12 +334,20 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
     ]
     if len(set(callbacks)) != 7 or len(set(pointer_locals)) != 21:
         raise RepairError("The seven delegate blocks do not have unique compiler-generated local names.")
+    expected_local_uses = {
+        "null_pointer": 2,  # declaration + exact null-derived dereference
+        "method_info": 3,   # declaration + .m_value + Delegate.method store
+        "method_pointer": 2,  # declaration + Delegate.method_ptr store
+    }
     for match in matches:
-        for name in ("null_pointer", "method_info", "method_pointer"):
+        matched_block = match.group(0)
+        for name, expected_uses in expected_local_uses.items():
             local = match.group(name)
-            if len(re.findall(r"\b" + re.escape(local) + r"\b", source)) != 2:
+            actual_uses = len(re.findall(r"\\b" + re.escape(local) + r"\\b", matched_block))
+            if actual_uses != expected_uses:
                 raise RepairError(
-                    "The proven delegate pointer local %s has unexpected uses." % local
+                    "The proven delegate pointer local %s has %d uses, expected %d."
+                    % (local, actual_uses, expected_uses)
                 )
 
     # Native bytes prove the seven delegate allocation/store sites; raw IL

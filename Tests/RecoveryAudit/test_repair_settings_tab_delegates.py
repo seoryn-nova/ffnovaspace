@@ -202,6 +202,19 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
             "new UISettingTabButton.ClickCallback(this.OnTopTabClick)"
         ))
 
+    def test_ignores_unrelated_methodof_reference_in_on_ui_init(self):
+        isil = self.isil.replace(
+            "Method: System.Void InitNotifications()",
+            "7 Move v77 @ r0_v99 (Il2CppMethodInfo), methodof(GCommon.UIBaseController::OpenChildController)\\n"
+            "Method: System.Void InitNotifications()",
+        )
+        repaired, report = repair(
+            self.source, self.raw_il, isil, self.native, self.expected_sha
+        )
+        self.assertEqual(7, report["rewritten_delegate_blocks"])
+        self.assertEqual(7, report["isil_proof"]["resolved_OnTopTabClick_methodof"])
+        self.assertEqual([0, 1, 2, 3, 4, 5, 9], report["isil_proof"]["enum_values"])
+
     def test_accepts_indirect_method_info_value_in_delegate_method(self):
         isil = self.isil
         for i in range(7):

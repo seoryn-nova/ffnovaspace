@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
-# Run marker: validate generic CreateUI<T>, LoadScriptObject<T> generic class-init and InvalidCast failure path (compiler fix), dead +0xBE cleanup and UIBaseScene factory/navigation overloads against original Free Fire 1.62.2.
-# Engine pin: 6da2e1054fad29118504401b66a4f5eb6dd41aac (MC2IL-NOVA PR #63 candidate; batch adds ARMv7 Select/Boolean/integer/conversion/call-result proofs, paired VMOV/LDRD lifting, managed object-header recognition, and symbol-free R_ARM_RELATIVE metadata-slot resolution with direct-ELF then Android 0x04000000 load-bias fallback; exact original-game audit required).
+# Run marker: validate sealed ARMv7 object-header class comparisons as managed isinst and accept equivalent jump-only hierarchy failure continuations with explicit branch-CFG test coverage, alongside the full lobby bootstrap chain against original Free Fire 1.62.2.
+# Engine pin: ab5d9b674b7e2a0f71ec422d4d1618785dbc2342 (MC2IL-NOVA PR #70 draft; adds CFG-proven fields through typed managed references; full original-game audit required).
 
 on:
   push:
@@ -11,6 +11,8 @@ on:
       - 'Tools/RecoveryAudit/dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_audit_recovered_method.py'
+      - 'Tools/RecoveryAudit/repair_settings_tab_delegates.py'
+      - 'Tests/RecoveryAudit/test_repair_settings_tab_delegates.py'
       - 'Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj'
       - 'Tools/RecoveryAudit/MetadataNameSanitizer/Program.cs'
   pull_request:
@@ -21,6 +23,8 @@ on:
       - 'Tools/RecoveryAudit/dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_dump_armv7_method.py'
       - 'Tests/RecoveryAudit/test_audit_recovered_method.py'
+      - 'Tools/RecoveryAudit/repair_settings_tab_delegates.py'
+      - 'Tests/RecoveryAudit/test_repair_settings_tab_delegates.py'
       - 'Tools/RecoveryAudit/MetadataNameSanitizer/MetadataNameSanitizer.csproj'
       - 'Tools/RecoveryAudit/MetadataNameSanitizer/Program.cs'
   workflow_dispatch:
@@ -29,11 +33,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep the latest exact receiver recovery independent of older pinned runs.
-  # The active run is bound to the exact engine SHA below; no stale engine job
-  # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-recovery-6da2e10-audit-20270101
-  cancel-in-progress: false
+  # Keep this exact sealed-runtime-type recovery independent of earlier pinned runs.
+  # The job is bound to the exact engine SHA below.
+  group: ffnova-investor-lobby-bootstrap-audit-validated-direct-delegate-20270102
+  cancel-in-progress: true
 
 jobs:
   recover-lobby-bootstrap:
@@ -68,21 +71,46 @@ jobs:
           echo "072b7ce38b12a6d6f5afd6ccca0cc7740c565ee3cf3172db9fdb9c34571bfd69  MC2IL_Input/global-metadata.dat" | sha256sum -c -
 
       # Build and recover the exact original 1.62.2 ARMv7 input against this engine revision.
-      - name: "Checkout exact engine commit: validate current ARMv7 CCTOR proof on original Free Fire 1.62.2"
+      - name: "Checkout exact engine commit: recover sealed ARMv7 runtime class comparisons as managed isinst"
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 6da2e1054fad29118504401b66a4f5eb6dd41aac
+          ref: ab5d9b674b7e2a0f71ec422d4d1618785dbc2342
           path: mc2il
 
-      - name: Verify and build the exact engine commit before original-game recovery
+      - name: Verify exact MC2IL-NOVA engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "6da2e1054fad29118504401b66a4f5eb6dd41aac"
+          expected_engine_sha="ab5d9b674b7e2a0f71ec422d4d1618785dbc2342"
+          actual_engine_sha="$(git -C mc2il rev-parse HEAD)"
+          test "$actual_engine_sha" = "$expected_engine_sha"
+          echo "VERIFIED_MC2IL_ENGINE_SHA=$actual_engine_sha"
+
+      - name: Build pinned Disarm package
+        shell: bash
+        run: |
+          set -euo pipefail
           bash mc2il/scripts/build-disarm-package.sh
+
+      - name: Restore MC2IL-NOVA dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
+
+      - name: Build exact MC2IL-NOVA solution
+        shell: bash
+        run: |
+          set -euo pipefail
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo
+
+      - name: Run exact MC2IL-NOVA engine test suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Select the repository-pinned Microsoft Testing Platform runner from mc2il/global.json.
+          (cd mc2il && dotnet test MC2IL.slnx --configuration Release --no-build --nologo)
 
       - name: Test exact ARMv7 dump filename handling
         shell: bash
@@ -456,9 +484,11 @@ jobs:
           settings_native_sha256="$(sha256sum "$settings_native_bin" | awk '{print $1}')"
           test "$settings_native_sha256" = "90f3ccc72f54407e10740f2c839b3b62314b3981a68d2004486708638595245e"
           echo "SETTINGS_ONUIINIT_NATIVE_SHA256=$settings_native_sha256"
+          test -s lobby-bootstrap/source/IsilDump/Assembly-CSharp/COW/UISettingController.txt
           python3 Tools/RecoveryAudit/repair_settings_tab_delegates.py \
             --source lobby-bootstrap/decompiled/COW_UISettingController/COW.UISettingController.decompiled.cs \
             --raw-il lobby-bootstrap/raw-il/COW_UISettingController.raw.il \
+            --isil-file lobby-bootstrap/source/IsilDump/Assembly-CSharp/COW/UISettingController.txt \
             --native-method-binary "$settings_native_bin" \
             --expected-sha256 "90f3ccc72f54407e10740f2c839b3b62314b3981a68d2004486708638595245e" \
             --report lobby-bootstrap/settings-tab-delegate-repair.json

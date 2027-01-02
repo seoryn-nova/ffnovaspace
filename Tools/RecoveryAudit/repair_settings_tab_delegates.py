@@ -81,12 +81,29 @@ EXPECTED_INSTRUCTIONS = _expected_instruction_words()
 
 CSHARP_DELEGATE_BLOCK = re.compile(
     r"(?m)^(?P<indent>[ \t]*)UISettingTabButton\.ClickCallback (?P<callback>[A-Za-z_]\w*) = null;\r?\n"
-    r"(?P=indent)IntPtr (?P<pointer>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)\(long\)\(\*\(IntPtr\*\)null\);\r?\n"
-    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method_ptr = \(IntPtr\)\(void\*\)\(uint\)\(long\)(?P=pointer);\r?\n"
+    r"(?P=indent)IntPtr (?P<null_pointer>[A-Za-z_]\w*) = \(IntPtr\)0;\r?\n"
+    r"(?P<before>(?:(?P=indent)uint [A-Za-z_]\w* = [^\n]+;\r?\n)*)"
+    r"(?P=indent)IntPtr (?P<method_info>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)\(long\)\(\*\(IntPtr\*\)(?P=null_pointer)\);\r?\n"
+    r"(?P=indent)IntPtr (?P<method_pointer>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)(?P=method_info)\.m_value;\r?\n"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method_ptr = [^\n]+;\r?\n"
     r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.m_target = this;\r?\n"
-    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method = \(IntPtr\)\(void\*\)\(uint\)__ldftn\(UISettingController\.OnTopTabClick\);"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method = [^\n]+;\r?\n"
+    r"(?P<after>(?:(?P=indent)uint [A-Za-z_]\w* = [^\n]+;\r?\n)*)"
 )
 
+
+# Older ILSpy releases emit the callback pointer as a single null dereference
+# followed by the delegate field writes. The ARMv7/ISIL proof supplies the
+# missing callback identity; this exact form is safe to rewrite as well.
+CSHARP_DIRECT_DELEGATE_BLOCK = re.compile(
+    r"(?m)^(?P<indent>[ \t]*)UISettingTabButton\.ClickCallback (?P<callback>[A-Za-z_]\w*) = null;\r?\n"
+    r"(?P=indent)IntPtr (?P<pointer>[A-Za-z_]\w*) = "
+    r"\(IntPtr\)\(void\*\)\(uint\)\(long\)\(\*\(IntPtr\*\)null\);\r?\n"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method_ptr = [^\n]+(?P=pointer);\r?\n"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.m_target = this;\r?\n"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method = "
+    r"\(IntPtr\)\(void\*\)\(uint\)__ldftn\(UISettingController\.OnTopTabClick\);"
+)
 
 def validate_native_method(native_code: bytes, expected_sha256: str) -> dict:
     if len(native_code) != METHOD_SIZE:
@@ -122,25 +139,35 @@ def validate_native_method(native_code: bytes, expected_sha256: str) -> dict:
     }
 
 
-def validate_raw_il(raw_il: str) -> dict:
-    expected_method = (
-        "ldftn instance void COW.UISettingController::OnTopTabClick"
-        "(valuetype COW.SettingPageType)"
+def _on_ui_init_il(raw_il: str) -> str:
+    match = re.search(
+        r"(?ms)^\s*\.method[^\n]*\n(?:(?!^\s*\.method).)*?\binstance void OnUIInit\s*\(\).*?^\s*\} // end of method UISettingController::OnUIInit\s*$",
+        raw_il,
     )
+    if not match:
+        raise RepairError("Could not isolate the exact OnUIInit method from raw IL.")
+    return match.group(0)
+
+
+def validate_raw_il(raw_il: str) -> dict:
+    method = _on_ui_init_il(raw_il)
     counts = {
-        "ldftn_OnTopTabClick": raw_il.count(expected_method),
-        "delegate_method_ptr_stores": raw_il.count(
+        "ldftn_OnTopTabClick": method.count(
+            "ldftn instance void COW.UISettingController::OnTopTabClick(valuetype COW.SettingPageType)"
+        ),
+        "delegate_method_ptr_stores": method.count(
             "stfld native int [mscorlib]System.Delegate::method_ptr"
         ),
-        "delegate_target_stores": raw_il.count(
+        "delegate_target_stores": method.count(
             "stfld object [mscorlib]System.Delegate::m_target"
         ),
-        "delegate_method_stores": raw_il.count(
+        "delegate_method_stores": method.count(
             "stfld native int [mscorlib]System.Delegate::'method'"
         ),
+        "ui_setting_tab_button_constructors": len(re.findall(
+            r"newobj instance void COW\.UISettingTabButton::\.ctor\(", method
+        )),
     }
-    if any(value != 7 for value in counts.values()):
-        raise RepairError("Raw IL does not contain exactly seven matching tab delegate initializers: %r" % counts)
     enum_values = [
         int(value) for value in re.findall(
             r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
@@ -148,59 +175,308 @@ def validate_raw_il(raw_il: str) -> dict:
             r"(?:IL_[0-9A-Fa-f]+:\s*)?ldc\.i4 (\d+)\s+"
             r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
             r"(?:IL_[0-9A-Fa-f]+:\s*)?newobj instance void COW\.UISettingTabButton::\.ctor",
-            raw_il,
+            method,
         )
     ]
-    if enum_values != list(EXPECTED_ENUM_VALUES):
+    counts["tab_enum_values"] = len(enum_values)
+    # ILSpy represents the callback method pointer as a null native pointer
+    # and can lower the enum argument into raw memory loads. Those are not
+    # evidence that the original method/enum was null: the native instructions
+    # and independent ISIL preserve the semantic information. Raw IL is used
+    # only to prove the delegate object layout stores and seven tab constructors.
+    if any(counts[key] != 7 for key in (
+        "delegate_method_ptr_stores",
+        "delegate_target_stores",
+        "delegate_method_stores",
+        "ui_setting_tab_button_constructors",
+    )):
         raise RepairError(
-            "Raw IL tab enum order does not match the seven known lobby settings tabs: %r"
-            % enum_values
+            "Raw IL does not prove all seven delegate object constructions: "
+            + repr(counts)
         )
-    return {**counts, "tab_enum_values": enum_values}
+    return {
+        **counts,
+        "enum_values_from_raw_il": enum_values,
+        "proof_scope": "delegate fields and tab constructors only; callback identity and enum values are validated independently from ISIL",
+    }
 
 
-def repair(source: str, raw_il: str, native_code: bytes, expected_sha256: str) -> tuple[str, dict]:
+def _on_ui_init_isil(isil_text: str) -> str:
+    match = re.search(r"(?m)^Method: System\.Void OnUIInit\(\)\s*$", isil_text)
+    if not match:
+        raise RepairError("Could not locate the exact OnUIInit method in ISIL.")
+    next_method = re.search(r"(?m)^Method: ", isil_text[match.end():])
+    end = match.end() + next_method.start() if next_method else len(isil_text)
+    return isil_text[match.end():end]
+
+
+def validate_isil(isil_text: str) -> dict:
+    method = _on_ui_init_isil(isil_text)
+    method_info_pattern = re.compile(
+        r"(?m)^\s*\d+ Move (?P<method_info>v\d+) @ [^\n]*\(Il2CppMethodInfo\), "
+        r"methodof\((?P<target>[^)]+)\)"
+    )
+    # OnUIInit also contains unrelated methodof() references (for example
+    # the UIBaseController.OpenChildController MethodInfo). Count only the exact
+    # callback target under repair; a missing or substituted target then leaves
+    # fewer than the seven proven button constructions and fails closed.
+    method_info_refs = [
+        match for match in method_info_pattern.finditer(method)
+        if match.group("target") == "COW.UISettingController::OnTopTabClick"
+    ]
+    chains = []
+    used_callbacks = set()
+
+    # The recovered ARMv7 IL2CPP delegate stores MethodInfo.method_ptr and
+    # Delegate.method separately:
+    #   method_info = methodof(Target)
+    #   method_ptr  = *(IntPtr*)method_info
+    #   Delegate.method_ptr = method_ptr
+    #   Delegate.method = methodof(Target)
+    # Some ISIL producers instead expose the same MethodInfo value directly in
+    # Delegate.method. Accept both exact forms, but require the same callback,
+    # the same target identity, a target-this write, and the matching tab ctor.
+    for info_match in method_info_refs:
+        method_info_local = info_match.group("method_info")
+        target = info_match.group("target")
+        if target != "COW.UISettingController::OnTopTabClick":
+            raise RepairError(
+                "ISIL callback target %s does not match the native OnTopTabClick handler."
+                % target
+            )
+        value_match = re.search(
+            r"(?m)^\s*\d+ Move (?P<method_value>v\d+) @ [^\n]*\(System\.IntPtr\), "
+            r"\[" + re.escape(method_info_local) + r" @ [^\n]*\(Il2CppMethodInfo\)\]",
+            method,
+        )
+        if not value_match:
+            raise RepairError(
+                "ISIL methodof reference %s has no matching Il2CppMethodInfo method-pointer load."
+                % method_info_local
+            )
+        method_value = value_match.group("method_value")
+        pointer_store = re.search(
+            r"(?m)^\s*\d+ Move (?P<callback>v\d+)\.method_ptr \(System\.IntPtr\), "
+            + re.escape(method_value) + r" @",
+            method,
+        )
+        if not pointer_store:
+            raise RepairError(
+                "ISIL MethodInfo value %s is not written into a delegate method_ptr field."
+                % method_value
+            )
+        callback = pointer_store.group("callback")
+        if callback in used_callbacks:
+            raise RepairError("ISIL reuses delegate local %s for multiple tab callbacks." % callback)
+        used_callbacks.add(callback)
+
+        direct_method_write = re.search(
+            r"(?m)^\s*\d+ Move " + re.escape(callback)
+            + r"\.method \(System\.IntPtr\), methodof\("
+            + re.escape(target) + r"\)",
+            method,
+        )
+        indirect_method_write = re.search(
+            r"(?m)^\s*\d+ Move " + re.escape(callback)
+            + r"\.method \(System\.IntPtr\), " + re.escape(method_value) + r" @",
+            method,
+        )
+        if not direct_method_write and not indirect_method_write:
+            raise RepairError(
+                "ISIL delegate %s does not store the same methodof target in Delegate.method."
+                % callback
+            )
+
+        if not re.search(
+            r"(?m)^\s*\d+ Move " + re.escape(callback)
+            + r"\.m_target \(System\.Object\), this @ r0 \(COW\.UISettingController\)",
+            method,
+        ):
+            raise RepairError("ISIL delegate %s has no matching this-target field write." % callback)
+
+        allocation = re.search(
+            r"(?m)^\s*\d+ Newobj " + re.escape(callback)
+            + r" @ [^\n]*\(COW\.UISettingTabButton\+ClickCallback\)",
+            method,
+        )
+        if not allocation:
+            raise RepairError("ISIL delegate %s has no matching ClickCallback allocation." % callback)
+
+        constructor = re.search(
+            r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor, [^\n]*,\s*"
+            r"(?P<enum>\d+),\s*" + re.escape(callback) + r"(?:\s*@|\s*(?:,|$))[^\n]*",
+            method,
+        )
+        if not constructor:
+            raise RepairError(
+                "ISIL delegate %s is not passed to a UISettingTabButton constructor." % callback
+            )
+
+        chains.append({
+            "method_info": method_info_local,
+            "method_info_value": method_value,
+            "method_pointer_value": method_value,
+            "delegate": callback,
+            "method_target": target,
+            "delegate_method_encoding": "direct_methodof" if direct_method_write else "method_info_value",
+            "enum_value": int(constructor.group("enum")),
+        })
+
+    counts = {
+        "resolved_OnTopTabClick_methodof": len(method_info_refs),
+        "method_info_methodof_refs": len(method_info_refs),
+        "delegate_methodof_bindings": len(chains),
+        "delegate_allocations": len(re.findall(
+            r"(?m)^\s*\d+ Newobj v\d+ @ [^\n]*\(COW\.UISettingTabButton\+ClickCallback\)", method
+        )),
+        "method_ptr_writes": len(re.findall(
+            r"(?m)^\s*\d+ Move v\d+\.method_ptr \(System\.IntPtr\),", method
+        )),
+        "target_writes": len(re.findall(
+            r"(?m)^\s*\d+ Move v\d+\.m_target \(System\.Object\), this @ r0 \(COW\.UISettingController\)", method
+        )),
+        "method_writes": len(re.findall(
+            r"(?m)^\s*\d+ Move v\d+\.method \(System\.IntPtr\),", method
+        )),
+        "tab_button_constructors": len(re.findall(
+            r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor,", method
+        )),
+    }
+    enum_values = [chain["enum_value"] for chain in chains]
+    counts["tab_enum_values_from_isil"] = len(enum_values)
+    seven_proofs = (
+        "method_info_methodof_refs",
+        "delegate_methodof_bindings",
+        "delegate_allocations",
+        "method_ptr_writes",
+        "target_writes",
+        "method_writes",
+        "tab_button_constructors",
+        "tab_enum_values_from_isil",
+    )
+    if (
+        any(counts[key] != 7 for key in seven_proofs)
+        or enum_values != list(EXPECTED_ENUM_VALUES)
+        or counts["resolved_OnTopTabClick_methodof"] != 7
+    ):
+        raise RepairError(
+            "ISIL does not prove all seven callback/enum chains: "
+            + repr({**counts, "enum_values": enum_values, "chains": chains})
+        )
+    return {
+        **counts,
+        "enum_values": enum_values,
+        "chains": chains,
+        "method": "System.Void OnUIInit()",
+        "proof": "methodof(Target) -> Il2CppMethodInfo method_ptr load -> Delegate.method_ptr + matching Delegate.methodof(Target) + this target + exact tab constructor enum",
+    }
+
+def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
+           expected_sha256: str) -> tuple[str, dict]:
     native_proof = validate_native_method(native_code, expected_sha256)
     il_proof = validate_raw_il(raw_il)
-    matches = list(CSHARP_DELEGATE_BLOCK.finditer(source))
+    isil_proof = validate_isil(isil_text)
+    matches = [
+        ("expanded", match)
+        for match in CSHARP_DELEGATE_BLOCK.finditer(source)
+    ] + [
+        ("direct", match)
+        for match in CSHARP_DIRECT_DELEGATE_BLOCK.finditer(source)
+    ]
+    matches.sort(key=lambda item: item[1].start())
     if len(matches) != 7:
-        raise RepairError("Expected seven exact ILSpy delegate/null blocks in OnUIInit; found %d." % len(matches))
-    callbacks = [match.group("callback") for match in matches]
-    pointers = [match.group("pointer") for match in matches]
-    if len(set(callbacks)) != 7 or len(set(pointers)) != 7:
-        raise RepairError("The seven delegate blocks do not have unique compiler-generated local names.")
-    if source.count("*(IntPtr*)null") != 7:
-        raise RepairError("OnUIInit contains an unexpected number of null-based pointer dereferences.")
-    output = CSHARP_DELEGATE_BLOCK.sub(
-        lambda match: (
+        raise RepairError(
+            "Expected seven exact ILSpy null-delegate placeholder blocks across the supported output forms; found %d."
+            % len(matches)
+        )
+    for previous, current in zip(matches, matches[1:]):
+        if previous[1].end() > current[1].start():
+            raise RepairError("The seven delegate placeholder blocks overlap.")
+
+    callbacks = [match.group("callback") for _, match in matches]
+    if len(set(callbacks)) != 7:
+        raise RepairError("The seven delegate blocks do not have unique callback local names.")
+
+    pointer_locals = []
+    for kind, match in matches:
+        matched_block = match.group(0)
+        if kind == "expanded":
+            expected_local_uses = {
+                "null_pointer": 2,  # declaration + exact null-derived dereference
+                "method_info": 3,   # declaration + .m_value + Delegate.method store
+                "method_pointer": 2,  # declaration + Delegate.method_ptr store
+            }
+            for name, expected_uses in expected_local_uses.items():
+                local = match.group(name)
+                pointer_locals.append(local)
+                actual_uses = len(re.findall(r"\b" + re.escape(local) + r"\b", matched_block))
+                if actual_uses != expected_uses:
+                    raise RepairError(
+                        "The proven delegate pointer local %s has %d uses, expected %d."
+                        % (local, actual_uses, expected_uses)
+                    )
+        else:
+            pointer = match.group("pointer")
+            pointer_locals.append(pointer)
+            actual_uses = len(re.findall(r"\b" + re.escape(pointer) + r"\b", matched_block))
+            if actual_uses != 2:
+                raise RepairError(
+                    "The proven direct delegate pointer local %s has %d uses, expected 2."
+                    % (pointer, actual_uses)
+                )
+
+    if len(set(pointer_locals)) != len(pointer_locals):
+        raise RepairError("The seven delegate blocks reuse compiler-generated pointer local names.")
+
+    # Native bytes prove the seven delegate allocation/store sites; raw IL
+    # proves the delegate object layout and button constructors; ISIL proves
+    # callback identity and enum arguments. Do not touch unrelated pointer
+    # expressions or any other unsafe operation in this class.
+    original_pointer_count = source.count("*(IntPtr*)")
+    original_delegate_field_count = source.count("((Delegate)")
+    if original_pointer_count < 7 or original_delegate_field_count < 21:
+        raise RepairError("The source is missing the seven expected raw delegate pointer expressions.")
+
+    output = source
+    for kind, match in reversed(matches):
+        newline = "\r\n" if "\r\n" in match.group(0) else "\n"
+        replacement = (
             match.group("indent")
             + "UISettingTabButton.ClickCallback "
             + match.group("callback")
             + " = new UISettingTabButton.ClickCallback(this.OnTopTabClick);"
-        ),
-        source,
-    )
-    if "*(IntPtr*)null" in output or "((Delegate)" in output:
-        raise RepairError("A malformed delegate pointer block remained after the rewrite.")
+            + newline
+        )
+        if kind == "expanded":
+            replacement += match.group("before") + match.group("after")
+        output = output[:match.start()] + replacement + output[match.end():]
+    if output.count("*(IntPtr*)") != original_pointer_count - 7:
+        raise RepairError("The rewrite did not remove exactly seven delegate pointer dereferences.")
+    if output.count("((Delegate)") != original_delegate_field_count - 21:
+        raise RepairError("The rewrite did not remove exactly 21 delegate field assignments.")
     if output.count("new UISettingTabButton.ClickCallback(this.OnTopTabClick)") != 7:
         raise RepairError("The rewritten source does not contain exactly seven delegate constructors.")
+
     report = {
-        "status": "REPAIRED_WITH_EXACT_ARMV7_PROOF",
+        "status": "REPAIRED_WITH_ARMV7_IL_AND_ISIL_PROOF",
         "method": "COW.UISettingController::OnUIInit",
         "rewritten_delegate_blocks": 7,
         "csharp_locals": callbacks,
         "raw_il_proof": il_proof,
+        "isil_proof": isil_proof,
         "native_proof": native_proof,
         "rewrite": "new UISettingTabButton.ClickCallback(this.OnTopTabClick)",
-        "scope": "Only seven exact tab callback initializer blocks in OnUIInit were rewritten.",
+        "scope": "Only the seven proven callback placeholder blocks in OnUIInit were rewritten; all unrelated pointer expressions were retained.",
     }
     return output, report
+
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--raw-il", required=True, type=Path)
+    parser.add_argument("--isil-file", required=True, type=Path)
     parser.add_argument("--native-method-binary", required=True, type=Path)
     parser.add_argument("--expected-sha256", required=True)
     parser.add_argument("--report", type=Path, default=None)
@@ -208,8 +484,9 @@ def main() -> int:
     try:
         source = args.source.read_text(encoding="utf-8")
         raw_il = args.raw_il.read_text(encoding="utf-8")
+        isil_text = args.isil_file.read_text(encoding="utf-8")
         native_code = args.native_method_binary.read_bytes()
-        output, report = repair(source, raw_il, native_code, args.expected_sha256)
+        output, report = repair(source, raw_il, isil_text, native_code, args.expected_sha256)
         args.source.write_text(output, encoding="utf-8")
         serialized = json.dumps(report, indent=2)
         if args.report:

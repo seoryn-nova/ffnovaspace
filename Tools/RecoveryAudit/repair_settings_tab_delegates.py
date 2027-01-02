@@ -81,10 +81,14 @@ EXPECTED_INSTRUCTIONS = _expected_instruction_words()
 
 CSHARP_DELEGATE_BLOCK = re.compile(
     r"(?m)^(?P<indent>[ \t]*)UISettingTabButton\.ClickCallback (?P<callback>[A-Za-z_]\w*) = null;\r?\n"
-    r"(?P=indent)IntPtr (?P<pointer>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)\(long\)\(\*\(IntPtr\*\)null\);\r?\n"
-    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method_ptr = \(IntPtr\)\(void\*\)\(uint\)\(long\)(?P=pointer);\r?\n"
+    r"(?P=indent)IntPtr (?P<null_pointer>[A-Za-z_]\w*) = \(IntPtr\)0;\r?\n"
+    r"(?P<before>(?:(?P=indent)uint [A-Za-z_]\w* = [^\n]+;\r?\n)*)"
+    r"(?P=indent)IntPtr (?P<method_info>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)\(long\)\(\*\(IntPtr\*\)(?P=null_pointer)\);\r?\n"
+    r"(?P=indent)IntPtr (?P<method_pointer>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)(?P=method_info)\.m_value;\r?\n"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method_ptr = [^\n]+;\r?\n"
     r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.m_target = this;\r?\n"
-    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method = \(IntPtr\)\(void\*\)\(uint\)__ldftn\(UISettingController\.OnTopTabClick\);"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method = [^\n]+;\r?\n"
+    r"(?P<after>(?:(?P=indent)uint [A-Za-z_]\w* = [^\n]+;\r?\n)*)"
 )
 
 
@@ -323,9 +327,20 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
     if len(matches) != 7:
         raise RepairError("Expected seven exact ILSpy null-delegate placeholder blocks; found %d." % len(matches))
     callbacks = [match.group("callback") for match in matches]
-    pointers = [match.group("pointer") for match in matches]
-    if len(set(callbacks)) != 7 or len(set(pointers)) != 7:
+    pointer_locals = [
+        match.group(name)
+        for match in matches
+        for name in ("null_pointer", "method_info", "method_pointer")
+    ]
+    if len(set(callbacks)) != 7 or len(set(pointer_locals)) != 21:
         raise RepairError("The seven delegate blocks do not have unique compiler-generated local names.")
+    for match in matches:
+        for name in ("null_pointer", "method_info", "method_pointer"):
+            local = match.group(name)
+            if len(re.findall(r"\\b" + re.escape(local) + r"\\b", source)) != 2:
+                raise RepairError(
+                    "The proven delegate pointer local %s has unexpected uses." % local
+                )
 
     # Native bytes prove the seven delegate allocation/store sites; raw IL
     # proves the delegate object layout and button constructors; ISIL proves
@@ -336,15 +351,19 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
     if original_pointer_count < 7 or original_delegate_field_count < 21:
         raise RepairError("The source is missing the seven expected raw delegate pointer expressions.")
 
-    output = CSHARP_DELEGATE_BLOCK.sub(
-        lambda match: (
+    def replace_delegate_block(match: re.Match[str]) -> str:
+        newline = "\\r\\n" if "\\r\\n" in match.group(0) else "\\n"
+        return (
             match.group("indent")
             + "UISettingTabButton.ClickCallback "
             + match.group("callback")
             + " = new UISettingTabButton.ClickCallback(this.OnTopTabClick);"
-        ),
-        source,
-    )
+            + newline
+            + match.group("before")
+            + match.group("after")
+        )
+
+    output = CSHARP_DELEGATE_BLOCK.sub(replace_delegate_block, source)
     if output.count("*(IntPtr*)") != original_pointer_count - 7:
         raise RepairError("The rewrite did not remove exactly seven delegate pointer dereferences.")
     if output.count("((Delegate)") != original_delegate_field_count - 21:

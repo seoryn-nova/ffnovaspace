@@ -1,6 +1,6 @@
 name: FFNOVA Investor Lobby Bootstrap Recovery
 # Run marker: validate generic CreateUI<T>, LoadScriptObject<T> generic class-init and InvalidCast failure path (compiler fix), dead +0xBE cleanup and UIBaseScene factory/navigation overloads against original Free Fire 1.62.2.
-# Engine pin: 560919b1330b6b2f5c5fdfdbcb938d4bfeea036c (MC2IL-NOVA PR #63 candidate; batch adds ARMv7 Select/Boolean/integer/conversion/call-result proofs, paired VMOV/LDRD lifting, managed object-header recognition, and symbol-free R_ARM_RELATIVE metadata-slot resolution with direct-ELF then Android 0x04000000 load-bias fallback; exact original-game audit required).
+# Engine pin: 5decb90668169b33f3068759c3afbb0a7e825575 (MC2IL-NOVA PR #63 candidate; batch adds ARMv7 Select/Boolean/integer/conversion/call-result proofs, paired VMOV/LDRD lifting, managed object-header recognition, and symbol-free R_ARM_RELATIVE metadata-slot resolution with direct-ELF then Android 0x04000000 load-bias fallback; exact original-game audit required).
 
 on:
   push:
@@ -36,7 +36,7 @@ concurrency:
   # Keep the latest exact receiver recovery independent of older pinned runs.
   # The active run is bound to the exact engine SHA below; no stale engine job
   # may block the deadline-critical original-game validation.
-  group: ffnova-investor-lobby-bootstrap-baseline-safe-object-header-6115-20270102
+  group: ffnova-investor-lobby-bootstrap-baseline-nativeptr-intptr-proof-6115-20270102
   cancel-in-progress: false
 
 jobs:
@@ -76,14 +76,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: seoryn-nova/MC2IL-NOVA
-          ref: 560919b1330b6b2f5c5fdfdbcb938d4bfeea036c
+          ref: 5decb90668169b33f3068759c3afbb0a7e825575
           path: mc2il
 
       - name: Verify and build the exact engine commit before original-game recovery
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C mc2il rev-parse HEAD)" = "560919b1330b6b2f5c5fdfdbcb938d4bfeea036c"
+          test "$(git -C mc2il rev-parse HEAD)" = "5decb90668169b33f3068759c3afbb0a7e825575"
           bash mc2il/scripts/build-disarm-package.sh
           dotnet restore mc2il/MC2IL.slnx --configfile mc2il/nuget.recovery.config
           dotnet build mc2il/MC2IL.slnx --configuration Release --no-restore --nologo

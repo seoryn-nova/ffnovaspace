@@ -21,8 +21,6 @@ DELEGATE_ALLOCATOR = 0x0079DE20
 DELEGATE_ALLOCATOR_CALL_OFFSETS = (0x158, 0x1F0, 0x288, 0x320, 0x3B8, 0x450, 0x4E8)
 DELEGATE_RECEIVER_REGISTERS = (4, 7, 7, 7, 7, 7, 7)
 EXPECTED_ENUM_VALUES = (0, 1, 2, 3, 4, 5, 9)
-STATIC_DELEGATE_TYPE_SLOT = "67483700"
-STATIC_UISETTING_TAB_SLOT = "67483708"
 
 
 class RepairError(ValueError):
@@ -81,23 +79,16 @@ def _expected_instruction_words() -> dict[int, int]:
 
 EXPECTED_INSTRUCTIONS = _expected_instruction_words()
 
-# ILSpy represents this target's delegate construction as a null pointer chain.
-# The two uint reads are retained: the second allocator sequence consumes the
-# UISettingTabButton class metadata. ISIL resolves the method pointer itself.
 CSHARP_DELEGATE_BLOCK = re.compile(
     r"(?m)^(?P<indent>[ \t]*)UISettingTabButton\.ClickCallback (?P<callback>[A-Za-z_]\w*) = null;\r?\n"
-    r"(?P=indent)IntPtr (?P<zero>[A-Za-z_]\w*) = \(IntPtr\)0;\r?\n"
-    r"(?P=indent)uint (?P<slot>[A-Za-z_]\w*) = \*\(uint\*\)\(0uL \+ 67483708uL\);\r?\n"
-    r"(?P=indent)IntPtr (?P<method_info>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)\(long\)\(\*\(IntPtr\*\)(?P=zero)\);\r?\n"
-    r"(?P=indent)IntPtr (?P<method_ptr>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)(?P=method_info)\.m_value;\r?\n"
-    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method_ptr = \(IntPtr\)\(void\*\)\(uint\)\(long\)(?P=method_ptr);\r?\n"
+    r"(?P=indent)IntPtr (?P<pointer>[A-Za-z_]\w*) = \(IntPtr\)\(void\*\)\(uint\)\(long\)\(\*\(IntPtr\*\)null\);\r?\n"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method_ptr = \(IntPtr\)\(void\*\)\(uint\)\(long\)(?P=pointer);\r?\n"
     r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.m_target = this;\r?\n"
-    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method = \(IntPtr\)\(void\*\)\(uint\)\(long\)(?P=method_info);\r?\n"
-    r"(?P=indent)uint (?P<slot_value>[A-Za-z_]\w*) = \*\(uint\*\)(?P=slot);"
+    r"(?P=indent)\(\(Delegate\)(?P=callback)\)\.method = \(IntPtr\)\(void\*\)\(uint\)__ldftn\(UISettingController\.OnTopTabClick\);"
 )
 
 
-def validate_native_method(native_code: bytes, expected_sha256: str) -> dict:
+def validate_native_methoddef validate_native_method(native_code: bytes, expected_sha256: str) -> dict:
     if len(native_code) != METHOD_SIZE:
         raise RepairError("UISettingController.OnUIInit must be exactly %d bytes." % METHOD_SIZE)
     digest = hashlib.sha256(native_code).hexdigest()
@@ -144,6 +135,9 @@ def _on_ui_init_il(raw_il: str) -> str:
 def validate_raw_il(raw_il: str) -> dict:
     method = _on_ui_init_il(raw_il)
     counts = {
+        "ldftn_OnTopTabClick": method.count(
+            "ldftn instance void COW.UISettingController::OnTopTabClick(valuetype COW.SettingPageType)"
+        ),
         "delegate_method_ptr_stores": method.count(
             "stfld native int [mscorlib]System.Delegate::method_ptr"
         ),
@@ -156,24 +150,34 @@ def validate_raw_il(raw_il: str) -> dict:
         "ui_setting_tab_button_constructors": len(re.findall(
             r"newobj instance void COW\.UISettingTabButton::\.ctor\(", method
         )),
-        "delegate_type_static_slot_reads": len(re.findall(
-            r"ldc\.i4\s+" + STATIC_DELEGATE_TYPE_SLOT + r"\b", method
-        )),
-        "ui_setting_tab_static_slot_reads": len(re.findall(
-            r"ldc\.i4\s+" + STATIC_UISETTING_TAB_SLOT + r"\b", method
-        )),
     }
-    if any(value != 7 for value in counts.values()):
-        raise RepairError("Raw IL does not contain exactly seven tab delegate/metadata sequences: %r" % counts)
-    return {
-        **counts,
-        "ldftn_OnTopTabClick": method.count(
-            "ldftn instance void COW.UISettingController::OnTopTabClick"
-        ),
-        "method_pointer_representation": "validated static metadata slots; resolved by ISIL",
-    }
+    enum_values = [
+        int(value) for value in re.findall(
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldc\.i4 (\d+)\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?ldloc \d+\s+"
+            r"(?:IL_[0-9A-Fa-f]+:\s*)?newobj instance void COW\.UISettingTabButton::\.ctor",
+            method,
+        )
+    ]
+    counts["tab_enum_values"] = len(enum_values)
+    if any(counts[key] != 7 for key in (
+        "ldftn_OnTopTabClick",
+        "delegate_method_ptr_stores",
+        "delegate_target_stores",
+        "delegate_method_stores",
+        "ui_setting_tab_button_constructors",
+        "tab_enum_values",
+    )) or enum_values != list(EXPECTED_ENUM_VALUES):
+        raise RepairError(
+            "Raw IL does not prove all seven original tab delegate constructions: "
+            + repr({**counts, "enum_values": enum_values})
+        )
+    return {**counts, "enum_values": enum_values}
 
 
+def _on_ui_init_isil
 def _on_ui_init_isil(isil_text: str) -> str:
     match = re.search(r"(?m)^Method: System\.Void OnUIInit\(\)\s*$", isil_text)
     if not match:
@@ -217,16 +221,13 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
     if len(matches) != 7:
         raise RepairError("Expected seven exact ILSpy null-delegate placeholder blocks; found %d." % len(matches))
     callbacks = [match.group("callback") for match in matches]
-    locals_used = [
-        match.group(key)
-        for match in matches
-        for key in ("zero", "slot", "method_info", "method_ptr", "slot_value")
-    ]
-    if len(set(callbacks)) != 7 or len(set(locals_used)) != len(locals_used):
+    pointers = [match.group("pointer") for match in matches]
+    if len(set(callbacks)) != 7 or len(set(pointers)) != 7:
         raise RepairError("The seven delegate blocks do not have unique compiler-generated local names.")
 
-    # Other methods in this class can contain unrelated unsafe pointers. Require
-    # exactly seven proved delegate dereferences and 21 field stores to vanish.
+    # The native prologue, raw IL and ISIL all prove these seven values are
+    # compiler-generated delegate placeholders. Do not touch unrelated pointer
+    # expressions or any other unsafe operation in this class.
     original_pointer_count = source.count("*(IntPtr*)")
     original_delegate_field_count = source.count("((Delegate)")
     if original_pointer_count < 7 or original_delegate_field_count < 21:
@@ -237,13 +238,7 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
             match.group("indent")
             + "UISettingTabButton.ClickCallback "
             + match.group("callback")
-            + " = new UISettingTabButton.ClickCallback(this.OnTopTabClick);\n"
-            + match.group("indent")
-            + "uint " + match.group("slot")
-            + " = *(uint*)(0uL + 67483708uL);\n"
-            + match.group("indent")
-            + "uint " + match.group("slot_value")
-            + " = *(uint*)" + match.group("slot") + ";"
+            + " = new UISettingTabButton.ClickCallback(this.OnTopTabClick);"
         ),
         source,
     )
@@ -263,9 +258,10 @@ def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
         "isil_proof": isil_proof,
         "native_proof": native_proof,
         "rewrite": "new UISettingTabButton.ClickCallback(this.OnTopTabClick)",
-        "scope": "Only seven exact tab callback placeholder blocks in OnUIInit were rewritten; their class metadata reads were retained.",
+        "scope": "Only the seven proven callback placeholder blocks in OnUIInit were rewritten; all unrelated pointer expressions were retained.",
     }
     return output, report
+
 
 
 def main() -> int:

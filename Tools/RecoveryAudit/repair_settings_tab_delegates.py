@@ -315,6 +315,7 @@ def validate_isil(isil_text: str) -> dict:
         chains.append({
             "method_info": method_info_local,
             "method_info_value": method_value,
+            "method_pointer_value": method_value,
             "delegate": callback,
             "method_target": target,
             "delegate_method_encoding": "direct_methodof" if direct_method_write else "method_info_value",

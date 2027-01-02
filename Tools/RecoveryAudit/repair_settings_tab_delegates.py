@@ -88,7 +88,7 @@ CSHARP_DELEGATE_BLOCK = re.compile(
 )
 
 
-def validate_native_methoddef validate_native_method(native_code: bytes, expected_sha256: str) -> dict:
+def validate_native_method(native_code: bytes, expected_sha256: str) -> dict:
     if len(native_code) != METHOD_SIZE:
         raise RepairError("UISettingController.OnUIInit must be exactly %d bytes." % METHOD_SIZE)
     digest = hashlib.sha256(native_code).hexdigest()

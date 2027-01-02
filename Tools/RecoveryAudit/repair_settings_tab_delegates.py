@@ -195,34 +195,97 @@ def _on_ui_init_isil(isil_text: str) -> str:
 
 def validate_isil(isil_text: str) -> dict:
     method = _on_ui_init_isil(isil_text)
+    method_info_pattern = re.compile(
+        r"(?m)^\s*\d+ Move (?P<method_info>v\d+) @ [^\n]*\(Il2CppMethodInfo\), "
+        r"methodof\(COW\.UISettingController::OnTopTabClick\)"
+    )
+    method_info_refs = list(method_info_pattern.finditer(method))
+    chains = []
+    used_callbacks = set()
+
+    # ISIL preserves the true IL2CPP semantic chain:
+    # methodof -> Il2CppMethodInfo* -> MethodInfo.method -> Delegate.method,
+    # alongside the native delegate method_ptr/target stores and tab constructor.
+    # Do not expect ILSpy's raw IL to contain a textual ldftn or enum literal.
+    for info_match in method_info_refs:
+        method_info_local = info_match.group("method_info")
+        value_match = re.search(
+            r"(?m)^\s*\d+ Move (?P<method_value>v\d+) @ [^\n]*\(System\.IntPtr\), "
+            r"\[" + re.escape(method_info_local) + r" @ [^\n]*\(Il2CppMethodInfo\)\]",
+            method,
+        )
+        if not value_match:
+            raise RepairError(
+                "ISIL methodof reference %s has no matching Il2CppMethodInfo method-pointer load."
+                % method_info_local
+            )
+        method_value = value_match.group("method_value")
+        method_store = re.search(
+            r"(?m)^\s*\d+ Move (?P<callback>v\d+)\.method \(System\.IntPtr\), "
+            + re.escape(method_value) + r" @",
+            method,
+        )
+        if not method_store:
+            raise RepairError(
+                "ISIL MethodInfo value %s is not written into a delegate method field."
+                % method_value
+            )
+        callback = method_store.group("callback")
+        if callback in used_callbacks:
+            raise RepairError("ISIL reuses delegate local %s for multiple tab callbacks." % callback)
+        used_callbacks.add(callback)
+
+        required_writes = (
+            ("method_ptr", r"\.method_ptr \(System\.IntPtr\),"),
+            ("target", r"\.m_target \(System\.Object\), this @ r0 \(COW\.UISettingController\)"),
+        )
+        for label, suffix in required_writes:
+            if not re.search(
+                r"(?m)^\s*\d+ Move " + re.escape(callback) + suffix,
+                method,
+            ):
+                raise RepairError(
+                    "ISIL delegate %s has no matching %s field write." % (callback, label)
+                )
+
+        constructor = re.search(
+            r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor, [^\n]*,\s*"
+            r"(?P<enum>\d+),\s*" + re.escape(callback) + r"(?:\s*@|\s*(?:,|$))[^\n]*",
+            method,
+        )
+        if not constructor:
+            raise RepairError(
+                "ISIL delegate %s is not passed to a UISettingTabButton constructor."
+                % callback
+            )
+        chains.append({
+            "method_info": method_info_local,
+            "method_info_value": method_value,
+            "delegate": callback,
+            "enum_value": int(constructor.group("enum")),
+        })
+
     counts = {
-        "resolved_OnTopTabClick_methodof": method.count(
-            "methodof(COW.UISettingController::OnTopTabClick)"
-        ),
-        "method_info_methodof_refs": len(re.findall(
-            r"(?m)^\s*\d+ Move v\d+ @ [^\n]*\(Il2CppMethodInfo\), "
-            r"methodof\(COW\.UISettingController::OnTopTabClick\)", method
-        )),
-        "delegate_methodof_bindings": len(re.findall(
-            r"(?m)^\s*\d+ Move v\d+\.method \(System\.IntPtr\), "
-            r"methodof\(COW\.UISettingController::OnTopTabClick\)", method
-        )),
+        "resolved_OnTopTabClick_methodof": len(method_info_refs),
+        "method_info_methodof_refs": len(method_info_refs),
+        "delegate_methodof_bindings": len(chains),
         "delegate_allocations": len(re.findall(
             r"(?m)^\s*\d+ Newobj v\d+ @ [^\n]*\(COW\.UISettingTabButton\+ClickCallback\)", method
         )),
-        "method_ptr_writes": len(re.findall(r"(?m)^\s*\d+ Move v\d+\.method_ptr \(System\.IntPtr\),", method)),
+        "method_ptr_writes": len(re.findall(
+            r"(?m)^\s*\d+ Move v\d+\.method_ptr \(System\.IntPtr\),", method
+        )),
         "target_writes": len(re.findall(
             r"(?m)^\s*\d+ Move v\d+\.m_target \(System\.Object\), this @ r0 \(COW\.UISettingController\)", method
         )),
-        "method_writes": len(re.findall(r"(?m)^\s*\d+ Move v\d+\.method \(System\.IntPtr\),", method)),
-        "tab_button_constructors": len(re.findall(r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor,", method)),
+        "method_writes": len(re.findall(
+            r"(?m)^\s*\d+ Move v\d+\.method \(System\.IntPtr\),", method
+        )),
+        "tab_button_constructors": len(re.findall(
+            r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor,", method
+        )),
     }
-    enum_values = [
-        int(value) for value in re.findall(
-            r"(?m)^\s*\d+ CallVoid UISettingTabButton\.\.ctor,\s*[^,]+,\s*[^,]+,\s*(\d+),\s*",
-            method,
-        )
-    ]
+    enum_values = [chain["enum_value"] for chain in chains]
     counts["tab_enum_values_from_isil"] = len(enum_values)
     seven_proofs = (
         "method_info_methodof_refs",
@@ -234,19 +297,22 @@ def validate_isil(isil_text: str) -> dict:
         "tab_button_constructors",
         "tab_enum_values_from_isil",
     )
-    if (any(counts[key] != 7 for key in seven_proofs)
-            or enum_values != list(EXPECTED_ENUM_VALUES)
-            or counts["resolved_OnTopTabClick_methodof"] != 14):
+    if (
+        any(counts[key] != 7 for key in seven_proofs)
+        or enum_values != list(EXPECTED_ENUM_VALUES)
+        or counts["resolved_OnTopTabClick_methodof"] != 7
+    ):
         raise RepairError(
-            "ISIL does not prove seven MethodInfo references and seven delegate bindings: %r" % counts
+            "ISIL does not prove all seven callback/enum chains: "
+            + repr({**counts, "enum_values": enum_values, "chains": chains})
         )
     return {
         **counts,
-        "method": "System.Void OnUIInit()",
         "enum_values": enum_values,
-        "proof": "native ARMv7 call/stores + ISIL methodof + delegate object + three field writes + exact seven tab enum constructor arguments",
+        "chains": chains,
+        "method": "System.Void OnUIInit()",
+        "proof": "methodof -> Il2CppMethodInfo method pointer -> Delegate.method + native field writes + exact tab constructor enum",
     }
-
 
 def repair(source: str, raw_il: str, isil_text: str, native_code: bytes,
            expected_sha256: str) -> tuple[str, dict]:

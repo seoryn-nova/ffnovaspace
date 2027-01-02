@@ -144,8 +144,8 @@ class SettingsTabDelegateRepairTests(unittest.TestCase):
         )
         for enum_value in (0, 1, 2, 3, 4, 5, 9):
             raw_il = raw_il.replace(
-                f"ldc.i4 {enum_value}\\n",
-                "ldc.i4.0\\n",
+                f"ldc.i4 {enum_value}\n",
+                "ldc.i4.0\n",
             )
         repaired, report = repair(
             self.source, raw_il, self.isil, self.native, self.expected_sha

@@ -78,15 +78,23 @@ def make_csharp_fixture():
     for index in range(7):
         suffix = "" if index == 0 else str(index + 1)
         callback = f"clickCallback{suffix}"
-        pointer = f"intPtr{suffix}"
+        null_pointer = f"nullPointer{suffix}"
+        method_info = f"methodInfo{suffix}"
+        method_pointer = f"methodPointer{suffix}"
+        metadata_pointer = f"metadataPointer{suffix}"
+        metadata_value = f"metadataValue{suffix}"
         blocks.extend([
             f"        UISettingTabButton.ClickCallback {callback} = null;",
-            f"        IntPtr {pointer} = (IntPtr)(void*)(uint)(long)(*(IntPtr*)null);",
-            f"        ((Delegate){callback}).method_ptr = (IntPtr)(void*)(uint)(long){pointer};",
+            f"        IntPtr {null_pointer} = (IntPtr)0;",
+            f"        uint {metadata_pointer} = *(uint*)(0uL + 67483708uL);",
+            f"        IntPtr {method_info} = (IntPtr)(void*)(uint)(long)(*(IntPtr*){null_pointer});",
+            f"        IntPtr {method_pointer} = (IntPtr)(void*)(uint){method_info}.m_value;",
+            f"        ((Delegate){callback}).method_ptr = (IntPtr)(void*)(uint)(long){method_pointer};",
             f"        ((Delegate){callback}).m_target = this;",
-            f"        ((Delegate){callback}).method = (IntPtr)(void*)(uint)__ldftn(UISettingController.OnTopTabClick);",
+            f"        ((Delegate){callback}).method = (IntPtr)(void*)(uint)(long){method_info};",
+            f"        uint {metadata_value} = *(uint*){metadata_pointer};",
         ])
-    return "\n".join([
+    return "\\n".join([
         "public unsafe class UISettingController",
         "{",
         "    public unsafe void OnUIInit()",
